@@ -24,6 +24,7 @@ from art import hexc, shape, line, ell, rect, rrect
 
 TITLE = "Папа дома — часть 1"
 NARRATOR_VOICE = "8623fc746f89406ebc201ac1ab9c2e4a"   # голос диктора (fish.audio)
+PAPA_VOICE = "fa3e3b7d3c2a44d88d9f018bc45db1ce"       # «Russian»: мужской, средних лет, низкий
 
 
 def fish(role: str, default: str = "auto", **auto):
@@ -45,11 +46,7 @@ ROLES = {
     "papa": {
         "color": hexc("FFB347"),
         "voices": [
-            fish("PAPA", tags=["male", "middle-aged"], slot="papa",
-                 # не берём клоны голосов реальных людей (блогеры, политики) и «мемные» голоса
-                 exclude_tags=["social-media", "entertainment", "character-voice", "meme", "celebrity",
-                               "parody", "funny", "gaming"],
-                 prefer_tags=["calm", "deep", "narration", "conversational", "warm"]),
+            fish("PAPA", PAPA_VOICE),   # закреплён вручную: автоподбор по популярности тянет клоны реальных людей,
             {"engine": "silero", "voice": "aidar"},
             {"engine": "piper", "voice": "dmitri"},
             {"engine": "silent", "voice": "-", "cps": 13},
