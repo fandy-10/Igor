@@ -27,8 +27,8 @@ ROLES = {
     "narrator": {  # Мила (рассказ от первого лица)
         "color": ui.WHITE,
         "voices": [
+            {"engine": "fish", "voice": "8623fc746f89406ebc201ac1ab9c2e4a"},
             {"engine": "silero", "voice": "xenia"},
-            {"engine": "edge", "voice": "ru-RU-SvetlanaNeural", "pitch": "+25Hz", "rate": "+6%"},
             {"engine": "piper", "voice": "irina"},
             {"engine": "silent", "voice": "-", "cps": 14.5},
         ],
@@ -37,7 +37,6 @@ ROLES = {
     "valya": {  # тётя Валя
         "color": hexc("7FE3B5"),
         "voices": [
-            {"engine": "edge", "voice": "ru-RU-SvetlanaNeural", "pitch": "-12Hz", "rate": "-4%"},
             {"engine": "silero", "voice": "baya"},
             {"engine": "piper", "voice": "irina", "length_scale": 1.05},
             {"engine": "silent", "voice": "-", "cps": 13.5},
@@ -48,10 +47,8 @@ ROLES = {
         "color": ui.BLUE,
         "voices": [
             {"engine": "silero", "voice": "aidar"},
-            {"engine": "edge", "voice": "ru-RU-DmitryNeural", "rate": "-12%"},
             {"engine": "piper", "voice": "denis"},
             {"engine": "silero", "voice": "eugene"},
-            {"engine": "edge", "voice": "ru-RU-SvetlanaNeural", "pitch": "-40Hz", "rate": "-15%"},
             {"engine": "silent", "voice": "-", "cps": 9},
         ],
         "fx": "asetrate=48000*0.82,aresample=48000,atempo=1.08,lowpass=f=3200,"
@@ -61,7 +58,6 @@ ROLES = {
         "color": ui.BLUE,
         "voices": [
             {"engine": "silero", "voice": "kseniya"},
-            {"engine": "edge", "voice": "ru-RU-SvetlanaNeural", "pitch": "-6Hz", "rate": "-10%"},
             {"engine": "piper", "voice": "irina"},
             {"engine": "silent", "voice": "-", "cps": 11},
         ],

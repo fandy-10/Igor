@@ -2,8 +2,11 @@
 Озвучка по ролям несколькими бесплатными движками с автоматическим запасным вариантом.
 
 Движки:
+  fish   — Fish Audio (fish-audio-sdk, бесплатная модель s2.1-pro-free, ключ FISH_API_KEY).
+           Текст длиннее 450 символов делится на куски и склеивается (код общий с make_video.py).
+           Голос: ID с fish.audio или "auto" — подбор из популярных русских голосов
+           (выбор пишется в лог и закрепляется в кэше моделей).
   silero — нейросеть Silero TTS v4 (офлайн, CPU, нужен torch); голоса aidar, baya, kseniya, xenia, eugene
-  edge   — Microsoft Edge TTS (онлайн); ru-RU-SvetlanaNeural, ru-RU-DmitryNeural и мультиязычные
   piper  — Piper TTS (офлайн, onnx); ru_RU-irina/denis/dmitri/ruslan
   silent — заглушка: тишина расчётной длины (для предпросмотра без сети)
 
@@ -12,7 +15,6 @@
 """
 from __future__ import annotations
 
-import asyncio
 import hashlib
 import json
 import os
@@ -116,34 +118,93 @@ class SileroEngine(Engine):
             return False
 
 
-class EdgeEngine(Engine):
-    name = "edge"
+class FishEngine(Engine):
+    """Fish Audio. Запросы, деление на куски и повторы — из make_video.py."""
+    name = "fish"
+
+    def __init__(self):
+        self.client = None
+        self.used: set[str] = set()
+        self.pins_file = MODELS / "fish_voices.json"
+
+    @staticmethod
+    def _mv():
+        root = str(Path(__file__).resolve().parent.parent)
+        if root not in sys.path:
+            sys.path.insert(0, root)
+        import make_video
+        return make_video
+
+    def _pins(self) -> dict:
+        try:
+            return json.loads(self.pins_file.read_text(encoding="utf-8"))
+        except Exception:
+            return {}
+
+    def resolve(self, voice: dict) -> str | None:
+        vid = voice.get("voice")
+        if vid and vid != "auto":
+            self.used.add(vid)
+            return vid
+        if voice.get("_id"):
+            return voice["_id"]
+        spec = json.dumps({k: voice.get(k) for k in ("tags", "title", "slot")}, sort_keys=True, ensure_ascii=False)
+        pins = self._pins()
+        pin = pins.get(spec)
+        if pin and pin["id"] not in self.used:
+            chosen = pin
+        else:
+            chosen = None
+            for tags in (voice.get("tags"), None):
+                kw = dict(language="ru", page_size=40, sort_by="task_count")
+                if tags:
+                    kw["tags"] = tags
+                if voice.get("title"):
+                    kw["title"] = voice["title"]
+                try:
+                    items = self.client.voices.list(**kw).items
+                except Exception as e:
+                    log(f"Fish: не удалось получить список голосов: {e}")
+                    items = []
+                ok = [v for v in items if v.type == "tts" and v.id not in self.used
+                      and str(getattr(v.state, "value", v.state)) == "ready"]
+                if ok:
+                    v = ok[0]
+                    chosen = {"id": v.id, "title": v.title, "tags": list(v.tags)[:8]}
+                    break
+            if not chosen:
+                return None
+            pins[spec] = chosen
+            MODELS.mkdir(parents=True, exist_ok=True)
+            self.pins_file.write_text(json.dumps(pins, ensure_ascii=False, indent=1), encoding="utf-8")
+        self.used.add(chosen["id"])
+        voice["_id"], voice["_title"] = chosen["id"], chosen["title"]
+        log(f"Fish: голос «{chosen['title']}» ({chosen['id']}), теги {chosen.get('tags')}. "
+            f"Другой голос можно задать переменной FISH_VOICE_<РОЛЬ>")
+        return chosen["id"]
+
+    def describe(self, voice: dict) -> str:
+        vid = voice.get("_id") or voice.get("voice")
+        return f"fish:{voice.get('_title', '')} {vid}".replace(": ", ":")
 
     def synth(self, text, voice, out):
         try:
-            import edge_tts
-        except ImportError:
-            self.ok = False
-            return False
-
-        async def run():
-            c = edge_tts.Communicate(plain(text), voice["voice"], rate=voice.get("rate", "+0%"),
-                                     pitch=voice.get("pitch", "+0Hz"))
+            mv = self._mv()
+            if self.client is None:
+                self.client = mv.fish_client()
+            vid = self.resolve(voice)
+            if vid is None:
+                log("Fish: подходящий голос не найден")
+                return False
             mp3 = out.with_suffix(".mp3")
-            await c.save(str(mp3))
-            return mp3
-
-        for attempt in range(3):
-            try:
-                mp3 = asyncio.run(run())
-                write_wav(out, read_wav(mp3))
-                mp3.unlink(missing_ok=True)
-                return True
-            except Exception as e:
-                log(f"edge/{voice.get('voice')} попытка {attempt + 1}: {type(e).__name__}: {str(e)[:160]}")
-                import time
-                time.sleep(3 * (attempt + 1))
-        return False
+            mv.fish_audio_file(plain(text), vid, voice.get("speed", 1.0), mp3, self.client)
+            write_wav(out, read_wav(mp3))
+            mp3.unlink(missing_ok=True)
+            return True
+        except (Exception, SystemExit) as e:    # fish_* завершаются SystemExit при отказе
+            log(f"fish/{voice.get('voice')}: {type(e).__name__}: {str(e)[:300]}")
+            self.ok = False                      # в этом запуске больше не пытаемся
+            return False
 
 
 class PiperEngine(Engine):
@@ -191,7 +252,7 @@ class SilentEngine(Engine):
         return True
 
 
-ENGINES = {"silero": SileroEngine(), "edge": EdgeEngine(), "piper": PiperEngine(), "silent": SilentEngine()}
+ENGINES = {"fish": FishEngine(), "silero": SileroEngine(), "piper": PiperEngine(), "silent": SilentEngine()}
 
 
 # --------------------------------------------------------------------------- #
@@ -217,6 +278,12 @@ class Cast:
         self.report: dict[str, str] = {}
 
     def candidates(self, role):
+        src = self.roles[role].get("same_as")
+        if src:
+            if src not in self.locked:
+                return self.roles[src]["voices"]     # те же объекты: авто-выбор голоса будет общим
+            base = self.locked[src]
+            return [base] + [c for c in self.roles[src]["voices"] if c is not base]
         cands = self.roles[role]["voices"]
         if self.only:
             cands = [c for c in cands if c["engine"] == self.only] or [{"engine": self.only, "voice": "-"}]
@@ -229,7 +296,10 @@ class Cast:
             eng = ENGINES[cand["engine"]]
             if not eng.ok:
                 continue
-            key = hashlib.md5(json.dumps([cand, plain(text), self.roles[role].get("fx")], sort_keys=True,
+            if cand["engine"] == "fish" and ENGINES["fish"].client is not None:
+                ENGINES["fish"].resolve(cand)
+            key = hashlib.md5(json.dumps([{k: v for k, v in cand.items() if k != "_title"}, plain(text),
+                                          self.roles[role].get("fx")], sort_keys=True,
                                          ensure_ascii=False).encode()).hexdigest()[:16]
             raw = self.work / f"{key}_raw.wav"
             fin = self.work / f"{key}.wav"
@@ -238,7 +308,7 @@ class Cast:
                     continue
                 postprocess(raw, fin, self.roles[role].get("fx"))
             self.locked[role] = cand
-            self.report[role] = f"{cand['engine']}:{cand['voice']}"
+            self.report[role] = getattr(eng, "describe", lambda c: f"{c['engine']}:{c['voice']}")(cand)
             a = read_wav(fin)
             return trim_silence(a) if cand["engine"] != "silent" else a
         raise RuntimeError(f"Ни один голос не сработал для роли {role}")

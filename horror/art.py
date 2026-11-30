@@ -481,3 +481,151 @@ def envelope(ctx, x, y, w=300, h=200, name="МИЛЕ", wet=True, t=0.0):
     ctx.show_text(name)
     # марка
     shape(ctx, rect(x + w / 2 - 70, y - h / 2 + 16, 50, 60), hexc("c9483c"), seed=432, lw=3)
+
+
+# --------------------------------------------------------------------------- #
+# Серия 2 «Папа дома»
+# --------------------------------------------------------------------------- #
+SKIN_VANYA = hexc("f0b48c")
+HAIR_VANYA = hexc("4a2f22")
+HOODIE_VANYA = hexc("f07f2a")
+
+SKIN_PAPA = hexc("e3a27c")
+HAIR_PAPA = hexc("2c221e")
+VEST_PAPA = hexc("4d5b3a")
+STRIPE = hexc("2b3f73")
+
+SKIN_DOUBLE = hexc("b9c9d8")
+FROST = (0.93, 0.97, 1.0)
+
+
+def tape(ctx, y=58, k=1.0):
+    """Пластырь крест-накрест на рту; k — сколько полосок наклеено (0..2)."""
+    for i, ang in enumerate((-0.32, 0.32)):
+        if k <= i:
+            continue
+        ctx.save()
+        ctx.translate(0, y)
+        ctx.rotate(ang)
+        shape(ctx, rect(-46, -11, 92, 22), hexc("e9d2a6"), lw=4, seed=900 + i)
+        ctx.set_source_rgba(*hexc("c9ad7f"), 0.9)
+        for x in (-30, -12, 6, 24):
+            ctx.arc(x, 0, 2.2, 0, 2 * math.pi)
+            ctx.fill()
+        ctx.restore()
+
+
+def vanya(ctx, st):
+    """Ваня, 10 лет: волосы торчком, круглые уши, пластырь на носу, оранжевая толстовка."""
+    t = st.get("t", 0.0)
+    if st.get("body", True):
+        shape(ctx, ell(0, 92, 120, 46), hexc("d96a1c"), seed=801)              # капюшон за шеей
+        shape(ctx, [(-140, 330), (-112, 120), (-56, 92), (56, 92), (112, 120), (140, 330)], HOODIE_VANYA, seed=802)
+        shape(ctx, rrect(-62, 220, 124, 70, 14), hexc("d96a1c"), seed=803)     # карман-кенгуру
+        for sx in (-22, 22):
+            line(ctx, [(sx, 100), (sx + 2, 150), (sx - 2, 172)], hexc("f6efe6"), 4, seed=804 + sx)
+        if st.get("arms", True):
+            shape(ctx, [(-112, 140), (-140, 260), (-118, 268), (-92, 170)], HOODIE_VANYA, seed=806)
+            shape(ctx, [(112, 140), (140, 260), (118, 268), (92, 170)], HOODIE_VANYA, seed=807)
+    # уши
+    for side in (-1, 1):
+        shape(ctx, ell(side * 104, 6, 24, 30), SKIN_VANYA, seed=810 + side)
+        line(ctx, [(side * 100, -6), (side * 110, 8), (side * 102, 20)], hexc("c98f6a"), 3, seed=812 + side)
+    shape(ctx, ell(0, 0, 100, 104), SKIN_VANYA, seed=814)
+    # волосы торчком
+    spikes = [(-98, -30), (-104, -70), (-80, -84), (-84, -122), (-50, -104), (-40, -148), (-12, -112), (4, -156),
+              (24, -112), (52, -146), (56, -100), (90, -124), (82, -82), (106, -72), (98, -30), (70, -62),
+              (40, -50), (10, -64), (-20, -50), (-50, -64)]
+    shape(ctx, spikes, HAIR_VANYA, seed=815)
+    blush(ctx, 64, 34)
+    eyes(ctx, st, dx=40, y=-4, r=28, seed=816)
+    brows(ctx, st.get("brows", "neutral"), dx=40, y=-52, w=22, color=HAIR_VANYA)
+    nose_hook(ctx, 3, 18, 0.9)
+    # пластырь на носу
+    ctx.save()
+    ctx.translate(-4, 6)
+    ctx.rotate(0.5)
+    shape(ctx, rrect(-22, -8, 44, 16, 6), hexc("e9c59a"), lw=3, seed=817)
+    ctx.restore()
+    if st.get("tape", 0) > 0:
+        tape(ctx, 58, st.get("tape", 2))
+    else:
+        mouth(ctx, st, y=58, w=22)
+    if st.get("sweat"):
+        sweat(ctx, 92, -40 + 6 * math.sin(t * 3))
+
+
+def papa(ctx, st):
+    """Папа Серёга: крупный, щетина, тельняшка, жилетка. st['double'] — Двойник."""
+    t = st.get("t", 0.0)
+    dbl = st.get("double", False)
+    skin = SKIN_DOUBLE if dbl else SKIN_PAPA
+    if st.get("body", True):
+        shape(ctx, [(-200, 380), (-176, 132), (-90, 100), (90, 100), (176, 132), (200, 380)], STRIPE, seed=830)
+        # тельняшка: белая с синими полосами (вырез)
+        ctx.save()
+        art_pts = [(-70, 102), (70, 102), (40, 380), (-40, 380)]
+        path_smooth(ctx, _resample(art_pts, True), True)
+        ctx.clip()
+        plain_rect(ctx, -100, 90, 200, 300, (0.96, 0.96, 0.98))
+        for y in range(104, 390, 26):
+            plain_rect(ctx, -100, y, 200, 12, STRIPE)
+        ctx.restore()
+        shape(ctx, [(-70, 102), (70, 102), (40, 380), (-40, 380)], None, seed=831)
+        # жилетка
+        shape(ctx, [(-200, 380), (-176, 132), (-90, 100), (-40, 380)], VEST_PAPA, seed=832)
+        shape(ctx, [(200, 380), (176, 132), (90, 100), (40, 380)], VEST_PAPA, seed=833)
+        if st.get("arms", True):
+            shape(ctx, [(-176, 140), (-212, 330), (-182, 340), (-148, 180)], STRIPE, seed=834)
+            shape(ctx, [(176, 140), (212, 330), (182, 340), (148, 180)], STRIPE, seed=835)
+            shape(ctx, ell(-198, 350, 24, 22), skin, seed=836, lw=4)
+            shape(ctx, ell(198, 350, 24, 22), skin, seed=837, lw=4)
+    shape(ctx, ell(0, 0, 114, 110), skin, seed=840)
+    # щетина
+    ctx.save()
+    ctx.arc(0, 0, 112, 0, 2 * math.pi)
+    ctx.clip()
+    ctx.set_source_rgba(*(hexc("6c7f95") if dbl else hexc("3a2a25")), 0.28)
+    ctx.save()
+    ctx.translate(0, 70)
+    ctx.scale(1.25, 0.75)
+    ctx.arc(0, 0, 80, 0, 2 * math.pi)
+    ctx.restore()
+    ctx.fill()
+    ctx.restore()
+    # волосы
+    shape(ctx, [(-112, -10), (-110, -70), (-70, -112), (0, -124), (70, -112), (110, -70), (112, -10),
+                (96, -50), (60, -76), (0, -82), (-60, -76), (-96, -50)], HAIR_PAPA, seed=841)
+    if dbl:
+        # иней на волосах и бровях, пар изо рта
+        for x, y in ((-70, -96), (-20, -110), (40, -106), (84, -80), (-96, -50)):
+            shape(ctx, ell(x, y, 16, 7, n=12), FROST, None, seed=842 + x)
+        eyes(ctx, {**st, "blink": 0.0, "look": (0, 0)}, dx=46, y=-6, r=26, seed=843)
+        brows(ctx, "neutral", dx=46, y=-54, w=28, color=FROST, lw=9)
+        nose_hook(ctx, 4, 22, 1.1)
+        # слишком широкая улыбка
+        shape(ctx, [(-70, 48), (70, 48), (50, 74), (0, 84), (-50, 74)], hexc("2a3344"), seed=844)
+        line(ctx, [(-60, 54), (60, 54)], (0.95, 0.95, 0.95), 5, seed=845)
+        for i in range(3):
+            k = (t * 0.6 + i / 3) % 1.0
+            ctx.set_source_rgba(1, 1, 1, 0.35 * (1 - k))
+            ctx.arc(30 + 60 * k, 70 - 40 * k, 14 + 20 * k, 0, 2 * math.pi)
+            ctx.fill()
+    else:
+        blush(ctx, 70, 34, a=0.3)
+        eyes(ctx, st, dx=46, y=-6, r=26, seed=843)
+        brows(ctx, st.get("brows", "angry"), dx=46, y=-56, w=28, color=HAIR_PAPA, lw=8)
+        nose_hook(ctx, 4, 22, 1.1)
+        mouth(ctx, st, y=62, w=26)
+        if st.get("shh"):   # палец у губ, кулак под подбородком
+            shape(ctx, ell(10, 128, 40, 34), skin, seed=847, lw=4)
+            shape(ctx, rrect(-2, 38, 22, 80, 11), skin, seed=846, lw=4)
+
+
+def legs(ctx, y0, color=hexc("2f3440"), boots=hexc("2a2222"), felt=False, spread=60):
+    for dx in (-spread, spread):
+        shape(ctx, rect(dx - 30, y0, 60, 170), color, seed=860 + dx)
+        if felt:   # валенки
+            shape(ctx, rrect(dx - 34, y0 + 120, 68, 80, 14), hexc("8d8a86"), seed=862 + dx)
+        else:
+            shape(ctx, ell(dx + 8, y0 + 176, 44, 18), boots, seed=864 + dx)

@@ -5,7 +5,7 @@
   python horror/render.py --episode episode01
   python horror/render.py --episode episode01 --engine silent --stills 1,5,20   # быстрый предпросмотр
 
-Голоса: роли из episode.ROLES, движки silero/edge/piper (см. voices.py).
+Голоса: роли из episode.ROLES, движки fish/silero/piper (см. voices.py).
 Своя озвучка: положите файлы voice/<episode>/<id>.wav (или .mp3/.m4a) — номер реплики;
 такие реплики берутся из файла вместо синтеза.
 """
@@ -115,9 +115,10 @@ class Timeline:
             own = None
             if own_dir and own_dir.is_dir():
                 for ext in (".wav", ".mp3", ".m4a", ".ogg", ".flac"):
-                    p = own_dir / f"{ln['id']}{ext}"
-                    if p.exists():
-                        own = p
+                    for name in (f"{ln['id']}", f"{ln['id']:02d}"):
+                        p = own_dir / f"{name}{ext}"
+                        if p.exists():
+                            own = p
             if own:
                 a = voices.trim_silence(voices.read_wav(own))
                 cast.report.setdefault(ln["role"], "своя озвучка")
@@ -164,6 +165,9 @@ class Timeline:
         if isinstance(lid, str):
             return self.marks[lid] + (off if isinstance(off, (int, float)) else 0) + extra
         L = self.lines[lid]
+        if isinstance(off, str) and "+" in off:          # "end+0.3", "word:4+0.2"
+            off, add = off.split("+", 1)
+            extra += float(add)
         if off == "end":
             return L["end"] + extra
         if isinstance(off, str) and off.startswith("word:"):
@@ -246,6 +250,8 @@ def mix_audio(tl, ep, out_wav: Path):
     beds = getattr(ep, "BEDS", {})
     if "rain" in beds:
         bed += sfx.rain(n / SR)[:n] * keyframes(tl, beds["rain"], n)
+    if "wind" in beds:
+        bed += sfx.wind(n / SR)[:n] * keyframes(tl, beds["wind"], n)
     if "drone" in beds:
         lid, g = beds["drone"]
         s = int(tl.lines[lid]["start"] * SR)
@@ -401,7 +407,7 @@ def render(ep_name, engine, out: Path, stills=None, preset="medium", crf=18, own
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--episode", default="episode01")
-    ap.add_argument("--engine", default=None, help="silero / edge / piper / silent — только этот движок")
+    ap.add_argument("--engine", default=None, help="fish / silero / piper / silent — только этот движок")
     ap.add_argument("--out", type=Path, default=None)
     ap.add_argument("--stills", default=None, help="секунды через запятую — сохранить кадры вместо видео")
     ap.add_argument("--preset", default="medium")

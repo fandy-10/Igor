@@ -153,7 +153,36 @@ def lamp_out():
     return (lowpass(w * env_exp(n, 0.08), 900) * 0.6).astype(np.float32)
 
 
+def wind(d):
+    """Зимний ветер: шум с медленно гуляющей громкостью и «свистом»."""
+    n = int(d * SR)
+    t = np.arange(n) / SR
+    w = RNG.normal(0, 1, n).astype(np.float32)
+    body = lowpass(w, 500) * (0.6 + 0.4 * np.sin(2 * np.pi * 0.11 * t) * np.sin(2 * np.pi * 0.047 * t + 1))
+    whistle = highpass(lowpass(w, 1400), 900) * (0.2 + 0.2 * np.sin(2 * np.pi * 0.07 * t)) * 0.5
+    return ((body + whistle) * 0.9).astype(np.float32)
+
+
+def tape_rip():
+    n = int(0.45 * SR)
+    w = RNG.normal(0, 1, n).astype(np.float32)
+    k = np.arange(n) / n
+    crackle = (RNG.random(n) < 0.15).astype(np.float32) * w
+    return (highpass(lowpass(w * 0.4 + crackle, 6000), 1200) * np.sin(np.pi * k) * 0.7).astype(np.float32)
+
+
+def frost():
+    """Треск инея на стекле."""
+    n = int(1.8 * SR)
+    out = np.zeros(n, np.float32)
+    for pos in np.sort(RNG.integers(0, n - 600, 140)):
+        k = np.arange(400)
+        out[pos:pos + 400] += (RNG.normal(0, 1, 400) * np.exp(-k / 40)).astype(np.float32) * RNG.uniform(0.05, 0.3)
+    return highpass(out, 2500) * 0.8
+
+
 LIB = {
     "knock": knock, "step": wet_step, "drip": drip, "bell": bell, "busy": busy_tone, "boom": boom,
     "whoosh": whoosh, "splash": splash, "lamp_out": lamp_out, "thunder": thunder,
+    "tape": tape_rip, "frost": frost,
 }

@@ -6,9 +6,9 @@ on:
       episode:
         description: "Серия (файл horror/<episode>.py)"
         required: false
-        default: "episode01"
+        default: "episode02"
       engine:
-        description: "Только этот движок: silero / edge / piper / silent (пусто = все по очереди)"
+        description: "Только этот движок: fish / silero / piper / silent (пусто = все по очереди)"
         required: false
         default: ""
 
@@ -32,7 +32,7 @@ jobs:
         uses: actions/cache@v4
         with:
           path: ~/.cache/horror_tts
-          key: tts-models-v1
+          key: tts-models-v2
 
       - name: Python packages
         run: |
@@ -43,8 +43,12 @@ jobs:
         env:
           EPISODE: ${{ inputs.episode }}
           ENGINE: ${{ inputs.engine }}
+          FISH_API_KEY: ${{ secrets.FISH_API_KEY }}
+          # необязательно: закрепить голос роли по ID (Settings -> Secrets and variables -> Actions -> Variables)
+          FISH_VOICE_NARRATOR: ${{ vars.FISH_VOICE_NARRATOR }}
+          FISH_VOICE_PAPA: ${{ vars.FISH_VOICE_PAPA }}
         run: |
-          args=(--episode "${EPISODE:-episode01}")
+          args=(--episode "${EPISODE:-episode02}")
           if [ -n "$ENGINE" ]; then args+=(--engine "$ENGINE"); fi
           mkdir -p output
           set -o pipefail
@@ -53,7 +57,7 @@ jobs:
       - name: Upload video
         uses: actions/upload-artifact@v4
         with:
-          name: horror-${{ inputs.episode || 'episode01' }}-${{ github.run_number }}
+          name: horror-${{ inputs.episode || 'episode02' }}-${{ github.run_number }}
           path: |
             output/*.mp4
             output/*.srt
