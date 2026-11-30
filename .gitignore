@@ -14,3 +14,4 @@ venv/
 !assets/*.mp4
 !assets/*.mov
 !voice/*.mp3
+!voice/**/*.mp3
