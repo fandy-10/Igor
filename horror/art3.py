@@ -480,6 +480,126 @@ def _barnacles(ctx, x, y, n=5, seed=0):
         ctx.fill()
 
 
+# --------------------------------------------------------------------------- #
+# Раны и трофеи Донного: обгорелая кожа, рваные лоскуты, жабры, копья, гарпун
+# --------------------------------------------------------------------------- #
+CHAR = hexc("2a1d1b")
+CHAR_EDGE = hexc("5b3a2c")
+EMBER = hexc("ff7a2a")
+FLESH = hexc("3a2338")
+
+
+def burn_patch(ctx, x, y, r, t, seed=0):
+    """Обгорелый участок: рваный край с подпалиной, обугленная корка, тлеющие трещины."""
+    rnd = random.Random(seed)
+    pts = [(x + r * (0.75 + 0.35 * rnd.random()) * math.cos(a), y + r * 0.8 * (0.75 + 0.35 * rnd.random()) * math.sin(a))
+           for a in [i / 18 * 2 * math.pi for i in range(18)]]
+    shape(ctx, [(x + (px - x) * 1.18, y + (py - y) * 1.18) for px, py in pts], CHAR_EDGE, None, seed=3700 + seed,
+          amp=2.5, shade=False)
+    shape(ctx, pts, CHAR, hexc("120c0b"), 3, seed=3701 + seed, amp=2.5, shade=False)
+    glow = 0.55 + 0.45 * math.sin(t * 2.6 + seed)
+    for k in range(6):            # тлеющие трещины
+        a = rnd.uniform(0, 2 * math.pi)
+        p0 = (x + r * 0.1 * math.cos(a), y + r * 0.1 * math.sin(a))
+        p1 = (x + r * 0.45 * math.cos(a + 0.3), y + r * 0.4 * math.sin(a + 0.3))
+        p2 = (x + r * 0.75 * math.cos(a - 0.2), y + r * 0.6 * math.sin(a - 0.2))
+        line(ctx, [p0, p1, p2], (*EMBER, 0.85 * glow), 3, seed=3710 + seed * 10 + k, amp=0.6)
+        radial_glow(ctx, p1[0], p1[1], r * 0.3, EMBER, 0.12 * glow)
+    for k in range(10):           # хлопья пепла и пузыри ожога
+        bx, by = x + rnd.uniform(-r, r) * 0.7, y + rnd.uniform(-r, r) * 0.55
+        ctx.set_source_rgba(0.45, 0.33, 0.28, 0.9)
+        ctx.arc(bx, by, rnd.uniform(2, 6), 0, 2 * math.pi)
+        ctx.fill()
+
+
+def torn_flap(ctx, x, y, s, t, seed=0, ang=0.0):
+    """Рваная кожа: дыра с тёмной изнанкой и мышечными волокнами, сверху висит отслоившийся лоскут."""
+    ctx.save()
+    ctx.translate(x, y)
+    ctx.rotate(ang)
+    ctx.scale(s, s)
+    hole = [(-60, -20), (-30, -44), (10, -40), (50, -50), (64, -10), (40, 20), (54, 50), (10, 40), (-30, 56), (-56, 20)]
+    shape(ctx, hole, FLESH, hexc("120a12"), 4, seed=3720 + seed, amp=2.2, shade=False)
+    for k in range(6):
+        line(ctx, [(-44 + k * 16, -30), (-40 + k * 16, 0), (-46 + k * 16, 38)], (0.55, 0.3, 0.45, 0.7), 2.5,
+             seed=3730 + seed + k)
+    sway = 6 * math.sin(t * 1.4 + seed)
+    flap = [(-58, -22), (-30, -46), (12, -42), (50, -52), (44, -20), (60 + sway, 30), (30 + sway, 70), (4 + sway, 52),
+            (-20 + sway, 84), (-36, 40), (-62, 10)]
+    shape(ctx, flap, hexc("c3cfdc"), OUT, 4.5, seed=3740 + seed, amp=1.8)
+    for k in range(3):            # зубчатый край
+        line(ctx, [(-20 + k * 22 + sway, 60 - k * 8), (-12 + k * 22 + sway, 74 - k * 8)], OUT, 3, seed=3745 + seed + k)
+    ctx.restore()
+
+
+def gill_set(ctx, x, y, s, side, t, n=4):
+    """Жабры: щели с крышкой, которая открывается, внутри — алые лепестки-филаменты."""
+    open_k = 0.5 + 0.5 * math.sin(t * 2.2)
+    ctx.save()
+    ctx.translate(x, y)
+    ctx.scale(s * side, s)
+    for k in range(n):
+        yy = k * 34
+        w = 70 - k * 6
+        inner = [(0, yy), (-w * 0.5, yy - 8 - 10 * open_k), (-w, yy + 2), (-w * 0.5, yy + 12 + 6 * open_k)]
+        shape(ctx, inner, hexc("8f2f4e"), hexc("2a0d18"), 3, seed=3760 + k, amp=0.6, shade=False)
+        for f in range(6):        # филаменты
+            fx = -w * (0.15 + 0.13 * f)
+            line(ctx, [(fx, yy - 2 - 6 * open_k), (fx + 3, yy + 8 + 4 * open_k)], hexc("d9587c"), 2, seed=3770 + k * 10 + f)
+        flap = [(4, yy - 14 - 4 * open_k), (-w * 0.6, yy - 20 - 16 * open_k), (-w - 6, yy - 4 - 4 * open_k),
+                (-w * 0.6, yy - 6)]
+        shape(ctx, flap, DON_D, OUT, 3.5, seed=3790 + k, amp=0.8)
+    ctx.restore()
+
+
+def spear(ctx, x, y, ang, length=420, kind="spear", t=0.0, seed=0, depth=60):
+    """Торчащее оружие: (x, y) — точка входа, ang — направление древка наружу.
+    kind: spear (копьё с лентой), harpoon (гарпун с цепью), arrow (обломок стрелы), fork (острога-трезубец)."""
+    ctx.save()
+    ctx.translate(x, y)
+    ctx.rotate(ang)
+    # потемневшая кожа и трещины вокруг раны
+    shape(ctx, ell(0, 0, 26, 20), (0.25, 0.18, 0.26, 0.85), None, seed=3800 + seed, shade=False)
+    for k in range(5):
+        a = k / 5 * 2 * math.pi + 0.3
+        line(ctx, [(16 * math.cos(a), 12 * math.sin(a)), (40 * math.cos(a + 0.2), 30 * math.sin(a + 0.2))],
+             (0.3, 0.2, 0.3, 0.8), 2.5, seed=3805 + seed + k)
+    sway = 0.02 * math.sin(t * 1.3 + seed)
+    ctx.rotate(sway)
+    if kind == "arrow":
+        shape(ctx, rect(0, -5, length * 0.45, 10), hexc("8a6a3c"), seed=3810 + seed, lw=3.5)
+        line(ctx, [(length * 0.45, -8), (length * 0.45 + 10, 4), (length * 0.45 - 4, 9)], hexc("5a4020"), 3, seed=3811 + seed)
+        for k in range(2):
+            shape(ctx, [(length * 0.3 + k * 20, -5), (length * 0.36 + k * 20, -26), (length * 0.4 + k * 20, -5)],
+                  hexc("d9d2c0"), seed=3812 + seed + k, lw=2.5)
+    else:
+        shaft = hexc("7a5a34") if kind != "harpoon" else hexc("5d6470")
+        shape(ctx, rect(0, -9, length, 18), shaft, seed=3820 + seed, lw=4)
+        for k in range(6):                       # волокна дерева / блики металла
+            line(ctx, [(30 + k * length / 7, -4), (60 + k * length / 7, -3)], (0, 0, 0, 0.25), 2, seed=3821 + seed + k)
+        shape(ctx, [(-depth * 0.2, -12), (14, -14), (14, 14), (-depth * 0.2, 12)], hexc("8d939b"), seed=3828 + seed, lw=3.5)
+        if kind == "spear":                      # обмотка и обрывок ленты
+            for k in range(4):
+                line(ctx, [(30 + k * 9, -11), (36 + k * 9, 11)], hexc("3a2a1c"), 3, seed=3830 + seed + k)
+            fl = 18 * math.sin(t * 3 + seed)
+            shape(ctx, [(70, -6), (150, -30 + fl), (190, -14 + fl), (110, 6)], hexc("b8322a"), seed=3835 + seed, lw=3)
+        elif kind == "harpoon":                  # цепь болтается
+            for k in range(7):
+                cx = length * 0.55 + k * 4
+                cy = 20 + k * 18 + 6 * math.sin(t * 1.6 + k * 0.5)
+                ctx.save()
+                ctx.translate(cx, cy)
+                ctx.rotate(0.6 if k % 2 else -0.2)
+                shape(ctx, ell(0, 0, 9, 13, n=14), None, hexc("4a4f58"), 4, seed=3840 + seed + k, amp=0.2)
+                ctx.restore()
+            for k in range(3):
+                line(ctx, [(length - 20 - k * 10, -9), (length - 10 - k * 10, -20)], hexc("4a4f58"), 3, seed=3850 + k)
+        elif kind == "fork":                     # острога: зубья частично снаружи
+            for k in (-1, 0, 1):
+                line(ctx, [(0, k * 14), (-16, k * 18)], hexc("8d939b"), 5, seed=3860 + seed + k)
+    ctx.restore()
+
+
 def donny_face(ctx, st):
     """Бледная полупрозрачная голова: рыбьи глаза с радужкой + две лишние маленькие пары глаз,
     жабры, вены, ракушки, рваный гребень, крючки с леской в губе, усы сома,
@@ -538,12 +658,14 @@ def donny_face(ctx, st):
     line(ctx, [(160, -250), (210, -200), (230, -150)], hexc("8a6f86"), 4, seed=2855)
     for k in range(4):
         line(ctx, [(170 + k * 18, -236 + k * 26), (186 + k * 18, -222 + k * 26)], hexc("8a6f86"), 2.5, seed=2856 + k)
-    # жабры — пульсируют
-    for side in (-1, 1):
-        for k in range(3):
-            x = side * (270 - k * 18)
-            line(ctx, [(x, 40 + k * 26), (x - side * (30 + 10 * pulse), 60 + k * 26), (x, 84 + k * 26)],
-                 hexc("6b4b6a"), 6, seed=2860 + k + side * 5)
+    # большие жабры по бокам
+    gill_set(ctx, -275, 30, 1.0, 1, t)
+    gill_set(ctx, 275, 30, 1.0, -1, t)
+    # обгорелая кожа на лбу справа, рваная кожа на левой скуле
+    burn_patch(ctx, 150, -205, 70, t, seed=1)
+    burn_patch(ctx, -110, 215, 46, t, seed=2)
+    torn_flap(ctx, -205, -170, 0.9, t, seed=1, ang=-0.3)
+    torn_flap(ctx, 200, 200, 0.7, t, seed=2, ang=0.5)
     # ракушки
     _barnacles(ctx, -250, -110, 6, seed=1)
     _barnacles(ctx, 230, 150, 5, seed=2)
@@ -664,6 +786,11 @@ def donny_face(ctx, st):
     # крючки с леской в нижней губе
     _hook(ctx, -150, my + mh * 0.5 + 18, 1.1, 0.3, seed=1)
     _hook(ctx, 110, my + mh * 0.5 + 22, 0.9, -0.4, seed=2)
+    # оружие торчит из головы: копьё, гарпун с цепью, острога, обломок стрелы
+    spear(ctx, -170, -240, math.radians(-130), 380, "spear", t, seed=1)
+    spear(ctx, 250, -150, math.radians(-25), 420, "harpoon", t, seed=2)
+    spear(ctx, 60, -270, math.radians(-80), 300, "fork", t, seed=3)
+    spear(ctx, -300, 90, math.radians(180), 200, "arrow", t, seed=4)
     # тина свисает
     for i, x in enumerate((-260, -200, 210, 270)):
         sway = 14 * math.sin(t * 1.2 + i)
@@ -677,6 +804,9 @@ def donny_hand(ctx, st):
     for i in range(3):
         line(ctx, [(-60 + i * 50, 400), (-50 + i * 50, 250), (-60 + i * 50, 120)], VEIN, 3, seed=3101 + i)
     _barnacles(ctx, 60, 300, 5, seed=5)
+    burn_patch(ctx, -50, 330, 55, t, seed=7)
+    torn_flap(ctx, 70, 180, 0.6, t, seed=4, ang=0.2)
+    spear(ctx, -110, 230, math.radians(200), 220, "arrow", t, seed=8)
     shape(ctx, ell(0, 30, 176, 116), DON, seed=3110, lw=6)
     shape(ctx, [(-156, -10), (-96, -112), (0, -134), (96, -112), (156, -10)], (0.72, 0.8, 0.86, 0.75), seed=3111, lw=3)
     for i, (x, ang) in enumerate(((-146, -0.5), (-74, -0.18), (0, 0.0), (74, 0.18), (146, 0.5))):
@@ -739,6 +869,14 @@ def donny_side(ctx, st):
     for i in range(4):
         line(ctx, [(-300 + i * 140, -90), (-260 + i * 140, -20), (-290 + i * 140, 60)], VEIN, 2.5, seed=3220 + i)
     _barnacles(ctx, -220, 40, 5, seed=9)
+    # жабры за головой, ожог на боку, рваная кожа
+    gill_set(ctx, 200, -40, 0.7, -1, t, n=4)
+    burn_patch(ctx, -80, 40, 70, t, seed=5)
+    torn_flap(ctx, -290, -20, 0.8, t, seed=3, ang=0.2)
+    # копья и гарпун в спине
+    spear(ctx, -150, -150, math.radians(-110), 300, "spear", t, seed=5)
+    spear(ctx, 60, -155, math.radians(-70), 340, "harpoon", t, seed=6)
+    spear(ctx, -300, -90, math.radians(-140), 220, "arrow", t, seed=7)
     # голова-морда
     shape(ctx, ell(280, -40, 44, 44), hexc("f2ecbe"), seed=3230, lw=5)
     ctx.set_source_rgb(0.04, 0.04, 0.05)
@@ -770,7 +908,35 @@ def sky_alive(ctx, t, moon=(540, 170)):
     ctx.rectangle(-300, -300, 1320, 1100)
     ctx.fill()
     # северное сияние: волнистые ленты
-    for band, (col, a, y0) in enumerate(((hexc("5ef2b0"), 0.13, 150), (hexc("9b7bff"), 0.1, 210))):
+    # Млечный Путь: диагональная светлая полоса из множества мелких звёзд
+    ctx.save()
+    ctx.translate(360, 220)
+    ctx.rotate(-0.5)
+    g = cairo.LinearGradient(0, -90, 0, 90)
+    g.add_color_stop_rgba(0, 0.7, 0.75, 1, 0)
+    g.add_color_stop_rgba(0.5, 0.75, 0.78, 1, 0.13)
+    g.add_color_stop_rgba(1, 0.7, 0.75, 1, 0)
+    ctx.set_source(g)
+    ctx.rectangle(-700, -90, 1400, 180)
+    ctx.fill()
+    rnd = random.Random(77)
+    for i in range(260):
+        x, y = rnd.uniform(-700, 700), rnd.gauss(0, 34)
+        ctx.set_source_rgba(1, 1, 1, rnd.uniform(0.15, 0.6))
+        ctx.arc(x, y, rnd.uniform(0.6, 1.4), 0, 2 * math.pi)
+        ctx.fill()
+    for i in range(5):            # тёмные пылевые прожилки
+        x = -500 + i * 230
+        ctx.set_source_rgba(0.03, 0.04, 0.12, 0.25)
+        ctx.save()
+        ctx.translate(x, rnd.uniform(-10, 10))
+        ctx.scale(3.5, 0.6)
+        ctx.arc(0, 0, 30, 0, 2 * math.pi)
+        ctx.restore()
+        ctx.fill()
+    ctx.restore()
+    for band, (col, a, y0) in enumerate(((hexc("5ef2b0"), 0.24, 150), (hexc("c07bff"), 0.16, 205),
+                                         (hexc("ff7bb5"), 0.08, 120))):
         ctx.save()
         for x in range(-200, 920, 6):
             yy = y0 + 40 * math.sin(x * 0.008 + t * 0.35 + band) + 18 * math.sin(x * 0.02 - t * 0.6)
@@ -782,6 +948,20 @@ def sky_alive(ctx, t, moon=(540, 170)):
             ctx.rectangle(x, yy - h, 7, h)
             ctx.fill()
         ctx.restore()
+    # лучи-шторы сияния: тонкие вертикальные пряди, бегут вдоль ленты
+    for i in range(70):
+        x = -100 + i * 13 + 6 * math.sin(t * 0.8 + i)
+        yy = 150 + 40 * math.sin(x * 0.008 + t * 0.35) + 18 * math.sin(x * 0.02 - t * 0.6)
+        br = max(0.0, math.sin(i * 0.9 + t * 1.7)) ** 3
+        if br < 0.05:
+            continue
+        g2 = cairo.LinearGradient(0, yy - 190, 0, yy + 10)
+        g2.add_color_stop_rgba(0, 0.9, 0.6, 1, 0)
+        g2.add_color_stop_rgba(0.6, 0.55, 1, 0.8, 0.22 * br)
+        g2.add_color_stop_rgba(1, 0.6, 1, 0.8, 0)
+        ctx.set_source(g2)
+        ctx.rectangle(x, yy - 190, 3, 200)
+        ctx.fill()
     # мерцающие звёзды
     for x, y, r, ph in _STARS:
         a = 0.35 + 0.65 * (0.5 + 0.5 * math.sin(t * (1.5 + ph * 3) + ph * 10))
@@ -791,6 +971,11 @@ def sky_alive(ctx, t, moon=(540, 170)):
     # луна с кратерами и ореолом
     mx, my = moon
     radial_glow(ctx, mx, my, 220, hexc("c9d2ff"), 0.25)
+    for r, a in ((120, 0.1), (126, 0.06)):          # ледяное гало
+        ctx.set_source_rgba(0.85, 0.9, 1, a)
+        ctx.set_line_width(5)
+        ctx.arc(mx, my, r, 0, 2 * math.pi)
+        ctx.stroke()
     shape(ctx, ell(mx, my, 40, 40), hexc("eef0f8"), (0.6, 0.62, 0.75), 3, seed=3300)
     for dx, dy, r in ((-12, -8, 8), (10, 12, 6), (14, -14, 4)):
         ctx.set_source_rgba(0.75, 0.78, 0.88, 0.8)
@@ -804,7 +989,29 @@ def sky_alive(ctx, t, moon=(540, 170)):
 
 
 def shore_alive(ctx, t, y=560, warm=1.0):
-    """Дальний берег: ели качаются, дома с тёплыми окнами, дым из труб."""
+    """Дальний берег: горы в дымке, ели качаются, берёзы, дома с тёплыми окнами, дым из труб, туман."""
+    for layer, (col, hh, seed, snowy) in enumerate(((hexc("2c3466"), 170, 1, True), (hexc("1d2350"), 120, 2, True))):
+        rnd = random.Random(seed)
+        pts = [(-300, y)]
+        x = -300
+        peaks = []
+        while x < 1020:
+            x += rnd.uniform(90, 170)
+            py = y - hh * rnd.uniform(0.55, 1.0)
+            pts += [(x - rnd.uniform(30, 60), y - hh * 0.35), (x, py)]
+            peaks.append((x, py))
+        pts += [(1020, y), (1020, y + 40), (-300, y + 40)]
+        shape(ctx, pts, col, None, seed=3450 + layer, amp=1.2)
+        if snowy:
+            for px, py in peaks:   # снежные шапки
+                shape(ctx, [(px - 34, py + 30), (px, py), (px + 30, py + 26), (px + 12, py + 22), (px - 6, py + 34),
+                            (px - 18, py + 24)], (0.85, 0.88, 0.98, 0.85 - layer * 0.15), None, seed=3460 + int(px), amp=0.8)
+        g = cairo.LinearGradient(0, y - hh, 0, y)         # дымка
+        g.add_color_stop_rgba(0, 0.6, 0.65, 0.9, 0)
+        g.add_color_stop_rgba(1, 0.55, 0.6, 0.9, 0.18)
+        ctx.set_source(g)
+        ctx.rectangle(-300, y - hh, 1320, hh)
+        ctx.fill()
     # дальний лес
     pts = [(-200, y)]
     for i in range(30):
@@ -830,6 +1037,16 @@ def shore_alive(ctx, t, y=560, warm=1.0):
         shape(ctx, tree, hexc("0f1631"), (0.03, 0.03, 0.08), 3, seed=3410 + i, amp=0.6)
         # снег на лапах
         line(ctx, [(x - 30 + sway * 0.3, y - h * 0.22), (x - 8 + sway * 0.4, y - h * 0.26)], (0.85, 0.9, 1, 0.8), 4, seed=3420 + i)
+    # берёзы: белые стволы с чёрными чёрточками, голые ветви
+    for i, x in enumerate((180, 400, 700)):
+        sway = 3 * math.sin(t * 1.3 + i)
+        shape(ctx, [(x - 5, y + 10), (x + 5, y + 10), (x + 3 + sway, y - 120), (x - 3 + sway, y - 120)], (0.93, 0.93, 0.9),
+              (0.1, 0.1, 0.15), 2.5, seed=3470 + i, amp=0.3)
+        for k in range(5):
+            yy = y - 10 - k * 22
+            line(ctx, [(x - 4 + sway * k / 5, yy), (x + 1 + sway * k / 5, yy)], (0.1, 0.1, 0.12), 3, seed=3475 + i * 5 + k)
+        for k, (dx, dy) in enumerate(((-30, -150), (26, -140), (-20, -100), (22, -90))):
+            line(ctx, [(x + sway, y - 70 - k * 14), (x + dx + sway * 1.5, y + dy * 0.9)], (0.12, 0.12, 0.18), 2, seed=3480 + i * 4 + k)
     # дома
     for i, x in enumerate((40, 120, 560, 640)):
         w, h = 60, 40
@@ -848,6 +1065,18 @@ def shore_alive(ctx, t, y=560, warm=1.0):
             ctx.fill()
 
 
+def horizon_fog(ctx, t, y):
+    for k in range(3):
+        yy = y - 10 + k * 22 + 6 * math.sin(t * 0.3 + k)
+        g = cairo.LinearGradient(0, yy - 30, 0, yy + 30)
+        g.add_color_stop_rgba(0, 0.7, 0.75, 0.95, 0)
+        g.add_color_stop_rgba(0.5, 0.75, 0.8, 1, 0.16)
+        g.add_color_stop_rgba(1, 0.7, 0.75, 0.95, 0)
+        ctx.set_source(g)
+        ctx.rectangle(-300, yy - 30, 1320, 60)
+        ctx.fill()
+
+
 def ice_alive(ctx, t, y=580, moon_x=540):
     """Лёд: лунная дорожка, блёстки, сугробы, позёмка."""
     g = cairo.LinearGradient(0, y, 0, 1500)
@@ -857,6 +1086,22 @@ def ice_alive(ctx, t, y=580, moon_x=540):
     ctx.set_source(g)
     ctx.rectangle(-300, y, 1320, 1200)
     ctx.fill()
+    # отражение сияния на льду у горизонта
+    g = cairo.LinearGradient(0, y, 0, y + 260)
+    g.add_color_stop_rgba(0, 0.4, 0.95, 0.75, 0.22 + 0.06 * math.sin(t * 0.5))
+    g.add_color_stop_rgba(0.5, 0.75, 0.5, 1.0, 0.1)
+    g.add_color_stop_rgba(1, 0.6, 0.6, 1.0, 0)
+    ctx.set_source(g)
+    ctx.rectangle(-300, y, 1320, 260)
+    ctx.fill()
+    # тёплые отражения окон деревни — вертикальные дрожащие полоски
+    for i, x in enumerate((70, 150, 590, 670)):
+        for k in range(5):
+            yy = y + 8 + k * 9
+            w = 10 + 4 * math.sin(t * 4 + k + i)
+            ctx.set_source_rgba(1, 0.8, 0.45, 0.28 - k * 0.05)
+            ctx.rectangle(x - w / 2, yy, w, 4)
+            ctx.fill()
     # лунная дорожка
     g = cairo.LinearGradient(moon_x - 120, 0, moon_x + 120, 0)
     g.add_color_stop_rgba(0, 1, 1, 1, 0)
@@ -895,6 +1140,7 @@ def ice_alive(ctx, t, y=580, moon_x=540):
             ctx.move_to(x, yy - 6)
             ctx.line_to(x, yy + 6)
             ctx.stroke()
+    horizon_fog(ctx, t, y)
     drift(ctx, t, y)
 
 

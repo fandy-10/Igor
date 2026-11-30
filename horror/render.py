@@ -245,17 +245,25 @@ def keyframes(tl, spec, n):
 
 def mix_audio(tl, ep, out_wav: Path):
     n = int((tl.total + 0.5) * SR)
+    mixcfg = {"bed": 0.55, "fx": 0.6, "duck": 0.5, "lufs": -16, "level_lines": False, **getattr(ep, "MIX", {})}
     voice = np.zeros(n, np.float32)
     for L in tl.lines.values():
         i = int(L["start"] * SR)
-        a = L["audio"][: n - i]
+        a = L["audio"][: n - i].copy()
+        if mixcfg["level_lines"]:
+            # выравниваем реплики: шёпот и крик звучат одинаково разборчиво
+            act = a[np.abs(a) > 0.01]
+            rms = float(np.sqrt(np.mean(act ** 2))) if len(act) else 0.0
+            if rms > 1e-4:
+                a *= min(8.0, 0.12 / rms)
+            a = np.tanh(a * 1.2) / np.tanh(1.2)          # мягкое ограничение пиков
         voice[i:i + len(a)] += a
     pk = np.max(np.abs(voice)) or 1
-    voice = voice / pk * 0.9
+    voice = voice / pk * 0.95
     # огибающая голоса для «приглушения» фона
     hop = 480
     env = np.sqrt(np.convolve(voice ** 2, np.ones(hop) / hop, "same"))
-    duck = 1 - 0.5 * np.clip(env / (np.percentile(env[env > 0], 80) + 1e-9), 0, 1)
+    duck = 1 - mixcfg["duck"] * np.clip(env / (np.percentile(env[env > 0], 80) + 1e-9), 0, 1)
     duck = np.convolve(duck, np.ones(4800) / 4800, "same").astype(np.float32)
 
     bed = np.zeros(n, np.float32)
@@ -281,7 +289,7 @@ def mix_audio(tl, ep, out_wav: Path):
         i = max(0, int(tm * SR))
         s = s[: n - i]
         fx[i:i + len(s)] += s * gain
-    mix = voice + bed * duck * 0.55 + fx * 0.6
+    mix = voice + bed * duck * mixcfg["bed"] + fx * mixcfg["fx"]
     mix /= max(1.0, np.max(np.abs(mix)) / 0.95)
     stereo = np.stack([mix, mix], 1)
     import wave
@@ -418,7 +426,7 @@ def render(ep_name, engine, out: Path, stills=None, preset="medium", crf=18, own
            "-i", str(wav),
            "-map", "0:v", "-map", "1:a",
            "-c:v", "libx264", "-preset", preset, "-crf", str(crf), "-pix_fmt", "yuv420p",
-           "-af", "loudnorm=I=-16:TP=-1.5:LRA=11", "-c:a", "aac", "-b:a", "192k", "-ar", "48000",
+           "-af", f"loudnorm=I={getattr(ep, 'MIX', {}).get('lufs', -16)}:TP=-1.0:LRA=9", "-c:a", "aac", "-b:a", "192k", "-ar", "48000",
            "-shortest", "-movflags", "+faststart", str(out)]
     proc = subprocess.Popen(cmd, stdin=subprocess.PIPE)
     t0 = time.time()
