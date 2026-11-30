@@ -1,0 +1,62 @@
+name: Render horror cartoon
+
+on:
+  workflow_dispatch:
+    inputs:
+      episode:
+        description: "Серия (файл horror/<episode>.py)"
+        required: false
+        default: "episode01"
+      engine:
+        description: "Только этот движок: silero / edge / piper / silent (пусто = все по очереди)"
+        required: false
+        default: ""
+
+jobs:
+  render:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+
+      - name: System packages
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends ffmpeg fonts-inter fonts-dejavu-core libcairo2-dev pkg-config
+
+      - name: Cache TTS models
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/horror_tts
+          key: tts-models-v1
+
+      - name: Python packages
+        run: |
+          pip install torch --index-url https://download.pytorch.org/whl/cpu
+          pip install -r horror/requirements.txt
+
+      - name: Render
+        env:
+          EPISODE: ${{ inputs.episode }}
+          ENGINE: ${{ inputs.engine }}
+        run: |
+          args=(--episode "${EPISODE:-episode01}")
+          if [ -n "$ENGINE" ]; then args+=(--engine "$ENGINE"); fi
+          mkdir -p output
+          set -o pipefail
+          python horror/render.py "${args[@]}" 2>&1 | tee output/render.log
+
+      - name: Upload video
+        uses: actions/upload-artifact@v4
+        with:
+          name: horror-${{ inputs.episode || 'episode01' }}-${{ github.run_number }}
+          path: |
+            output/*.mp4
+            output/*.srt
+            output/render.log
+          if-no-files-found: error
+          retention-days: 14

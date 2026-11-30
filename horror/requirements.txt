@@ -1,0 +1,8 @@
+# Рендер мультика
+pycairo>=1.25
+numpy>=1.26
+scipy>=1.11
+# Движки озвучки (каждый необязателен: при ошибке берётся следующий)
+edge-tts>=7.0,<8
+piper-tts>=1.2
+# torch ставится отдельно (CPU-сборка): pip install torch --index-url https://download.pytorch.org/whl/cpu
