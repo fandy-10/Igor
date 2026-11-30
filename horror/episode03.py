@@ -80,6 +80,7 @@ RULES_SHORT = [("Не топай", False), ("Не вставай — ползи"
 import art3 as A
 
 art.BOIL["every"] = 10      # контур «дышит» спокойно, без дрожания
+art.SHADE["on"] = True      # объём: тень и холодный лунный контровой свет на фигурах
 XFADE = 0.3                 # плавный наплыв между кадрами
 
 ICE_SNOW = hexc("d6dcef")
@@ -90,11 +91,23 @@ def snow(ctx, t, density=1.0, alpha=0.85, area=(0, 0, 720, 1280), speed=80, seed
     A.snow_layers(ctx, t, density, area)
 
 
-def world(ctx, t, horizon=560):
-    """Общий фон: живое небо, берег с деревней, лёд с позёмкой."""
+def world(ctx, t, horizon=560, k=0.0, props=True):
+    """Общий фон с параллаксом: небо, берег с деревней, лёд с позёмкой, палатки и рыбаки."""
+    ctx.save()
+    ctx.translate(-18 * k, -6 * k)
     A.sky_alive(ctx, t)
+    A.shooting_star(ctx, t)
+    ctx.restore()
+    ctx.save()
+    ctx.translate(-10 * k, 0)
     A.shore_alive(ctx, t, horizon)
+    ctx.restore()
     A.ice_alive(ctx, t, horizon + 20)
+    if props:
+        A.fishing_hut(ctx, 110, horizon + 70, 0.42, t, seed=1)
+        A.fishing_hut(ctx, 640, horizon + 56, 0.32, t, seed=2, color=hexc("3f6e8c"))
+        A.fisherman_far(ctx, 470, horizon + 52, 0.3, t)
+        A.footprints(ctx, [(60 + i * 26, horizon + 600 - i * 36 + 6 * math.sin(i)) for i in range(14)], 0.9 + 0.0, 0.3)
 
 
 def hole_ice(ctx, t, cx=360, cy=1000, rx=230, ry=80, ripple=True):
@@ -253,7 +266,8 @@ def prone_front(ctx, T, who, x, y, s, **st):
 def shot_establish(ctx, T):
     """Стоят у лунки: Федя смотрит на поплавок, прадед вдруг бросается к нему."""
     sc.camera(ctx, T.k, 1.0, 1.12, (360, 700), (380, 720))
-    world(ctx, T.t)
+    world(ctx, T.t, k=T.k)
+    A.sled(ctx, 600, 960, 0.8, T.t)
     fishing_gear(ctx, 420, 880, 0.9)
     lunge = sc.ease((T.k - 0.55) / 0.45)
     ctx.save()
@@ -278,7 +292,8 @@ def shot_establish(ctx, T):
 def shot_tackle(ctx, T):
     """Повалил на лёд: оба лежат, рука прадеда на спине Феди, взлетает снег."""
     sc.camera(ctx, T.k, 1.25, 1.1, (360, 760), (360, 740), shake=0.9 if T.lt < 0.45 else 0, t=T.t)
-    world(ctx, T.t)
+    world(ctx, T.t, k=T.k)
+    A.sled(ctx, 140, 700, 0.6, T.t)
     fishing_gear(ctx, 600, 680, 0.7)
     ctx.save()
     ctx.translate(380, 800)
@@ -444,7 +459,7 @@ def shore_card(ctx, k):
 def shot_crawl(ctx, T):
     """Ползут к берегу: сбоку, в полный рост, руки и ноги работают."""
     sc.camera(ctx, T.k, 1.0, 1.08, (360, 760), (330, 740))
-    world(ctx, T.t)
+    world(ctx, T.t, k=T.k)
     ctx.save()
     ctx.translate(330 - 30 * T.k, 780)
     ctx.scale(0.55, 0.55)

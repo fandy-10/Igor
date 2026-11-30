@@ -100,17 +100,49 @@ def path_smooth(ctx, pts, closed=True):
 _seed_counter = [0]
 
 
-def shape(ctx, pts, fill=None, stroke=OUT, lw=LW, closed=True, seed=None, amp=1.1, step=7.0):
+# Автоматический объём: тень с одной стороны и холодный контровой свет с другой.
+# Включается серией (SHADE["on"] = True); работает только для непрозрачных фигур среднего размера.
+SHADE = {"on": False, "shadow": (0.08, 0.08, 0.22, 0.22), "rim": (0.85, 0.92, 1.0, 0.32),
+         "dx": 0.07, "rim_dx": 0.035, "min": 16, "max": 560}
+
+
+def _shade(ctx, p, fill):
+    if len(fill) == 4 and fill[3] < 0.98:
+        return
+    xs, ys = p[:, 0], p[:, 1]
+    w, h = xs.max() - xs.min(), ys.max() - ys.min()
+    dw, dh = ctx.user_to_device_distance(w, h)
+    size = max(abs(dw), abs(dh))
+    if not (SHADE["min"] < size < SHADE["max"]):
+        return
+    big = (xs.min() - w, ys.min() - h, 3 * w, 3 * h)
+    for (ox, oy), col in (((-SHADE["dx"] * w, -SHADE["dx"] * h), SHADE["shadow"]),
+                          ((SHADE["rim_dx"] * w, SHADE["rim_dx"] * h), SHADE["rim"])):
+        ctx.save()
+        path_smooth(ctx, p, True)
+        ctx.clip()
+        ctx.set_fill_rule(cairo.FILL_RULE_EVEN_ODD)
+        ctx.rectangle(*big)
+        ctx.save()
+        ctx.translate(ox, oy)
+        path_smooth(ctx, p, True)
+        ctx.restore()
+        ctx.set_source_rgba(*col)
+        ctx.fill()
+        ctx.restore()
+
+
+def shape(ctx, pts, fill=None, stroke=OUT, lw=LW, closed=True, seed=None, amp=1.1, step=7.0, shade=True):
     if seed is None:
         seed = hash(tuple(map(tuple, np.round(np.array(pts[:3]), 1)))) & 0xFFFF
     p = _jitter(_resample(pts, closed, step), closed, seed, amp)
     path_smooth(ctx, p, closed)
     if fill is not None and closed:
         ctx.set_source_rgba(*fill) if len(fill) == 4 else ctx.set_source_rgb(*fill)
-        if stroke is not None:
-            ctx.fill_preserve()
-        else:
-            ctx.fill()
+        ctx.fill()
+        if SHADE["on"] and shade and len(p) >= 8:
+            _shade(ctx, p, fill)
+        path_smooth(ctx, p, closed)
     if stroke is not None:
         ctx.set_source_rgba(*stroke) if len(stroke) == 4 else ctx.set_source_rgb(*stroke)
         ctx.set_line_width(lw)

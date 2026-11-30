@@ -168,6 +168,14 @@ def fedya_head(ctx, st):
             ang = a * math.pi / 3
             line(ctx, [(x - 12 * math.cos(ang), -100 - 12 * math.sin(ang)), (x + 12 * math.cos(ang), -100 + 12 * math.sin(ang))],
                  (0.95, 0.95, 1), 3, seed=2132 + a, amp=0.2)
+    for row in range(3):          # вязка «косичкой»
+        for x in range(-90, 100, 20):
+            y = -136 + row * 22
+            if abs(x) > 96 - row * 8:
+                continue
+            line(ctx, [(x - 6, y), (x, y + 8), (x + 6, y)], hexc("27609f"), 2.2, seed=2160 + row * 20 + x, amp=0.2)
+    shape(ctx, [(-70, -138), (-40, -150), (0, -154), (40, -150), (70, -138), (40, -132), (-40, -132)],
+          (0.95, 0.97, 1.0), None, seed=2170)                                       # снег на макушке
     shape(ctx, rrect(-118, -64, 236, 42, 16), HAT_D, seed=2140)
     for x in range(-100, 110, 16):
         line(ctx, [(x, -60), (x, -26)], hexc("1c4677"), 3, seed=2141 + x, amp=0.3)
@@ -176,9 +184,11 @@ def fedya_head(ctx, st):
     for x in (-60, 0, 60):
         line(ctx, [(x - 6, 80), (x + 6, 124)], SCARF_D, 6, seed=2151 + x)
     if st.get("scarf_tail", True):
-        shape(ctx, rect(40, 104, 36, 76), SCARF, seed=2155)
+        fl = 14 * math.sin(t * 3.1) + 8 * math.sin(t * 5.3)          # треплет ветром
+        shape(ctx, [(40, 104), (76, 104), (84 + fl * 0.5, 140), (92 + fl, 180), (56 + fl, 184), (48 + fl * 0.4, 140)],
+              SCARF, seed=2155)
         for i in range(5):
-            line(ctx, [(44 + i * 7, 180), (44 + i * 7, 194)], SCARF_D, 3, seed=2156 + i)
+            line(ctx, [(58 + fl + i * 7, 182), (60 + fl * 1.2 + i * 7, 198)], SCARF_D, 3, seed=2156 + i)
     ctx.restore()
     if st.get("breath", True):
         breath(ctx, t, 14, 70, 1.0, 1, 0.0)
@@ -218,6 +228,9 @@ def fedya_body(ctx, st):
             line(ctx, [(side * 130, 300), (side * 96, 330), (side * 60, 320)], (0.95, 0.95, 0.95), 2.2, seed=2214 + side, amp=0.2)
     # туловище-пуховик
     shape(ctx, [(-128, 312), (-120, 130), (-70, 96), (70, 96), (120, 130), (128, 312)], JACKET, seed=2220)
+    for side in (-1, 1):
+        shape(ctx, [(side * 120, 132), (side * 96, 112), (side * 74, 104), (side * 92, 126)], (0.95, 0.97, 1.0), None,
+              seed=2230 + side)                                                                # снег на плечах
     for y in (150, 200, 250, 296):
         line(ctx, [(-124, y), (0, y + 8), (124, y)], JACKET_D, 3.5, seed=2221 + y)
     line(ctx, [(0, 120), (0, 312)], hexc("e8e8e8"), 4, seed=2225)                    # молния
@@ -297,6 +310,8 @@ def ded_head(ctx, st):
     shape(ctx, rrect(-128, -136, 46, 62, 18), USH_FUR, seed=2355, amp=1.8)
     shape(ctx, rrect(82, -136, 46, 62, 18), USH_FUR, seed=2356, amp=1.8)
     line(ctx, [(-104, -136), (0, -158), (104, -136)], hexc("3a2a1c"), 3, seed=2357)        # завязки
+    shape(ctx, [(-80, -146), (-30, -162), (30, -162), (80, -146), (40, -140), (-40, -140)], (0.95, 0.97, 1.0), None,
+          seed=2359)                                                                        # снег на ушанке
     shape(ctx, [(-10, -130), (16, -136), (6, -112)], hexc("c9a646"), seed=2358, lw=3)      # кокарда-звёздочка
     if st.get("shh"):
         mitten(ctx, -10, 56, 1.1, -0.2, MITT_D, pattern=False, seed=30)
@@ -335,6 +350,15 @@ def ded_body(ctx, st):
     shape(ctx, [(-160, 450), (-150, 140), (-90, 96), (90, 96), (150, 140), (160, 450)], TULUP, seed=2420)
     shape(ctx, [(-160, 432), (160, 432), (162, 456), (-162, 456)], FUR, seed=2421, lw=4)       # оторочка подола
     shape(ctx, [(-124, 106), (0, 156), (124, 106), (96, 86), (-96, 86)], FUR, seed=2422)     # воротник
+    for i in range(16):                                                                        # мех воротника
+        x = -110 + i * 14
+        line(ctx, [(x, 100 + abs(x) * 0.1), (x + 4, 92 + abs(x) * 0.1)], (0.8, 0.76, 0.66), 2, seed=2440 + i, amp=0.2)
+    for side in (-1, 1):                                                                       # снег на плечах
+        shape(ctx, [(side * 150, 140), (side * 120, 120), (side * 96, 112), (side * 110, 132)], (0.95, 0.97, 1.0),
+              None, seed=2446 + side)
+    for y in range(170, 430, 50):                                                              # складки тулупа
+        line(ctx, [(-130, y), (-110, y + 20)], TULUP_D, 2.5, seed=2450 + y)
+        line(ctx, [(130, y + 10), (112, y + 30)], TULUP_D, 2.5, seed=2460 + y)
     line(ctx, [(0, 156), (0, 432)], TULUP_D, 4, seed=2423)
     shape(ctx, rect(-156, 280, 312, 30), SASH, seed=2424, lw=4)                                # кушак
     shape(ctx, [(30, 306), (46, 380), (60, 376), (52, 306)], SASH, seed=2425, lw=3.5)
@@ -495,6 +519,25 @@ def donny_face(ctx, st):
             pts.append((pts[-1][0] + rnd.uniform(-30, 30), pts[-1][1] + rnd.uniform(20, 40)))
         line(ctx, pts, VEIN, 3, seed=2840 + i)
         line(ctx, [pts[2], (pts[2][0] + rnd.uniform(-40, 40), pts[2][1] + 30)], VEIN, 2, seed=2850 + i)
+    # чешуя на щеках и лбу (внутри контура головы)
+    ctx.save()
+    art.path_smooth(ctx, art._resample(ell(0, 10, 318, 284), True), True)
+    ctx.clip()
+    for row in range(-6, 8):
+        y = row * 34
+        for col in range(-11, 12):
+            x = col * 34 + (17 if row % 2 else 0)
+            if abs(x) < 230 and -150 < y < 40:      # лицо без чешуи
+                continue
+            ctx.set_source_rgba(0.3, 0.36, 0.5, 0.28)
+            ctx.set_line_width(2)
+            ctx.arc(x, y, 16, 0.15 * math.pi, 0.85 * math.pi)
+            ctx.stroke()
+    ctx.restore()
+    # шрамы
+    line(ctx, [(160, -250), (210, -200), (230, -150)], hexc("8a6f86"), 4, seed=2855)
+    for k in range(4):
+        line(ctx, [(170 + k * 18, -236 + k * 26), (186 + k * 18, -222 + k * 26)], hexc("8a6f86"), 2.5, seed=2856 + k)
     # жабры — пульсируют
     for side in (-1, 1):
         for k in range(3):
@@ -504,6 +547,21 @@ def donny_face(ctx, st):
     # ракушки
     _barnacles(ctx, -250, -110, 6, seed=1)
     _barnacles(ctx, 230, 150, 5, seed=2)
+    # минога-паразит присосалась к щеке
+    ctx.save()
+    ctx.translate(-250, 110)
+    segs = [(0, 0)]
+    for k in range(1, 9):
+        segs.append((segs[-1][0] - 18 + 6 * math.sin(t * 2 + k), segs[-1][1] + 14 + 4 * math.cos(t * 2 + k * 0.7)))
+    for k, (x, y) in enumerate(reversed(segs)):
+        shape(ctx, ell(x, y, 16 - k * 0.6, 16 - k * 0.6, n=14), hexc("4b4a5c"), hexc("1c1a24"), 3, seed=3010 + k, amp=0.3)
+    shape(ctx, ell(8, -6, 20, 20, n=16), hexc("5d4a62"), seed=3020, lw=3.5)
+    for a in range(10):
+        ang = a / 10 * 2 * math.pi
+        ctx.set_source_rgb(0.95, 0.93, 0.85)
+        ctx.arc(8 + 12 * math.cos(ang), -6 + 12 * math.sin(ang), 2.2, 0, 2 * math.pi)
+        ctx.fill()
+    ctx.restore()
     # две пары маленьких лишних глаз
     for side in (-1, 1):
         for k, (dx, dy, r) in enumerate(((70, -190, 16), (230, -130, 12))):
@@ -550,6 +608,18 @@ def donny_face(ctx, st):
                 line(ctx, [(x0 + w * (0.2 + 0.2 * k), cy - 70), (x0 + w * (0.2 + 0.2 * k), cy + 70)],
                      (0.65, 0.7, 0.75, 0.6), 2, seed=2886 + k)
             ctx.restore()
+    # глаза светятся отражённым светом (как у кошки/рыбы в темноте)
+    for side in (-1, 1):
+        radial_glow(ctx, side * 150, -70, 150, hexc("e8f5a0"), 0.12 + 0.06 * pulse)
+    # светящиеся точки-фотофоры по контуру головы, мигают волной
+    for i in range(16):
+        ang = math.pi * (1.1 + 0.8 * i / 15)
+        x, y = 300 * math.cos(ang), 250 * math.sin(ang) + 10
+        a = 0.35 + 0.65 * max(0.0, math.sin(t * 3 - i * 0.5)) ** 2
+        radial_glow(ctx, x, y, 26, hexc("7ff0ff"), 0.45 * a)
+        ctx.set_source_rgba(0.75, 1, 1, a)
+        ctx.arc(x, y, 5, 0, 2 * math.pi)
+        ctx.fill()
     # ноздри-щели
     for side in (-1, 1):
         line(ctx, [(side * 22, 40), (side * 34, 56)], hexc("3a3346"), 6, seed=2890 + side)
@@ -587,6 +657,10 @@ def donny_face(ctx, st):
             y1, y2 = my - mh * 0.45, my + mh * 0.45
             sag = 30 * math.sin(t * 2 + i)
             line(ctx, [(x, y1), (x + 6, (y1 + y2) / 2 + sag), (x - 4, y2)], (0.85, 0.9, 0.95, 0.45), 2, seed=2990 + i)
+    # слюна капает с челюсти
+    if jaw > 0.2:
+        art.drops(ctx, t, -60, my + mh * 0.5 + 10, n=4, spread=120, speed=200, fall=260, seed=77,
+                  color=(0.85, 0.9, 0.95), size=1.4)
     # крючки с леской в нижней губе
     _hook(ctx, -150, my + mh * 0.5 + 18, 1.1, 0.3, seed=1)
     _hook(ctx, 110, my + mh * 0.5 + 22, 0.9, -0.4, seed=2)
@@ -641,6 +715,26 @@ def donny_side(ctx, st):
                     (bx + 30, by + 140)], DON_D, seed=3210 + i, lw=4)
         for f in range(4):
             line(ctx, [(bx - 10 + f * 10, by + 220 + s2), (bx - 20 + f * 14, by + 270 + s2)], DON_DD, 5, seed=3215 + f + i * 5)
+    # чешуя и светящаяся боковая линия
+    ctx.save()
+    art.path_smooth(ctx, art._resample([(-470, 40), (-360, -105), (-120, -165), (120, -155), (295, -105), (390, 0),
+                                       (295, 105), (60, 155), (-200, 125), (-375, 95)], True), True)
+    ctx.clip()
+    for row in range(-5, 5):
+        for col in range(-14, 12):
+            x, y = col * 34 + (17 if row % 2 else 0), row * 30
+            ctx.set_source_rgba(0.3, 0.36, 0.5, 0.25)
+            ctx.set_line_width(2)
+            ctx.arc(x, y, 15, 0.15 * math.pi, 0.85 * math.pi)
+            ctx.stroke()
+    ctx.restore()
+    for i in range(14):
+        x = -380 + i * 48
+        a = 0.3 + 0.7 * max(0.0, math.sin(t * 3 - i * 0.6)) ** 2
+        radial_glow(ctx, x, 10, 24, hexc("7ff0ff"), 0.5 * a)
+        ctx.set_source_rgba(0.75, 1, 1, a)
+        ctx.arc(x, 10, 4.5, 0, 2 * math.pi)
+        ctx.fill()
     # вены и ракушки
     for i in range(4):
         line(ctx, [(-300 + i * 140, -90), (-260 + i * 140, -20), (-290 + i * 140, 60)], VEIN, 2.5, seed=3220 + i)
@@ -876,3 +970,94 @@ def light_rays(ctx, t, x0, y0, n=5, length=700, a=0.12):
         ctx.line_to(x0 + math.cos(ang) * length - w * 2, y0 + math.sin(ang) * length)
         ctx.close_path()
         ctx.fill()
+
+
+
+# --------------------------------------------------------------------------- #
+# Предметы и жизнь на льду
+# --------------------------------------------------------------------------- #
+def fishing_hut(ctx, x, y, s, t, seed=0, color=hexc("b5452f")):
+    """Рыбацкая палатка с горящим фонарём внутри (тёплое пятно на холодном льду)."""
+    ctx.save()
+    ctx.translate(x, y)
+    ctx.scale(s, s)
+    fl = 0.85 + 0.15 * math.sin(t * 6 + seed)
+    radial_glow(ctx, 0, -40, 160, hexc("ffc96a"), 0.28 * fl)
+    shape(ctx, [(-80, 0), (0, -110), (80, 0)], color, seed=3600 + seed)
+    shape(ctx, [(-20, 0), (0, -60), (20, 0)], (1, 0.82 * fl, 0.45), seed=3601 + seed, lw=3)
+    line(ctx, [(-80, 0), (0, -110), (80, 0)], (0.95, 0.97, 1.0), 4, seed=3602 + seed)       # снег на скатах
+    for k in range(4):
+        p = (t * 0.3 + k / 4) % 1.0
+        ctx.set_source_rgba(0.8, 0.82, 0.92, 0.3 * (1 - p))
+        ctx.arc(6 + 20 * p, -114 - 80 * p, 4 + 10 * p, 0, 2 * math.pi)
+        ctx.fill()
+    ctx.restore()
+
+
+def fisherman_far(ctx, x, y, s, t):
+    """Далёкий рыбак сидит на ящике у лунки, подёргивает удочку."""
+    ctx.save()
+    ctx.translate(x, y)
+    ctx.scale(s, s)
+    c = (0.08, 0.09, 0.18)
+    shape(ctx, rrect(-30, -40, 60, 40, 6), c, None, seed=3610)
+    shape(ctx, [(-24, -40), (-30, -120), (26, -120), (24, -40)], c, None, seed=3611)
+    shape(ctx, ell(0, -140, 24, 24), c, None, seed=3612)
+    jig = 6 * max(0.0, math.sin(t * 2.5)) ** 8
+    line(ctx, [(20, -90), (90, -120 - jig)], c, 4, seed=3613)
+    line(ctx, [(90, -120 - jig), (96, 0)], (0.6, 0.62, 0.75, 0.6), 1.5, seed=3614)
+    shape(ctx, ell(96, 4, 22, 7), (0.05, 0.08, 0.16), None, seed=3615)
+    ctx.restore()
+
+
+def footprints(ctx, pts, s=1.0, a=0.35):
+    for i, (x, y) in enumerate(pts):
+        side = 1 if i % 2 else -1
+        ctx.save()
+        ctx.translate(x + side * 8 * s, y)
+        ctx.scale(s, s * 0.5)
+        ctx.set_source_rgba(0.35, 0.4, 0.65, a)
+        ctx.arc(0, 0, 10, 0, 2 * math.pi)
+        ctx.fill()
+        ctx.restore()
+
+
+def sled(ctx, x, y, s, t):
+    """Санки с ведром улова; одна рыбка бьёт хвостом."""
+    ctx.save()
+    ctx.translate(x, y)
+    ctx.scale(s, s)
+    line(ctx, [(-120, 20), (110, 20), (140, -10)], hexc("8d8f96"), 6, seed=3620)
+    for xx in (-90, -10, 70):
+        line(ctx, [(xx, 20), (xx, -10)], hexc("8d8f96"), 5, seed=3621 + xx)
+    shape(ctx, rect(-110, -24, 210, 16), hexc("b5452f"), seed=3625, lw=4)
+    shape(ctx, [(-50, -24), (50, -24), (40, -100), (-40, -100)], hexc("8e9aa3"), seed=3626)
+    shape(ctx, ell(0, -100, 42, 10), hexc("4a5560"), seed=3627, lw=3.5)
+    flop = 0.5 * math.sin(t * 9) * max(0.0, math.sin(t * 0.9)) ** 4
+    for i, (fx, fy, ang) in enumerate(((-14, -108, -0.6), (14, -112, 0.5 + flop))):
+        ctx.save()
+        ctx.translate(fx, fy)
+        ctx.rotate(ang)
+        shape(ctx, ell(0, -20, 10, 26), hexc("9fb3c4"), seed=3630 + i, lw=3)
+        shape(ctx, [(0, -44), (-12, -60), (12, -60)], hexc("7e91a6"), seed=3632 + i, lw=2.5)
+        ctx.set_source_rgb(0.05, 0.05, 0.06)
+        ctx.arc(-3, -2, 2.5, 0, 2 * math.pi)
+        ctx.fill()
+        ctx.restore()
+    ctx.restore()
+
+
+def shooting_star(ctx, t, period=9.0):
+    k = (t % period) / 0.9
+    if k > 1:
+        return
+    x0, y0 = 80 + 60 * math.floor(t / period) % 400, 60
+    x, y = x0 + 420 * k, y0 + 160 * k
+    g = cairo.LinearGradient(x - 120, y - 46, x, y)
+    g.add_color_stop_rgba(0, 1, 1, 1, 0)
+    g.add_color_stop_rgba(1, 1, 1, 1, 0.9 * (1 - k))
+    ctx.set_source(g)
+    ctx.set_line_width(3)
+    ctx.move_to(x - 120, y - 46)
+    ctx.line_to(x, y)
+    ctx.stroke()
