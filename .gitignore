@@ -1,0 +1,16 @@
+# Готовые и временные медиафайлы
+*.mp4
+*.mov
+*.mp3
+*.srt
+*.ass
+output/
+__pycache__/
+*.pyc
+.venv/
+venv/
+
+# ...но свои фоновые видео в assets/ и свою озвучку в voice/ коммитить можно
+!assets/*.mp4
+!assets/*.mov
+!voice/*.mp3

@@ -1,0 +1,70 @@
+name: Render vertical video
+
+on:
+  workflow_dispatch:
+    inputs:
+      text:
+        description: "Текст для озвучки (пусто = взять script.txt)"
+        required: false
+        default: ""
+      voice:
+        description: "Голос edge-tts"
+        required: false
+        default: "ru-RU-DmitryNeural"
+      rate:
+        description: "Скорость речи (например +10% или -5%)"
+        required: false
+        default: "+0%"
+      use_tts:
+        description: "Озвучивать через edge-tts, даже если в voice/ лежит своя запись"
+        type: boolean
+        default: false
+      uppercase:
+        description: "Субтитры ЗАГЛАВНЫМИ буквами"
+        type: boolean
+        default: false
+
+jobs:
+  render:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+
+      - name: Install ffmpeg and fonts
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends ffmpeg fonts-dejavu-core
+          ffmpeg -version | head -n 1
+
+      - name: Install Python dependencies
+        run: pip install -r requirements.txt
+
+      - name: Render video
+        env:
+          INPUT_TEXT: ${{ inputs.text }}
+          INPUT_VOICE: ${{ inputs.voice }}
+          INPUT_RATE: ${{ inputs.rate }}
+          INPUT_USE_TTS: ${{ inputs.use_tts }}
+          INPUT_UPPERCASE: ${{ inputs.uppercase }}
+        run: |
+          args=(--voice "$INPUT_VOICE" --rate="$INPUT_RATE")
+          if [ -n "$INPUT_TEXT" ]; then args+=(--text "$INPUT_TEXT"); fi
+          if [ "$INPUT_USE_TTS" = "true" ]; then args+=(--tts); fi
+          if [ "$INPUT_UPPERCASE" = "true" ]; then args+=(--uppercase); fi
+          python make_video.py "${args[@]}"
+
+      - name: Upload result
+        uses: actions/upload-artifact@v4
+        with:
+          name: result-video-${{ github.run_number }}
+          path: |
+            output/result.mp4
+            output/subtitles.srt
+          if-no-files-found: error
+          retention-days: 14
