@@ -136,9 +136,10 @@ class Timeline:
         speech = sum(len(a) for a in audio.values()) / SR
         pauses = sum(ln["pause"] for ln in ep.LINES) + lead
         self.tempo = 1.0
-        if speech + pauses > MAX_LEN:
-            self.tempo = min(1.15, speech / max(1.0, MAX_LEN - pauses))
-            log(f"Ускоряю речь в {self.tempo:.2f} раза, чтобы уложиться в {MAX_LEN:.0f} с")
+        max_len = getattr(ep, "MAX_LEN", MAX_LEN)
+        if speech + pauses > max_len:
+            self.tempo = min(getattr(ep, "TEMPO_CAP", 1.15), speech / max(1.0, max_len - pauses))
+            log(f"Ускоряю речь в {self.tempo:.2f} раза, чтобы уложиться в {max_len:.0f} с")
             audio = {k: atempo(a, self.tempo) for k, a in audio.items()}
         for ln in ep.LINES:
             a = audio[ln["id"]]
