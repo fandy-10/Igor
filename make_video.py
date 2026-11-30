@@ -436,7 +436,7 @@ def escape_filter_path(path: Path) -> str:
 # Сборка
 # --------------------------------------------------------------------------- #
 def render(audio: Path, ass: Path | None, assets: list[Path], out: Path,
-           fonts_dir: Path | None, preset: str, crf: int) -> None:
+           fonts_dir: Path | None, preset: str, crf: int, silent: bool = False) -> None:
     duration = media_duration(audio)
     total = duration + TAIL_SECONDS
     log(f"Длительность озвучки {duration:.2f} c, ролика {total:.2f} c, фонов: {len(assets) or 'генерируемый'}")
@@ -454,7 +454,7 @@ def render(audio: Path, ass: Path | None, assets: list[Path], out: Path,
     else:
         filters.append(f"{bg}format=yuv420p[v]")
     filters.append(
-        f"[{audio_index}:a]aresample=48000,loudnorm=I=-14:TP=-1.5:LRA=11,"
+        f"[{audio_index}:a]aresample=48000{'' if silent else ',loudnorm=I=-14:TP=-1.5:LRA=11'},"
         f"apad=pad_dur={TAIL_SECONDS}[a]"
     )
 
@@ -491,6 +491,10 @@ def main() -> None:
     p.add_argument("--audio", type=Path, help="своя озвучка (mp3/wav/m4a/...) вместо edge-tts")
     p.add_argument("--voice-dir", type=Path, default=ROOT / "voice",
                    help="если здесь лежит аудиофайл, он используется как озвучка")
+    p.add_argument("--silent", action="store_true",
+                   help="без озвучки: тишина, субтитры в темпе чтения")
+    p.add_argument("--cps", type=float, default=14.0,
+                   help="скорость чтения в режиме --silent, символов в секунду")
     p.add_argument("--tts", action="store_true", help="всегда использовать edge-tts, игнорируя voice/")
     p.add_argument("--voice", default="ru-RU-DmitryNeural", help="голос edge-tts")
     p.add_argument("--rate", default="+0%", help="скорость речи edge-tts, напр. +10%% или -5%%")
@@ -517,8 +521,21 @@ def main() -> None:
 
     text = " ".join(args.text.split()) if args.text else read_script(args.script)
 
-    own = args.audio or (None if args.tts else find_own_voice(args.voice_dir))
-    if own:
+    if args.silent:
+        if not text:
+            raise SystemExit("Текст пустой: заполните script.txt.")
+        dur = max(3.0, len(text) / args.cps + 0.3 * len(re.findall(r"[.!?…]", text)))
+        audio = out_dir / "silence.m4a"
+        run(["ffmpeg", "-y", "-loglevel", "error", "-f", "lavfi", "-i",
+             "anullsrc=r=48000:cl=stereo", "-t", f"{dur:.3f}", "-c:a", "aac", str(audio)])
+        log(f"Режим без озвучки: {dur:.1f} c")
+        words = align_to_audio(text, audio, dur)
+        own = None
+    else:
+        own = args.audio or (None if args.tts else find_own_voice(args.voice_dir))
+    if args.silent:
+        pass
+    elif own:
         if not own.exists():
             raise SystemExit(f"Аудиофайл не найден: {own}")
         log(f"Используется своя озвучка: {own}")
@@ -542,7 +559,7 @@ def main() -> None:
             log(f"Субтитры: {srt_path}")
 
     render(audio, ass, collect_assets(args.assets), result,
-           args.fonts_dir, args.preset, args.crf)
+           args.fonts_dir, args.preset, args.crf, args.silent)
     log(f"Готово: {result} ({result.stat().st_size / 1e6:.1f} МБ)")
 
 

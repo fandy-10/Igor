@@ -37,6 +37,7 @@ python make_video.py --audio моя_запись.m4a     # своя озвучк
 python make_video.py --tts                      # edge-tts, даже если в voice/ есть файл
 python make_video.py --uppercase --font-size 100
 python make_video.py --preset veryfast          # рендер быстрее, файл крупнее
+python make_video.py --silent                   # без озвучки, только субтитры
 python make_video.py --help                     # все параметры
 ```
 

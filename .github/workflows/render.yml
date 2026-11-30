@@ -15,6 +15,10 @@ on:
         description: "Скорость речи (например +10% или -5%)"
         required: false
         default: "+0%"
+      silent:
+        description: "Без озвучки (тишина, субтитры в темпе чтения)"
+        type: boolean
+        default: false
       use_tts:
         description: "Озвучивать через edge-tts, даже если в voice/ лежит своя запись"
         type: boolean
@@ -50,11 +54,13 @@ jobs:
           INPUT_TEXT: ${{ inputs.text }}
           INPUT_VOICE: ${{ inputs.voice }}
           INPUT_RATE: ${{ inputs.rate }}
+          INPUT_SILENT: ${{ inputs.silent }}
           INPUT_USE_TTS: ${{ inputs.use_tts }}
           INPUT_UPPERCASE: ${{ inputs.uppercase }}
         run: |
           args=(--voice "$INPUT_VOICE" --rate="$INPUT_RATE")
           if [ -n "$INPUT_TEXT" ]; then args+=(--text "$INPUT_TEXT"); fi
+          if [ "$INPUT_SILENT" = "true" ]; then args+=(--silent); fi
           if [ "$INPUT_USE_TTS" = "true" ]; then args+=(--tts); fi
           if [ "$INPUT_UPPERCASE" = "true" ]; then args+=(--uppercase); fi
           python make_video.py "${args[@]}"
