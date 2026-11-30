@@ -167,7 +167,10 @@ class FishEngine(Engine):
                     log(f"Fish: не удалось получить список голосов: {e}")
                     items = []
                 ok = [v for v in items if v.type == "tts" and v.id not in self.used
-                      and str(getattr(v.state, "value", v.state)) == "ready"]
+                      and str(getattr(v.state, "value", v.state)) in ("trained", "ready")]
+                log(f"Fish: поиск голоса {kw}: найдено {len(items)}, подходит {len(ok)}")
+                for v in ok[:5]:
+                    log(f"    кандидат «{v.title}» {v.id} теги={list(v.tags)[:6]} использований={v.task_count}")
                 if ok:
                     v = ok[0]
                     chosen = {"id": v.id, "title": v.title, "tags": list(v.tags)[:8]}
