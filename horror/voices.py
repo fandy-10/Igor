@@ -148,7 +148,8 @@ class FishEngine(Engine):
             return vid
         if voice.get("_id"):
             return voice["_id"]
-        spec = json.dumps({k: voice.get(k) for k in ("tags", "title", "slot")}, sort_keys=True, ensure_ascii=False)
+        spec = json.dumps({k: voice.get(k) for k in ("tags", "title", "slot", "exclude_tags", "prefer_tags")},
+                          sort_keys=True, ensure_ascii=False)
         pins = self._pins()
         pin = pins.get(spec)
         if pin and pin["id"] not in self.used:
@@ -166,8 +167,12 @@ class FishEngine(Engine):
                 except Exception as e:
                     log(f"Fish: не удалось получить список голосов: {e}")
                     items = []
+                bad = set(voice.get("exclude_tags", []))
                 ok = [v for v in items if v.type == "tts" and v.id not in self.used
-                      and str(getattr(v.state, "value", v.state)) in ("trained", "ready")]
+                      and str(getattr(v.state, "value", v.state)) in ("trained", "ready")
+                      and not bad & set(v.tags)]
+                prefer = voice.get("prefer_tags", [])
+                ok.sort(key=lambda v: -len(set(prefer) & set(v.tags)))          # стабильно: внутри — по популярности
                 log(f"Fish: поиск голоса {kw}: найдено {len(items)}, подходит {len(ok)}")
                 for v in ok[:5]:
                     log(f"    кандидат «{v.title}» {v.id} теги={list(v.tags)[:6]} использований={v.task_count}")

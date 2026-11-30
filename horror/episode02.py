@@ -45,7 +45,11 @@ ROLES = {
     "papa": {
         "color": hexc("FFB347"),
         "voices": [
-            fish("PAPA", tags=["male"], slot="papa"),
+            fish("PAPA", tags=["male", "middle-aged"], slot="papa",
+                 # не берём клоны голосов реальных людей (блогеры, политики) и «мемные» голоса
+                 exclude_tags=["social-media", "entertainment", "character-voice", "meme", "celebrity",
+                               "parody", "funny", "gaming"],
+                 prefer_tags=["calm", "deep", "narration", "conversational", "warm"]),
             {"engine": "silero", "voice": "aidar"},
             {"engine": "piper", "voice": "dmitri"},
             {"engine": "silent", "voice": "-", "cps": 13},
