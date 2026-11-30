@@ -124,7 +124,37 @@ def cover_episode02(ctx):
     ui.timer(ctx, "03:00:00")
 
 
-COVERS = {"episode02": cover_episode02}
+def cover_episode03(ctx):
+    ep = importlib.import_module("episode03")
+    T = _T()
+
+    def under(c):
+        c.save()
+        c.translate(360, 330)
+        c.scale(1.35, 1.35)
+        art.donny_face(c, {"t": T.t, "jaw": 0.7, "look": 0.2})
+        c.restore()
+    # лёд сверху, под ним Донный с раскрытой пастью
+    ep.ice_top(ctx, T.t, under=under, snow_cover=0.0, tint=0.35,
+               cracks=[[(360, 560), (300, 470), (330, 380)], [(360, 560), (470, 500), (520, 420)]])
+    sc.grade(ctx, "red", 0.35)
+    # снизу Федя лежит на льду
+    art.plain_rect(ctx, -100, 860, 920, 600, ep.ICE_SNOW)
+    ctx.save()
+    ctx.translate(360, 1030)
+    ctx.scale(1.55, 1.55)
+    art.fedya(ctx, {"t": T.t, "body": False, "mouth_kind": "O", "brows": "worried", "wide": 1.2,
+                    "look": (0, -0.9), "sweat": True, "frost": 0.3})
+    for side in (-1, 1):
+        art.shape(ctx, art.ell(side * 150, 120, 50, 30), art.hexc("3d3d48"), seed=1711 + side)
+    ctx.restore()
+    ep.snow(ctx, 2.0, 0.7, 0.8)
+    vignette(ctx, 0.75)
+    title_block(ctx, "ПОДО ЛЬДОМ", "ЛЬДОМ", "ОН ИДЁТ ЗА ШАГАМИ")
+    ui.timer(ctx, "03:00:00")
+
+
+COVERS = {"episode02": cover_episode02, "episode03": cover_episode03}
 
 
 def main():
