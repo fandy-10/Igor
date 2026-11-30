@@ -154,7 +154,55 @@ def cover_episode03(ctx):
     ui.timer(ctx, "03:00:00")
 
 
-COVERS = {"episode02": cover_episode02, "episode03": cover_episode03}
+def cover_episode04(ctx):
+    ep = importlib.import_module("episode04")
+    import art3 as A
+    T = _T()
+    # фон: ночное озеро с сиянием, прорубь, из неё поднимается Донный с острогой в голове
+    ep.world(ctx, 2.0, horizon=430, props=False)
+    ep.hole_ice(ctx, 2.0, 360, 620, 330, 90, ripple=False)
+    ctx.save()
+    ctx.rectangle(-100, -100, 920, 720)
+    ctx.clip()
+    ctx.save()
+    ctx.translate(360, 330)
+    ctx.scale(0.95, 0.95)
+    A.donny_face(ctx, {"t": 2.0, "jaw": 0.45, "look": 0.0})
+    ctx.restore()
+    ctx.restore()
+    art.shape(ctx, [(30, 610), (690, 610), (680, 670), (40, 670)], art.hexc("070d1e"), None, seed=5)
+    sc.grade(ctx, "red", 0.35)
+    # снизу Федя с тетрадью «Правила Донного»
+    art.plain_rect(ctx, -100, 880, 920, 600, art.hexc("5a4a3a"))
+    ctx.save()
+    ctx.translate(360, 960)
+    ctx.scale(1.45, 1.45)
+    A.fedya_body(ctx, {"t": 1.0, "arms": "down"})
+    A.fedya_head(ctx, {"t": 1.0, "brows": "worried", "mouth_kind": "O", "wide": 1.2, "look": (0, -0.9),
+                       "tears": True, "sweat": True})
+    ctx.restore()
+    ctx.save()
+    ctx.translate(360, 1200)
+    ctx.rotate(-0.06)
+    art.shape(ctx, art.rrect(-150, -80, 300, 170, 10), art.hexc("5f7f6a"), seed=6, lw=5)
+    art.shape(ctx, art.rrect(-120, -60, 240, 80, 6), art.hexc("e8dcc0"), seed=7, lw=3.5)
+    ui.font(ctx, 19)
+    ctx.set_source_rgb(*art.hexc("2a3f8f"))
+    ctx.move_to(-106, -28)
+    ctx.show_text("ПРАВИЛА ДОННОГО")
+    ui.font(ctx, 18, ui.FONT_MED)
+    ctx.move_to(-106, 2)
+    ctx.show_text("Миша, 1956 г.")
+    ctx.restore()
+    for side in (-1, 1):
+        A.mitten(ctx, 360 + side * 150, 1220, 1.3, side * 0.4, A.MITT_F, seed=90 + side)
+    ep.snow(ctx, 2.0, 0.7)
+    vignette(ctx, 0.75)
+    title_block(ctx, "ПОДО ЛЬДОМ 2", "2", "СКАЖИ МОЁ ИМЯ")
+    ui.timer(ctx, "03:00:34")
+
+
+COVERS = {"episode02": cover_episode02, "episode03": cover_episode03, "episode04": cover_episode04}
 
 
 def main():
