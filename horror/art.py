@@ -629,3 +629,160 @@ def legs(ctx, y0, color=hexc("2f3440"), boots=hexc("2a2222"), felt=False, spread
             shape(ctx, rrect(dx - 34, y0 + 120, 68, 80, 14), hexc("8d8a86"), seed=862 + dx)
         else:
             shape(ctx, ell(dx + 8, y0 + 176, 44, 18), boots, seed=864 + dx)
+
+
+# --------------------------------------------------------------------------- #
+# Серия 3 «Подо льдом»
+# --------------------------------------------------------------------------- #
+SKIN_FEDYA = hexc("f3b995")
+HAT_FEDYA = hexc("2f6fb5")
+SCARF_FEDYA = hexc("f2c230")
+COAT_FEDYA = hexc("3f8a52")
+
+SKIN_DED = hexc("e2a58a")
+BEARD = hexc("eef0f4")
+TULUP = hexc("8a5a34")
+USHANKA = hexc("5b3b26")
+
+DONNY = hexc("aebccb")
+DONNY_D = hexc("7e91a6")
+
+
+def fedya(ctx, st):
+    """Федя, 11 лет: пухлый, круглые очки, синяя вязаная шапка с помпоном, жёлтый шарф, зелёный пуховик."""
+    t = st.get("t", 0.0)
+    if st.get("body", True):
+        shape(ctx, [(-160, 330), (-138, 120), (-70, 96), (70, 96), (138, 120), (160, 330)], COAT_FEDYA, seed=1401)
+        for y in (170, 230, 290):
+            line(ctx, [(-150, y), (0, y + 8), (150, y)], hexc("2f6b3e"), 3, seed=1402 + y)
+    shape(ctx, ell(0, 0, 112, 104), SKIN_FEDYA, seed=1404)          # круглое пухлое лицо
+    # шарф
+    shape(ctx, [(-96, 72), (96, 72), (104, 112), (0, 128), (-104, 112)], SCARF_FEDYA, seed=1405)
+    shape(ctx, rect(40, 100, 34, 70), SCARF_FEDYA, seed=1406)
+    # шапка с отворотом и помпоном
+    shape(ctx, ell(0, -150, 34, 30), (0.96, 0.96, 0.98), seed=1407)
+    shape(ctx, [(-108, -40), (-100, -100), (-60, -138), (0, -148), (60, -138), (100, -100), (108, -40)], HAT_FEDYA, seed=1408)
+    shape(ctx, rrect(-116, -60, 232, 40, 16), hexc("24578f"), seed=1409)
+    for x in range(-90, 100, 30):
+        line(ctx, [(x, -56), (x, -24)], hexc("1c4677"), 3, seed=1410 + x)
+    blush(ctx, 70, 38, a=0.5)
+    eyes(ctx, st, dx=42, y=6, r=24, seed=1411)
+    # круглые очки
+    frost = st.get("frost", 0.0)
+    for side in (-1, 1):
+        shape(ctx, ell(side * 42, 6, 36, 34), (0.85, 0.93, 1.0, 0.15 + 0.4 * frost), lw=5, seed=1412 + side)
+    line(ctx, [(-8, 4), (0, 0), (8, 4)], lw=4, seed=1414)
+    brows(ctx, st.get("brows", "neutral"), dx=42, y=-34, w=20, color=hexc("6a4a2e"))
+    nose_hook(ctx, 3, 30, 0.85)
+    mouth(ctx, st, y=66, w=20)
+    if st.get("sweat"):
+        sweat(ctx, 100, -10 + 6 * math.sin(t * 3))
+    if st.get("tears"):
+        for side in (-1, 1):
+            k = (t * 0.8 + (0.5 if side > 0 else 0)) % 1.0
+            shape(ctx, ell(side * 52, 40 + 60 * k, 6, 9), (0.7, 0.88, 1, 0.9 * (1 - k)), lw=2.5, seed=1415 + side, amp=0.3)
+
+
+def praded(ctx, st):
+    """Прадед-рыбак: очень старый, длинная белая борода, тулуп с белым воротником, ушанка, красный нос."""
+    t = st.get("t", 0.0)
+    if st.get("body", True):
+        shape(ctx, [(-190, 380), (-166, 130), (-90, 96), (90, 96), (166, 130), (190, 380)], TULUP, seed=1430)
+        shape(ctx, [(-120, 104), (0, 150), (120, 104), (96, 84), (-96, 84)], (0.95, 0.94, 0.9), seed=1431)
+        line(ctx, [(0, 150), (0, 380)], hexc("5e3a20"), 4, seed=1432)
+    shape(ctx, ell(0, 0, 100, 106), SKIN_DED, seed=1433)
+    # морщины
+    for y in (-46, -36):
+        line(ctx, [(-40, y), (0, y - 4), (40, y)], hexc("b5806a"), 2.5, seed=1434 + y)
+    # борода и усы
+    beard_len = st.get("beard", 1.0)
+    shape(ctx, [(-92, 10), (-80, 90), (-40, 150 * beard_len + 40), (0, 190 * beard_len + 30), (40, 150 * beard_len + 40),
+                (80, 90), (92, 10), (50, 40), (0, 46), (-50, 40)], BEARD, seed=1436)
+    shape(ctx, [(-70, 42), (-30, 30), (0, 38), (30, 30), (70, 42), (40, 56), (0, 50), (-40, 56)], (0.98, 0.98, 1), seed=1437)
+    # ушанка (уши подвязаны наверх)
+    shape(ctx, [(-120, -30), (-110, -110), (-60, -150), (0, -158), (60, -150), (110, -110), (120, -30),
+                (90, -50), (0, -64), (-90, -50)], USHANKA, seed=1438)
+    shape(ctx, rrect(-124, -76, 248, 42, 18), hexc("7a5638"), seed=1439)
+    shape(ctx, rrect(-126, -130, 44, 60, 16), hexc("7a5638"), seed=1440)
+    shape(ctx, rrect(82, -130, 44, 60, 16), hexc("7a5638"), seed=1441)
+    eyes(ctx, st, dx=38, y=-8, r=22, seed=1442)
+    brows(ctx, st.get("brows", "angry"), dx=40, y=-38, w=26, color=(0.97, 0.97, 1.0), lw=11)
+    # красный нос-картошка
+    shape(ctx, ell(4, 20, 20, 16), hexc("e0675a"), seed=1443, lw=4)
+    m = st.get("mouth", 0.0)
+    if m > 0.12 or st.get("mouth_kind") == "O":
+        shape(ctx, ell(0, 52, 16, 8 + 18 * max(m, 0.4 if st.get("mouth_kind") == "O" else 0)), hexc("5a1e22"), seed=1444, lw=4)
+    if st.get("shh"):
+        shape(ctx, rrect(-30, 20, 34, 70, 14), hexc("3d3d48"), seed=1445, lw=4)     # варежка у губ
+    if st.get("wet"):
+        drops(ctx, t, 0, 140, n=5, spread=90, speed=280, fall=200, seed=41)
+
+
+def donny_face(ctx, st):
+    """Донный: огромная бледная голова, рыбьи глаза, усы-как-у-сома, пасть с иглами-зубами."""
+    t = st.get("t", 0.0)
+    jaw = st.get("jaw", 0.0)          # 0 — закрыта, 1 — пасть раскрыта
+    blink = st.get("blink", 0.0)      # мигательная перепонка 0..1
+    shape(ctx, ell(0, 0, 330, 300), DONNY, seed=1460, lw=7)
+    # пятна-пигмент
+    for x, y, r in ((-200, -150, 26), (160, -170, 20), (-240, 40, 18), (220, 80, 24), (-60, -230, 16)):
+        shape(ctx, ell(x, y, r, r * 0.8), DONNY_D, None, seed=1461 + x)
+    # рыбьи глаза: круглые, жёлто-белые, маленький зрачок, без век
+    for side in (-1, 1):
+        cx, cy = side * 150, -70
+        shape(ctx, ell(cx, cy, 86, 86), hexc("2c3442"), seed=1470 + side, lw=6)
+        shape(ctx, ell(cx, cy, 74, 74), hexc("e9e2b8"), seed=1472 + side, lw=4)
+        ctx.set_source_rgb(0.05, 0.05, 0.06)
+        ctx.arc(cx + side * 6 + st.get("look", 0) * 20, cy + 4, 16, 0, 2 * math.pi)
+        ctx.fill()
+        ctx.set_source_rgba(1, 1, 1, 0.7)
+        ctx.arc(cx - 22, cy - 26, 10, 0, 2 * math.pi)
+        ctx.fill()
+        if blink > 0:
+            # мутная перепонка наезжает сбоку
+            ctx.save()
+            ctx.arc(cx, cy, 74, 0, 2 * math.pi)
+            ctx.clip()
+            w = 152 * blink
+            x0 = cx - 76 if side < 0 else cx + 76 - w
+            shape(ctx, rect(x0, cy - 80, w, 160), (0.8, 0.84, 0.88, 0.96), None, seed=1474 + side)
+            ctx.restore()
+    # усы сома
+    for side in (-1, 1):
+        for i, ln in enumerate((260, 200)):
+            sway = 20 * math.sin(t * 1.5 + i + side)
+            line(ctx, [(side * 80, 90 + i * 20), (side * (80 + ln * 0.5), 150 + i * 30 + sway),
+                       (side * (80 + ln), 120 + i * 50 - sway)], DONNY_D, 10 - i * 3, seed=1476 + i * 2 + side)
+    # пасть
+    mw, mh = 220, 30 + 220 * jaw
+    shape(ctx, ell(0, 120 + mh * 0.3, mw, mh * 0.5 + 10), hexc("1a0f18"), seed=1480, lw=6)
+    if jaw > 0.05:
+        n = 18
+        for row, (yy, d) in enumerate(((120 + mh * 0.3 - (mh * 0.5 + 10) * 0.85, 1), (120 + mh * 0.3 + (mh * 0.5 + 10) * 0.85, -1))):
+            for i in range(n):
+                x = -mw * 0.85 + i * (mw * 1.7 / (n - 1))
+                k = 1 - abs(x) / mw
+                h = (20 + 40 * k) * (0.4 + jaw)
+                y0 = yy + d * 6 * (1 - k)
+                shape(ctx, [(x - 6, y0), (x + 6, y0), (x, y0 + d * h)], (0.96, 0.96, 0.92), lw=2.5,
+                      seed=1481 + i + row * 40, amp=0.3)
+        # второй ряд, глубже
+        for i in range(12):
+            x = -mw * 0.55 + i * (mw * 1.1 / 11)
+            y0 = 120 + mh * 0.3 - (mh * 0.5) * 0.45
+            shape(ctx, [(x - 4, y0), (x + 4, y0), (x, y0 + 26 * jaw)], (0.85, 0.85, 0.8), lw=2, seed=1530 + i, amp=0.2)
+
+
+def donny_hand(ctx, st):
+    """Огромная серая рука с перепонками (ладонь вверх, пальцы обхватывают)."""
+    shape(ctx, [(-120, 400), (-110, 60), (110, 60), (120, 400)], DONNY_D, seed=1550, lw=6)
+    shape(ctx, ell(0, 30, 170, 110), DONNY, seed=1551, lw=6)
+    # перепонки между пальцами
+    shape(ctx, [(-150, -10), (-90, -110), (0, -130), (90, -110), (150, -10)], (0.75, 0.82, 0.88, 0.7), seed=1552, lw=3)
+    for i, (x, ang) in enumerate(((-140, -0.5), (-70, -0.18), (0, 0.0), (70, 0.18), (140, 0.5))):
+        ctx.save()
+        ctx.translate(x, -10)
+        ctx.rotate(ang)
+        shape(ctx, rrect(-22, -190, 44, 200, 20), DONNY, seed=1553 + i, lw=5)
+        shape(ctx, [(-12, -190), (12, -190), (0, -222)], hexc("3a3f4a"), seed=1560 + i, lw=3)   # когти
+        ctx.restore()

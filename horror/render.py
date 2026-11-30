@@ -120,6 +120,13 @@ class Timeline:
                         if p.exists():
                             own = p
             if own:
+                fx = ep.ROLES[ln["role"]].get("fx")
+                if fx:   # своя/готовая озвучка проходит ту же обработку роли (голос монстра и т.п.)
+                    work = ROOT / "output" / "own_voice"
+                    work.mkdir(parents=True, exist_ok=True)
+                    dst = work / f"{ep.__name__}_{ln['id']}.wav"
+                    voices.postprocess(own, dst, fx)
+                    own = dst
                 a = voices.trim_silence(voices.read_wav(own))
                 cast.report.setdefault(ln["role"], "своя озвучка")
             else:

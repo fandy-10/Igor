@@ -181,8 +181,36 @@ def frost():
     return highpass(out, 2500) * 0.8
 
 
+def ice_crack():
+    """Треск льда: резкий щелчок, «пиу» по льду и низкий гул."""
+    n = int(1.4 * SR)
+    t = np.arange(n) / SR
+    w = RNG.normal(0, 1, n).astype(np.float32)
+    snap = highpass(w * np.exp(-t / 0.02), 1500) * 0.9
+    f = 2600 * np.exp(-t / 0.12) + 300
+    zing = np.sin(2 * np.pi * np.cumsum(f) / SR) * np.exp(-t / 0.25) * 0.35
+    rumble = lowpass(w * np.exp(-t / 0.5), 150) * 1.4
+    return (snap + zing + rumble).astype(np.float32)
+
+
+def ice_creak():
+    """Скрип льда: низкий тон с дрожанием."""
+    n = int(1.2 * SR)
+    t = np.arange(n) / SR
+    f = 140 + 60 * np.sin(2 * np.pi * 1.3 * t) + 25 * np.sin(2 * np.pi * 17 * t)
+    s = np.sin(2 * np.pi * np.cumsum(f) / SR) * np.sin(np.pi * t / t[-1]) ** 2
+    grit = lowpass(RNG.normal(0, 1, n).astype(np.float32), 800) * 0.3
+    return ((s * 0.4 + grit * np.sin(np.pi * t / t[-1])) * 0.8).astype(np.float32)
+
+
+def thud():
+    n = int(0.6 * SR)
+    t = np.arange(n) / SR
+    return (np.sin(2 * np.pi * (70 * np.exp(-t / 0.15) + 35) * t) * np.exp(-t / 0.18) * 1.2).astype(np.float32)
+
+
 LIB = {
     "knock": knock, "step": wet_step, "drip": drip, "bell": bell, "busy": busy_tone, "boom": boom,
     "whoosh": whoosh, "splash": splash, "lamp_out": lamp_out, "thunder": thunder,
-    "tape": tape_rip, "frost": frost,
+    "tape": tape_rip, "frost": frost, "crack": ice_crack, "creak": ice_creak, "thud": thud,
 }
