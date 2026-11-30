@@ -63,13 +63,55 @@ def tokens(text):
     return [(w, r) for w, r in res if re.search(r"\w", w)] if res else out
 
 
+def split_track(path: Path, n: int) -> list[np.ndarray]:
+    """Своя озвучка одним файлом -> n реплик (по паузам между ними)."""
+    a = voices.read_wav(path)
+    hop = SR // 100
+    rms = np.sqrt(np.convolve(a ** 2, np.ones(hop) / hop, "same"))[::hop]
+    thr = max(0.008, np.percentile(rms, 95) * 0.08)
+    voiced = rms > thr
+    segs, i = [], 0
+    while i < len(voiced):
+        if voiced[i]:
+            j = i
+            while j < len(voiced) and (voiced[j] or (j + 25 < len(voiced) and voiced[j:j + 25].any())):
+                j += 1
+            segs.append([i, j])
+            i = j
+        else:
+            i += 1
+    segs = [sg for sg in segs if sg[1] - sg[0] > 8]          # отбросить щелчки < 80 мс
+    while len(segs) > n:                                      # склеить через самые короткие паузы
+        gaps = [segs[k + 1][0] - segs[k][1] for k in range(len(segs) - 1)]
+        k = int(np.argmin(gaps))
+        segs[k][1] = segs[k + 1][1]
+        del segs[k + 1]
+    if len(segs) < n:
+        raise SystemExit(f"В записи найдено {len(segs)} фраз, а реплик {n}. "
+                         "Сделайте паузу около секунды между репликами (метка [ПАУЗА] в тексте).")
+    return [a[max(0, s0 * hop - 2000): s1 * hop + 2000] for s0, s1 in segs]
+
+
 class Timeline:
-    def __init__(self, ep, cast, own_dir: Path | None, lead=0.25):
+    def __init__(self, ep, cast, own_dir: Path | None, lead=0.25, track: Path | None = None):
         self.ep = ep
         self.lines = {}
         t = lead
         audio = {}
-        for ln in ep.LINES:
+        if track:
+            log(f"Своя озвучка одним файлом: {track}")
+            work = ROOT / "output" / "own_voice"
+            work.mkdir(parents=True, exist_ok=True)
+            for ln, a in zip(ep.LINES, split_track(track, len(ep.LINES))):
+                fx = ep.ROLES[ln["role"]].get("fx")
+                if fx:   # голос почтальона и т.п. обрабатывается так же, как синтезированный
+                    src, dst = work / f"{ln['id']}_raw.wav", work / f"{ln['id']}.wav"
+                    voices.write_wav(src, a)
+                    voices.postprocess(src, dst, fx)
+                    a = voices.read_wav(dst)
+                audio[ln["id"]] = a
+                cast.report[ln["role"]] = "своя озвучка"
+        for ln in ([] if track else ep.LINES):
             own = None
             if own_dir and own_dir.is_dir():
                 for ext in (".wav", ".mp3", ".m4a", ".ogg", ".flac"):
@@ -305,7 +347,11 @@ def render(ep_name, engine, out: Path, stills=None, preset="medium", crf=18, own
     cast = voices.Cast(ep.ROLES, only_engine=engine, work=ROOT / "output" / "tts_cache")
     log("Озвучка реплик ...")
     own_dir = Path(own_voice) if own_voice else ROOT / "voice" / ep_name
-    tl = Timeline(ep, cast, own_dir)
+    track = None
+    for ext in (".mp3", ".wav", ".m4a", ".ogg", ".flac", ".aac", ".opus"):
+        if (ROOT / "voice" / f"{ep_name}{ext}").exists():
+            track = ROOT / "voice" / f"{ep_name}{ext}"
+    tl = Timeline(ep, cast, own_dir, track=track)
     log(f"Голоса: {json.dumps(cast.report, ensure_ascii=False)}")
     log(f"Длительность: {tl.total:.1f} c, кадров: {int(tl.total * FPS)}")
 
