@@ -30,7 +30,7 @@ def mix(c1, c2, k):
 # --------------------------------------------------------------------------- #
 # «Дрожащие» контуры
 # --------------------------------------------------------------------------- #
-BOIL = {"frame": 0}               # кадр для «кипения» линий (меняется раз в 4 кадра)
+BOIL = {"frame": 0, "every": 4}  # «кипение» линий: узор контура меняется раз в every кадров
 
 
 def _resample(pts, closed, step=7.0):
@@ -52,7 +52,7 @@ def _resample(pts, closed, step=7.0):
 def _jitter(pts, closed, seed, amp):
     if amp <= 0 or len(pts) < 8:
         return pts
-    boil = (BOIL["frame"] // 4) % 3
+    boil = (BOIL["frame"] // BOIL.get("every", 4)) % 3
     rng = np.random.default_rng((seed * 7919 + boil * 104729) & 0xFFFFFFFF)
     n = len(pts)
     noise = rng.normal(0, 1, (n, 2))

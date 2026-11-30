@@ -158,9 +158,14 @@ class Timeline:
         self.total = t
         self.marks = {k: self.resolve(*v) for k, v in getattr(ep, "MARKS", {}).items()}
         self.shots = []
-        for lid, frac, fn in ep.SHOTS:
+        self.hard = set()
+        for item in ep.SHOTS:
+            lid, frac, fn = item[:3]
             L = self.lines[lid]
-            self.shots.append((L["start"] + frac * L["dur"], fn))
+            st = L["start"] + frac * L["dur"]
+            self.shots.append((st, fn))
+            if len(item) > 3 and item[3] == "cut":      # резкая склейка (испуг) вместо наплыва
+                self.hard.add(round(st, 4))
         self.shots.sort(key=lambda s: s[0])
         self.sfx = []
         for lid, off, name, gain in ep.SFX:
@@ -323,15 +328,24 @@ class T:
         return [tm for tm, n, _ in self.tl.sfx if n == name]
 
 
-def draw_frame(ctx, tl, t):
-    ep = tl.ep
-    art.BOIL["frame"] = int(t * FPS)
+XFADE = 0.32     # длительность наплыва между кадрами, с
+_XSURF = {}
+
+
+def _shot_at(tl, t):
     idx = 0
     for i, (st, _) in enumerate(tl.shots):
         if t >= st:
             idx = i
     st, fn = tl.shots[idx]
     end = tl.shots[idx + 1][0] if idx + 1 < len(tl.shots) else tl.total
+    return idx, st, end, fn
+
+
+def draw_frame(ctx, tl, t):
+    ep = tl.ep
+    art.BOIL["frame"] = int(t * FPS)
+    idx, st, end, fn = _shot_at(tl, t)
     TT = T(tl, t, st, end)
     ctx.save()
     ctx.set_source_rgb(0, 0, 0)
@@ -339,10 +353,28 @@ def draw_frame(ctx, tl, t):
     fn(ctx, TT)
     ctx.restore()
     ctx.identity_matrix()
-    # вспышка-склейка (лёгкое затемнение на стыке кадров)
-    if TT.lt < 0.08 and idx > 0:
-        ctx.set_source_rgba(0, 0, 0, 0.5 * (1 - TT.lt / 0.08))
-        ctx.paint()
+    xf = getattr(ep, "XFADE", XFADE)
+    if idx > 0 and TT.lt < xf:
+        if round(st, 4) in tl.hard:
+            # резкая склейка: короткая белая/тёмная вспышка
+            ctx.set_source_rgba(0, 0, 0, 0.55 * (1 - TT.lt / 0.1)) if TT.lt < 0.1 else None
+            if TT.lt < 0.1:
+                ctx.paint()
+        else:
+            # наплыв: предыдущий кадр (продолжающий своё движение) поверх с затуханием
+            pst, pfn = tl.shots[idx - 1]
+            surf = _XSURF.get("s")
+            if surf is None:
+                surf = _XSURF["s"] = cairo.ImageSurface(cairo.FORMAT_ARGB32, W, H)
+            c2 = cairo.Context(surf)
+            c2.set_source_rgb(0, 0, 0)
+            c2.paint()
+            PT = T(tl, t, pst, st + xf)
+            pfn(c2, PT)
+            k = TT.lt / xf
+            a = 1 - k * k * (3 - 2 * k)
+            ctx.set_source_surface(surf, 0, 0)
+            ctx.paint_with_alpha(a)
     if hasattr(ep, "overlays"):
         ep.overlays(ctx, TT)
     s, glitch = ep.clock(TT)
