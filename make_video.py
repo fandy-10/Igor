@@ -120,31 +120,59 @@ def ends_clause(token: str) -> bool:
 # --------------------------------------------------------------------------- #
 # Озвучка edge-tts
 # --------------------------------------------------------------------------- #
-async def _edge_tts(text: str, voice: str, rate: str, out_mp3: Path) -> list[Word]:
+async def _edge_tts(text: str, voice: str, rate: str, out_mp3: Path,
+                    boundary: str) -> list[Word]:
     import edge_tts  # импорт здесь, чтобы режим "своя озвучка" работал и без edge-tts
 
     proxy = os.environ.get("EDGE_TTS_PROXY") or None
-    communicate = edge_tts.Communicate(
-        text, voice, rate=rate, boundary="WordBoundary", proxy=proxy
-    )
-    words: list[Word] = []
+    communicate = edge_tts.Communicate(text, voice, rate=rate, boundary=boundary, proxy=proxy)
+    items: list[Word] = []
     with out_mp3.open("wb") as f:
         async for chunk in communicate.stream():
             if chunk["type"] == "audio":
                 f.write(chunk["data"])
-            elif chunk["type"] == "WordBoundary":
+            elif chunk["type"] in ("WordBoundary", "SentenceBoundary"):
                 start = chunk["offset"] / 1e7          # единицы по 100 нс
                 end = start + chunk["duration"] / 1e7
-                words.append(Word(chunk["text"], start, end))
+                items.append(Word(chunk["text"], start, end))
+    return items
+
+
+def split_sentences(sentences: list[Word]) -> list[Word]:
+    """Разбивает фразы на слова, распределяя время пропорционально длине слов."""
+    words: list[Word] = []
+    for s in sentences:
+        toks = tokenize(s.text)
+        weights = [len(norm(t)) + 2 for t in toks]
+        total, acc = sum(weights) or 1, 0
+        for t, w in zip(toks, weights):
+            a = s.start + (s.end - s.start) * acc / total
+            acc += w
+            words.append(Word(t, a, s.start + (s.end - s.start) * acc / total))
     return words
 
 
 def synthesize(text: str, voice: str, rate: str, out_mp3: Path) -> list[Word]:
-    log(f"Озвучка через edge-tts, голос {voice}, скорость {rate} ...")
-    words = asyncio.run(_edge_tts(text, voice, rate, out_mp3))
-    if out_mp3.stat().st_size == 0:
-        raise SystemExit("edge-tts вернул пустое аудио.")
-    return restore_punctuation(words, tokenize(text))
+    import time
+
+    attempts = [("WordBoundary", voice)] * 3 + [("SentenceBoundary", voice)] * 3
+    fallback = "ru-RU-SvetlanaNeural" if voice != "ru-RU-SvetlanaNeural" else "ru-RU-DmitryNeural"
+    attempts += [("SentenceBoundary", fallback)] * 2
+    last_err: Exception | None = None
+    for i, (boundary, v) in enumerate(attempts, 1):
+        log(f"Озвучка edge-tts: голос {v}, {boundary}, попытка {i}/{len(attempts)} ...")
+        try:
+            items = asyncio.run(_edge_tts(text, v, rate, out_mp3, boundary))
+            if out_mp3.stat().st_size == 0:
+                raise RuntimeError("пустое аудио")
+            if boundary == "SentenceBoundary":
+                items = split_sentences(items)
+            return restore_punctuation(items, tokenize(text))
+        except Exception as e:  # сервис Microsoft иногда обрывает соединение
+            last_err = e
+            log(f"  не удалось: {type(e).__name__}: {str(e)[:200]}")
+            time.sleep(min(5 * i, 20))
+    raise SystemExit(f"edge-tts недоступен после всех попыток: {last_err}")
 
 
 def restore_punctuation(words: list[Word], tokens: list[str]) -> list[Word]:
