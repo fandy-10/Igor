@@ -4,10 +4,11 @@
 
 Конвейер:
   1. Текст из script.txt.
-  2. Озвучка: edge-tts (по умолчанию ru-RU-DmitryNeural) или ваш собственный
+  2. Озвучка: Fish Audio (официальный SDK fish-audio-sdk, бесплатная модель
+     s2.1-pro-free, ключ в переменной FISH_API_KEY) или ваш собственный
      аудиофайл (флаг --audio или любой файл в папке voice/).
-  3. Субтитры subtitles.srt: тайминги слов от edge-tts, а для своей озвучки
-     текст раскладывается по участкам речи, найденным через ffmpeg silencedetect.
+  3. Субтитры subtitles.srt: текст раскладывается по участкам речи, найденным
+     через ffmpeg silencedetect (для Fish Audio отдельно внутри каждого куска).
   4. Фон: картинки/видео из assets/ с плавным приближением и панорамой и
      переходами между ними; если папка пуста, генерируется тёмный градиент.
   5. Крупные субтитры по центру экрана и итоговый файл output/result.mp4.
@@ -18,17 +19,26 @@
 from __future__ import annotations
 
 import argparse
-import asyncio
 import json
 import os
 import re
 import shutil
 import subprocess
 import sys
+import time
 from dataclasses import dataclass
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent
+
+# ID голоса с fish.audio: это последняя часть ссылки на голос,
+# например https://fish.audio/m/8623fc746f89406ebc201ac1ab9c2e4a  ->  "8623fc746f89406ebc201ac1ab9c2e4a".
+# None = голос по умолчанию. Можно также задать переменной окружения FISH_VOICE_ID
+# или ключом --voice-id (ключ сильнее переменной, переменная слабее значения здесь).
+VOICE_ID = None
+
+FISH_MODEL = "s2.1-pro-free"    # бесплатная модель: не списывает кредиты
+MAX_CHARS_PER_REQUEST = 450     # лимит API 500 символов на запрос, берём с запасом
 
 WIDTH, HEIGHT, FPS = 1080, 1920, 30
 IMAGE_EXT = {".jpg", ".jpeg", ".png", ".webp", ".bmp"}
@@ -118,81 +128,139 @@ def ends_clause(token: str) -> bool:
 
 
 # --------------------------------------------------------------------------- #
-# Озвучка edge-tts
+# Озвучка Fish Audio
 # --------------------------------------------------------------------------- #
-async def _edge_tts(text: str, voice: str, rate: str, out_mp3: Path,
-                    boundary: str) -> list[Word]:
-    import edge_tts  # импорт здесь, чтобы режим "своя озвучка" работал и без edge-tts
+def fish_client():
+    """Клиент FishAudio; ключ берётся из переменной окружения FISH_API_KEY."""
+    key = os.environ.get("FISH_API_KEY", "").strip()
+    if not key:
+        raise SystemExit(
+            "Не задана переменная окружения FISH_API_KEY (ключ Fish Audio).\n"
+            "  Локально: export FISH_API_KEY=...   В GitHub: Settings -> Secrets and variables -> "
+            "Actions -> New repository secret с именем FISH_API_KEY.\n"
+            "  Или положите свою озвучку в voice/ (или --audio), или запустите с --silent."
+        )
+    from fishaudio import FishAudio  # импорт здесь: режимы «своя озвучка» и --silent работают без SDK
 
-    proxy = os.environ.get("EDGE_TTS_PROXY") or None
-    communicate = edge_tts.Communicate(text, voice, rate=rate, boundary=boundary, proxy=proxy)
-    items: list[Word] = []
-    with out_mp3.open("wb") as f:
-        async for chunk in communicate.stream():
-            if chunk["type"] == "audio":
-                f.write(chunk["data"])
-            elif chunk["type"] in ("WordBoundary", "SentenceBoundary"):
-                start = chunk["offset"] / 1e7          # единицы по 100 нс
-                end = start + chunk["duration"] / 1e7
-                items.append(Word(chunk["text"], start, end))
-    return items
+    return FishAudio(api_key=key)
 
 
-def split_sentences(sentences: list[Word]) -> list[Word]:
-    """Разбивает фразы на слова, распределяя время пропорционально длине слов."""
-    words: list[Word] = []
-    for s in sentences:
-        toks = tokenize(s.text)
-        weights = [len(norm(t)) + 2 for t in toks]
-        total, acc = sum(weights) or 1, 0
-        for t, w in zip(toks, weights):
-            a = s.start + (s.end - s.start) * acc / total
-            acc += w
-            words.append(Word(t, a, s.start + (s.end - s.start) * acc / total))
-    return words
+def split_text(text: str, limit: int = MAX_CHARS_PER_REQUEST) -> list[str]:
+    """Делит текст на куски не длиннее limit символов, стараясь резать по концам предложений."""
+    text = " ".join(text.split())
+    if len(text) <= limit:
+        return [text] if text else []
+
+    def pieces(t: str) -> list[str]:
+        # предложения -> при необходимости фразы по запятым -> при необходимости слова
+        out: list[str] = []
+        for sent in re.findall(r".+?(?:[.!?…]+[»\"')]*(?:\s+|$)|$)", t):
+            sent = sent.strip()
+            if not sent:
+                continue
+            if len(sent) <= limit:
+                out.append(sent)
+                continue
+            for clause in re.findall(r".+?(?:[,;:—–]\s+|$)", sent):
+                clause = clause.strip()
+                if not clause:
+                    continue
+                while len(clause) > limit:
+                    cut = clause.rfind(" ", 0, limit)
+                    cut = cut if cut > 0 else limit
+                    out.append(clause[:cut].strip())
+                    clause = clause[cut:].strip()
+                if clause:
+                    out.append(clause)
+        return out
+
+    chunks: list[str] = []
+    cur = ""
+    for piece in pieces(text):
+        if cur and len(cur) + 1 + len(piece) > limit:
+            chunks.append(cur)
+            cur = piece
+        else:
+            cur = f"{cur} {piece}".strip()
+    if cur:
+        chunks.append(cur)
+    return chunks
 
 
-def synthesize(text: str, voice: str, rate: str, out_mp3: Path) -> list[Word]:
-    import time
+def fish_speech(client, text: str, voice_id: str | None, speed: float = 1.0, retries: int = 5) -> bytes:
+    """Один запрос к Fish Audio (до 500 символов): mp3 в байтах. Повторяет при перегрузке."""
+    from fishaudio import exceptions as fx
 
-    attempts = [("WordBoundary", voice)] * 3 + [("SentenceBoundary", voice)] * 3
-    fallback = "ru-RU-SvetlanaNeural" if voice != "ru-RU-SvetlanaNeural" else "ru-RU-DmitryNeural"
-    attempts += [("SentenceBoundary", fallback)] * 2
-    last_err: Exception | None = None
-    for i, (boundary, v) in enumerate(attempts, 1):
-        log(f"Озвучка edge-tts: голос {v}, {boundary}, попытка {i}/{len(attempts)} ...")
+    kwargs = {"text": text, "model": FISH_MODEL, "format": "mp3"}
+    if voice_id:
+        kwargs["reference_id"] = voice_id
+    if speed and abs(speed - 1.0) > 1e-3:
+        kwargs["speed"] = speed
+    last: Exception | None = None
+    for attempt in range(1, retries + 1):
         try:
-            items = asyncio.run(_edge_tts(text, v, rate, out_mp3, boundary))
-            if out_mp3.stat().st_size == 0:
-                raise RuntimeError("пустое аудио")
-            if boundary == "SentenceBoundary":
-                items = split_sentences(items)
-            return restore_punctuation(items, tokenize(text))
-        except Exception as e:  # сервис Microsoft иногда обрывает соединение
-            last_err = e
-            log(f"  не удалось: {type(e).__name__}: {str(e)[:200]}")
-            time.sleep(min(5 * i, 20))
-    raise SystemExit(f"edge-tts недоступен после всех попыток: {last_err}")
+            audio = client.tts.convert(**kwargs)
+            if not audio:
+                raise RuntimeError("пустой ответ")
+            return audio
+        except (fx.AuthenticationError, fx.PermissionError, fx.ValidationError, fx.NotFoundError) as e:
+            raise SystemExit(f"Fish Audio отклонил запрос ({type(e).__name__}): {e}\n"
+                             "Проверьте ключ FISH_API_KEY и ID голоса.")
+        except Exception as e:  # лимиты, 5xx, сеть: подождём и повторим
+            last = e
+            wait = min(4 * attempt, 20)
+            log(f"  Fish Audio: {type(e).__name__}: {str(e)[:160]} (попытка {attempt}/{retries}, жду {wait} с)")
+            time.sleep(wait)
+    raise SystemExit(f"Fish Audio недоступен после {retries} попыток: {last}")
 
 
-def restore_punctuation(words: list[Word], tokens: list[str]) -> list[Word]:
-    """edge-tts отдаёт слова без знаков препинания: подставляем исходные токены из сценария."""
-    result: list[Word] = []
-    ti = 0
-    for w in words:
-        target = norm(w.text)
-        found = None
-        for j in range(ti, min(ti + 6, len(tokens))):
-            nt = norm(tokens[j])
-            if nt and (nt == target or nt.startswith(target) or target.startswith(nt)):
-                found = j
-                break
-        if found is None:
-            result.append(w)
-            continue
-        ti = found + 1
-        result.append(Word(tokens[found], w.start, w.end))
-    return result
+def fish_audio_file(text: str, voice_id: str | None, speed: float, out_mp3: Path,
+                    client=None) -> list[tuple[str, float, float]]:
+    """Озвучивает текст кусками, склеивает в один mp3.
+
+    Возвращает [(текст куска, начало в итоговом файле, длительность)]."""
+    client = client or fish_client()
+    chunks = split_text(text)
+    if not chunks:
+        raise SystemExit("Текст пустой.")
+    parts: list[Path] = []
+    for i, chunk in enumerate(chunks, 1):
+        log(f"Fish Audio {FISH_MODEL}: кусок {i}/{len(chunks)} ({len(chunk)} симв.)")
+        part = out_mp3.with_name(f"{out_mp3.stem}_part{i:02d}.mp3")
+        part.write_bytes(fish_speech(client, chunk, voice_id, speed))
+        parts.append(part)
+    durs = [media_duration(p) for p in parts]
+    if len(parts) == 1:
+        shutil.copyfile(parts[0], out_mp3)
+    else:
+        cmd = ["ffmpeg", "-v", "error", "-y"]
+        for p_ in parts:
+            cmd += ["-i", str(p_)]
+        cmd += ["-filter_complex", f"concat=n={len(parts)}:v=0:a=1[a]", "-map", "[a]",
+                "-c:a", "libmp3lame", "-q:a", "2", str(out_mp3)]
+        run(cmd)
+    segs, t = [], 0.0
+    for chunk, d in zip(chunks, durs):
+        segs.append((chunk, t, d))
+        t += d
+    for p_ in parts:
+        p_.unlink(missing_ok=True)
+    return segs
+
+
+def synthesize(text: str, voice_id: str | None, speed: float, out_mp3: Path) -> list[Word]:
+    """Озвучка Fish Audio + тайминги слов (по паузам внутри каждого куска)."""
+    segs = fish_audio_file(text, voice_id, speed, out_mp3)
+    words: list[Word] = []
+    tmp = out_mp3.with_name(out_mp3.stem + "_seg.mp3")
+    for chunk, start, dur in segs:
+        # вырезаем кусок из итогового файла и раскладываем его слова по речи
+        run(["ffmpeg", "-v", "error", "-y", "-ss", f"{start:.3f}", "-t", f"{dur:.3f}",
+             "-i", str(out_mp3), "-c:a", "libmp3lame", "-q:a", "2", str(tmp)])
+        for w in align_to_audio(chunk, tmp, dur):
+            words.append(Word(w.text, w.start + start, w.end + start))
+    tmp.unlink(missing_ok=True)
+    return words
 
 
 # --------------------------------------------------------------------------- #
@@ -488,16 +556,16 @@ def main() -> None:
     p.add_argument("--script", type=Path, default=ROOT / "script.txt", help="файл с текстом")
     p.add_argument("--text", help="текст напрямую (вместо script.txt)")
     p.add_argument("--assets", type=Path, default=ROOT / "assets", help="папка с фонами")
-    p.add_argument("--audio", type=Path, help="своя озвучка (mp3/wav/m4a/...) вместо edge-tts")
+    p.add_argument("--audio", type=Path, help="своя озвучка (mp3/wav/m4a/...) вместо Fish Audio")
     p.add_argument("--voice-dir", type=Path, default=ROOT / "voice",
                    help="если здесь лежит аудиофайл, он используется как озвучка")
     p.add_argument("--silent", action="store_true",
                    help="без озвучки: тишина, субтитры в темпе чтения")
     p.add_argument("--cps", type=float, default=14.0,
                    help="скорость чтения в режиме --silent, символов в секунду")
-    p.add_argument("--tts", action="store_true", help="всегда использовать edge-tts, игнорируя voice/")
-    p.add_argument("--voice", default="ru-RU-DmitryNeural", help="голос edge-tts")
-    p.add_argument("--rate", default="+0%", help="скорость речи edge-tts, напр. +10%% или -5%%")
+    p.add_argument("--tts", action="store_true", help="всегда озвучивать через Fish Audio, игнорируя voice/")
+    p.add_argument("--voice-id", default=None, help="ID голоса fish.audio (по умолчанию VOICE_ID в начале файла)")
+    p.add_argument("--speed", type=float, default=1.0, help="скорость речи, 0.5-2.0 (1.0 = обычная)")
     p.add_argument("--srt", type=Path, help="готовый .srt (тайминги не генерируются)")
     p.add_argument("--no-subs", action="store_true", help="без субтитров")
     p.add_argument("--font", default="DejaVu Sans", help="шрифт субтитров")
@@ -545,7 +613,9 @@ def main() -> None:
         if not text:
             raise SystemExit("Текст пустой: заполните script.txt.")
         audio = voice_mp3
-        words = synthesize(text, args.voice, args.rate, voice_mp3)
+        voice_id = args.voice_id or VOICE_ID or os.environ.get("FISH_VOICE_ID") or None
+        log(f"Голос Fish Audio: {voice_id or 'по умолчанию'}")
+        words = synthesize(text, voice_id, args.speed, voice_mp3)
 
     ass = None
     if not args.no_subs:
