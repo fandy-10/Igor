@@ -156,7 +156,7 @@ def cover_16x9():
 
 # ----------------------------------------------------------------------------- шапка
 def banner():
-    """2560×1440. Текст — в безопасной зоне 1546×423 (y 508..931), персонажи — в полосе 2560×423."""
+    """2560×1440. Текст — в центре ~900×250 (безопасная зона YouTube 1546×423 с запасом), персонажи — в полосе 2560×423."""
     import scenes as S
     w, h = 2560, 1440
     arr, cv = canvas(w, h)
@@ -167,22 +167,21 @@ def banner():
             area=(0, 300, 1300, 1140))
     G.embers(cv, T, seed=12, n=60, c="#ff3a2a", area=(1500, 300, w, 1140))
     # слева: «научный» глаз в HUD-кольце (видно на ПК и ТВ)
-    hud_ring(cv, 330, 720, 190, CYAN, 0.9)
-    S.eye_front(cv, 330, 725, 0.5, 120, T, iris_c="#2a8f9a")
-    glow(cv, 330, 725, 160, CYAN, 0.3)
-    text(cv, "×1 000 000", 330, 980, "osw", 46, WHITE, 0.9, "c", glow_c=GOLD, glow_r=8)
-    # справа: Алукард с луной
-    G.moon(cv, 2260, 600, 230, c="#ffe9d6", halo="#ff6a5a")
-    aura(cv, 2260, 860, 420, 420, 0.45)
-    C.alucard_head(cv, 2260, 1100, 1.75, T, eye_glow=1.0, glint=0.5)
-    # центр (безопасная зона)
-    text(cv, "КАК ЭТО РАБОТАЕТ", w / 2, 590, "osw", 64, "#dfe8f5", 1, "c", tracking=10, ca=2)
-    text(cv, "СИЛЫ ИЗ АНИМЕ", w / 2, 715, "osw", 170, WHITE, 1, "c", tracking=6, ca=5, glow_c="#ff8a8a", glow_r=18,
-         grad=("#ffffff", "#ffd0d0"), extrude=8, ex_col="#3a0a10")
-    x = w / 2 - 330
+    hud_ring(cv, 470, 720, 165, CYAN, 0.9)
+    S.eye_front(cv, 470, 724, 0.43, 110, T, iris_c="#2a8f9a")
+    glow(cv, 470, 724, 140, CYAN, 0.3)
+    # справа: Алукард с луной (лицо целиком в полосе 2560×423, которую видно на ПК)
+    G.moon(cv, 2090, 640, 190, c="#ffe9d6", halo="#ff6a5a")
+    aura(cv, 2090, 800, 330, 330, 0.4)
+    C.alucard_head(cv, 2090, 975, 1.3, T, eye_glow=1.0, glint=0.5)
+    # центр: компактный блок ~900×250, влезает в безопасную зону 1546×423 даже при приближении
+    text(cv, "КАК ЭТО РАБОТАЕТ", w / 2, 618, "osw", 42, "#dfe8f5", 1, "c", tracking=8, ca=1.5)
+    text(cv, "СИЛЫ ИЗ АНИМЕ", w / 2, 712, "osw", 118, WHITE, 1, "c", tracking=4, ca=4, glow_c="#ff8a8a", glow_r=14,
+         grad=("#ffffff", "#ffd0d0"), extrude=6, ex_col="#3a0a10")
+    x = w / 2 - 250
     for label, c in (("НАУКА", CYAN), ("АНИМЕ", RED), ("60 СЕКУНД", GOLD)):
-        bw = chip(cv, label, x, 860, c=c, size=40, fill_a=0.75)
-        x += 330
+        chip(cv, label, x, 812, c=c, size=30, fill_a=0.75)
+        x += 250
     finish(arr, "banner.png", bloom=0.8, vig=0.15)
 
 
