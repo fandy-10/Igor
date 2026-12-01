@@ -166,8 +166,10 @@ def post(img, t):
     # лёгкая S-кривая + цветной подъём теней (p1 ~ 7-10)
     img = np.clip(img, 0, 1.4)
     img = img / (1 + img * 0.18) * 1.18
-    lift = np.array([0.026, 0.024, 0.042], np.float32)
+    lift = np.array([0.012, 0.011, 0.024], np.float32)
     img = img * (1 - lift) + lift
+    # мягкое плечо: белое упирается в ~243, клиппинг остаётся только во вспышках
+    img = np.where(img > 0.8, 0.8 + (1 - np.exp(-(img - 0.8) / 0.155)) * 0.155, img)
     # вспышки
     fa = flash_amount(t)
     if fa > 0:
