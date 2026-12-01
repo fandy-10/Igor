@@ -1,0 +1,68 @@
+{
+  "name": "how-x-actually-works",
+  "source": "5 reference shorts, every frame analysed at 30 fps (8385 frames). See STYLE_GUIDE.md",
+  "format": {"width": 1080, "height": 1920, "fps_render": 60, "fps_edit_grid": 30, "duration_s": [53, 60], "color": "bt709", "loop": true},
+  "structure": [
+    {"block": "hook", "t": [0, 5], "title_top_persistent": true},
+    {"block": "reveal_that_was_hero_power", "t": [4, 7], "fx": ["flash", "shockwave", "aura", "title"]},
+    {"block": "mechanism", "t_until_frac": 0.63, "new_visual_event_every_s": [0.7, 1.5]},
+    {"block": "you_have_it_too", "inside": "mechanism"},
+    {"block": "how_to_title", "at_frac": [0.6, 0.65]},
+    {"block": "tips", "count": 3, "each_s": [4, 5], "badge": "numbered", "caption_prefix": ["ONE:", "TWO:", "THREE:"]},
+    {"block": "loop_outro", "last_s": [1.5, 3], "text": "And the next time you <hook situation>...", "cut_to": "frame_0"}
+  ],
+  "light": {
+    "luma_mean": [42, 80], "luma_std": [46, 59],
+    "p1": [6, 11], "p5": [7, 17], "p50": [23, 61], "p95": [143, 192], "p99": [216, 234],
+    "frac_below_16": [0.10, 0.43], "frac_below_40": [0.38, 0.71], "frac_clip_above_245_max": 0.012,
+    "saturation_hsv_mean": [0.36, 0.51],
+    "vignette_center_minus_edge": [45, 65],
+    "shadow_rgb": {"blue_scene": [23, 19, 35], "red_scene": [27, 13, 20], "warm_scene": [34, 24, 33]},
+    "highlight_rgb": [[209, 215, 207], [227, 213, 186]],
+    "bloom": true, "bokeh_particles": true, "grain": false, "sharpen": false
+  },
+  "palettes": {
+    "electric": {"bg": "#140c24", "glow": ["#8b5cff", "#5ec8ff", "#ffffff"]},
+    "power_red": {"bg_center": "#b3121b", "bg_edge": "#0a0204", "accent": ["#ff7a2f", "#ffc83a"]},
+    "heat_city": {"bg": "#0d1530", "glow": ["#ffd9a0", "#ffffff", "#7fe7ff"]},
+    "space_holo": {"bg": "#0a1230", "glow": ["#5ec8ff", "#ff8ac8", "#ffd27a"]},
+    "normal_you": {"bg_center": "#2a3a66", "bg_edge": "#05070f"},
+    "flashback_sepia": {"tint": "#8a6a3e", "rays": true},
+    "thermal": {"lut": "inferno"}
+  },
+  "camera": {
+    "static_frac": [0.68, 0.88], "slow_push_in_frac": [0.09, 0.20], "pull_out_frac": [0, 0.17],
+    "slow_push_rate_per_s": 0.03, "punch_in_scale": [1.3, 2.0],
+    "counter_step_pulse": {"scale": [1.03, 1.05], "attack_frames": 2, "release_frames": [4, 6]},
+    "shake": false
+  },
+  "edit": {
+    "cuts_per_min": [25, 37], "shot_mean_s": [1.6, 2.3], "shot_median_s": [1.1, 2.2], "shot_max_s": 8,
+    "flash_cut": {"share": [0.74, 0.89], "luma_add_peak": [20, 47], "decay_half_life_frames": 2, "duration_frames": [8, 10], "blend": "screen/add white", "outgoing_dim": false},
+    "flash_cut_median_profile_30fps": [24.9, 20.0, 14.7, 11.0, 8.5, 7.9, 6.1, 4.7, 2.4, 2.1],
+    "white_flash": {"count": [2, 4], "frames": [3, 6], "peak_frames": [2, 3]},
+    "whip_blur": {"count": [1, 3], "frames": [8, 10], "direction": "horizontal"},
+    "grey_blur_dissolve": {"count": [1, 4], "frames": [4, 8]},
+    "inverted_impact_frame": {"frames": 1, "optional": true},
+    "loop_seam": ["hard_cut", "crossfade_3f", "whip_blur", "flash"]
+  },
+  "fx": {
+    "shockwave_ring": {"stroke_px": [2, 4], "frames": [10, 14], "max_radius_frac_width": 1.5, "ease": "out", "double_ring_delay_frames": [3, 4]},
+    "aura": {"type": "jagged flame ellipse, additive", "colors": {"ki": "#7fe7ff", "kaioken": "#ff3355", "heat": "#ff8a2f"}, "embers": true},
+    "lightning": {"colors": ["#8b5cff", "#5ec8ff"], "redraw_every_frames": [1, 2]},
+    "signal_pulse": {"travel_s": [0.5, 1.0], "bloom": true},
+    "afterimage": {"copies": [6, 8]},
+    "comic_words": {"tilt_deg": [-12, -8], "pop_frames": [2, 3]},
+    "manga_bg_switch": true, "thermal_view": true, "sepia_flashback": true,
+    "magnifier_inset": true, "powers_of_ten_zoom": true, "diagonal_split": true
+  },
+  "type": {
+    "caption": {"font": "Montserrat Black/ExtraBold", "case": "upper", "cap_height_px": [46, 50], "size_px": [64, 70], "y_center": 1300, "max_words": 4, "mode": "word_by_word_accumulate", "ghost_next_word_alpha": [0.2, 0.3], "shadow_blur_px": [3, 6]},
+    "keyword_colors": {"term": "#5EC8FF", "number_action": "#FFC83A", "danger": "#FF3B5C", "heat": "#FF8A3D", "success": "#7CFFB0"},
+    "title": {"font": "Bebas Neue / Oswald Bold / Anton", "cap_height_px": [110, 150], "y_range": [90, 230], "chromatic_aberration_px": [3, 4], "intro_frames": [2, 4], "intro_scale": [1.15, 1.0]},
+    "chip": {"font": "Oswald/Bebas", "size_px": [28, 36], "radius_px": [10, 14], "stroke_px": 1.5, "fill_alpha": 0.6},
+    "counter": {"font": "Bebas Neue / Oswald", "size_px": [110, 140], "ease_frames": [15, 25], "modes": ["ease_out", "exponential"]},
+    "watermark": {"alpha": [0.12, 0.18], "y_center": 1616}
+  },
+  "audio": {"lufs_integrated": [-16, -14], "lra_lu": [1.7, 2.4], "silence_frac_max": 0.01, "bed_under_voice": true, "wpm_estimate": [150, 170]}
+}

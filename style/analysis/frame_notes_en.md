@@ -1,0 +1,122 @@
+# Visual notes (running)
+## godspeed (frames @30fps)
+- 0-5: open on shot with expanding white shockwave ring (thin, ~2px, fades) + header title "GODSPEED / IS IN YOUR NERVES" (condensed caps, steel-blue gradient, boxed subtitle) persistent top ~8% height during hook section.
+- Captions: word-by-word accumulate, lower third (~72% height), bold white caps sans (Montserrat-like ExtraBold), small (~3.5% width per letter), keywords colored: orange (TOUCH, HOT PAN), cyan (HAND, KILLUA'S, SHARPEN, BODY, ELECTRICITY), red/pink (FEEL, BURN, ENEMIES, THINK). New word fades in ~2 frames.
+- Comic SFX words: "ZAP!" (white), "OW!" (pink, outlined, tilted) pop in with flash.
+- Cuts: mostly FLASH CUTS: first frame of new shot washed toward white/grey (+lift), decays in ~3 frames. Detector shows pairs N, N+3.
+- HUD widgets: status panel "HAND MOVED ✓ / PAIN [loading bar pink]", ECG monitor "NERVE = ELECTRICITY" green line, label chips "FASTEST NERVES" (boxed, gold outline).
+- Watermark "Yassruto" low-centre bottom, ~15% opacity.
+- 2D flat cel characters, thick dark outline, soft-shaded; dark navy/purple bg, blue rim/aura glow ellipse behind character, bokeh orbs particles, lightning bolts violet+cyan, crackling per-frame.
+- 167-179: big title "GODSPEED" fades in top + bright flash + shockwave rings x2 + lightning burst (power-up beat).
+- 222-227: title word "SHARPEN" drops in top (blur->sharp, cyan->white) + white light flash bar sweep.
+- 243-251: WHIP/ZOOM-BLUR transition: horizontal motion smear, ~8 frames, brighten, land on new shot.
+- 298-300: "LIGHTNING" title slam + flash + shockwave ring.
+- 338-346: speed afterimage (ghost echo trail of 6-8 copies) + white ring at arrival.
+- Thought bubble with loading spinner "STILL THINKING..." 
+- "TOO LATE" title slam (cyan tint -> white, scale down settle).
+- 400-405: dissolve via overexposed/grey dip into nerve-axon diagram (purple bg, bokeh).
+- Animated number counter 10 M/S -> 120 M/S (ease-out), big condensed numerals, then label "METERS" gold.
+- 590 flash-cut to F1 car side view on track (navy bg, starry dots), KM/H counter 0->430 ease-out (~18 frames), small sub-label under counter. Glowing white orb travels along cyan line (signal pulse) with bloom.
+- 710 "FASTER" title fades/drops in w/ cyan->white settle + soft flash.
+- 730-739 whip-blur horizontal smear transition again (~9 fr) into anatomy diagram (arm, spine column, brain outline navy).
+- Chips: boxed outlined labels ("NOT ASKED" red, "SPINAL CORD" cyan), "?" pops. "REFLEX" title.
+- 857-859 small lift flash on beat (no cut). 944 "LATER" red title. 978-990 pink glow bloom on brain + 2 concentric shockwave rings (pink).
+- 1007-1011 FULL WHITE FLASH (3 frames near white) transition -> character.
+- "HOW TO SHARPEN / YOUR GODSPEED" two-line title (small grey line + big line), lightning intensifies.
+- Section badges: round icon + "WARM UP", "KNOW IT'S COMING", "REPEAT IT" top-left; caption "ONE:" red, "TWO:" cyan, "THREE:" cyan label prefix.
+- Yellow "WARM UP" title (gold), formula chip "COLD = SLOWER".
+- Loading dots (3 yellow dots filling), progress bars, white ring shockwave on emphasized word FASTER (green tint title).
+- REPS counter accelerating 1 -> 10,000 (exponential), then "STRONGER WIRING" gold extruded/slanted 3D text with drop shadow slam.
+- Tiny citation line at very bottom in some shots.
+- 1493-1500 whip blur -> final shot = SAME as opening shot (hand over hot pan) -> ends with flash+ring+title exactly as frame 0 => SEAMLESS LOOP. Last caption "SOMETHING HOT..." flows into opening "YOU TOUCH A HOT PAN".
+### godspeed hi-res details
+- Titles: condensed bold caps (Bebas Neue / Oswald-Bold class), off-white with slight blue tint, CHROMATIC ABERRATION (red/cyan fringe offset ~3-4px @1080), soft outer glow + dark drop shadow. Subtitle in outlined rounded-rect box (1.5px stroke, dark fill 60%).
+- Captions: Montserrat Black/ExtraBold caps, ~54px @1080w, white with soft dark shadow/glow, at y≈1300/1920 (68%). Upcoming word shown ghosted (low opacity, darker) before it's spoken -> pops to full.
+- Keyword colors: cyan #5EC8FF-ish, gold #FFC83A, red/pink #FF3B5C, green #7CFFB0.
+- Watermark "Yasseruto" handwritten/rounded font, white ~12-18% opacity, y≈1620/1920, centred.
+- Art: toon-shaded 3D-like characters (cel shading, 2-tone + rim light), thick dark outlines, flat props; dark scenes; heavy bloom on lights; out-of-focus bokeh circles (pink/purple) floating foreground; dark vignette.
+- HUD panels: dark translucent rounded rect, thin light border, condensed labels; oscilloscope green line with mV labels.
+- Section badge: pale-cyan circle with dim number + condensed caps label.
+## yujiro
+- Palette: deep red/crimson radial bg (bright red centre -> black edges), skin orange-tan, glowing red eyes w/ bloom. Title "DEMON BACK" gold gradient condensed caps with chromatic aberration, persistent top during hook (0-125).
+- 24-35 flash+red concentric shockwave rings on word "FLEXES". 89-100 eye bloom flare + GOLD ring shockwave on "DEMON'S".
+- 126 flash-cut (grey lift 2-3 fr) -> back view w/ muscle outlines (white line-art glow overlay = x-ray mode).
+- Muscle highlight: regions fill with translucent glowing red/pink (lats) or gold/yellow (traps, spine) + bright rim outline + small labels "TRAPS","LATS","SPINE" with leader lines (gold/pink/yellow).
+- Title "REAL MUSCLES" drops in from blur (208-210). "YOU TOO" gold title on blue-backlit (navy radial) shot of normal guy, muscles light up progressively.
+- 281-285 white flash out (to ~white) -> new shot; 285-299 push-in/scale move.
+- Chip stack top: "TRAPS = HORNS", "LATS = CHEEKS", "SPINE = NOSE" accumulates (outlined rounded rect, gold border).
+- 342-352 camera tilt/zoom move between framings (smooth ease).
+- 516-530: pull-back to reveal demon face (scale down) then horizontal smear whip -> 530 lands with grey flash.
+- Glowing dotted light chains (string-lights) trace muscle edges, animated on sequentially.
+- "#1 STRONGEST" title + gold/white ring shockwave.
+- 618-626 fade through grey to near-black empty bg (dark red radial) for data graphic: stacked plate bar grows up w/ KG counter 0->501 (ease-out), label "DEADLIFT", chip "PURE BACK LIFT", "WORLD RECORDS" chip.
+- 780-872: 2-bar compare chart (deadlift 501 vs bench counter 0->355), diff label "+146 KG" red w/ bracket; winning bar pulses brighter/whiter.
+- 873-879 white flash (peak ~white 2 fr) -> navy-backlit guy (blue radial bg = "normal human" scenes; red radial = "demon/power" scenes).
+- Character turns/animates (arms raise to flex 912-916, ~5 fr move, snappy ease).
+- "NOTHING" pink title (tilted, glitchy). 952-955 grey dissolve -> flat diagram (semicircle FOV green/pink). "BLIND SPOT" pink title.
+- Thought bubble w/ dotted tail, chip "SIGNAL / WEAK" pink. "ASLEEP" title + animated "Z z" floating.
+- 1101-1109 dissolve via grey/blur -> UI cards (EMG waveform panels, white noisy waveform, level meter). 1177-1182 second card SLIDES IN from left w/ motion blur. "STUDY" chip + tiny citation under it.
+- Mini UI: red circle icons, white dot travels along curve (attention arrow), "SAME WEIGHT" chip.
+- 1325-1330 big white flash -> 1337 "WAKE UP" red title; 1350-1365 demon face materializes on back w/ red glow, red shockwave rings + red embers/particles, vignette darkens.
+- Tips section: gold coin badge with number + title "ROWS"/"DEADLIFTS" gold condensed; tip3 badge red + "SQUEEZE" red. Character side view doing exercise (looping motion), worked muscles glow red/orange, joint pivot ring highlight white, pink arrow direction; chips "PULL WITH ELBOWS" green, "NOT HANDS" red, "PUSH THE FLOOR AWAY" orange; feet glow yellow.
+- Per-rep pulse: pink bloom + shockwave ring on each squeeze, "REP 1/2/3" counter.
+- 1705-1713 whip-blur horizontal -> "TRAIN IT".
+- END LOOP: "AND THE NEXT TIME YOU FLEX..." -> demon face appears, "DEMON BACK" title fades in = identical to frame 0 => seamless loop.
+- STRUCTURE (both videos): hook w/ title (0-4s) -> "that was X's [power]" -> science mechanism with diagrams/data/counters -> "you have it too" -> 3 numbered tips (badge 1/2/3) -> last line runs into first line (loop).
+## kamehameha
+- Hook: character in red beanie rubbing glowing hands, night city skyline bg w/ huge soft bokeh light blobs (warm white/yellow windows), title "KAMEHAMEHA / IS IN YOUR HANDS" (blue-steel gradient + boxed subtitle). Hands emit warm glow + bloom.
+- 72-75 dissolve (cross-fade ~3 fr w/ lift) to POV close-up hands; "CUP" title left-top (small condensed).
+- 127-131 glow intensifies to white; 132-135 THERMAL/INFRARED mode switch: palette -> purple bg, yellow hands, magenta arms (false-colour heat map) with white shockwave ring wipe; label "34°C PALM HEAT".
+- 150 flash-dissolve -> full body hero w/ cyan-white flame aura (ki aura: jagged ellipse, additive), hot white energy ball glowing at hip; arena bg desaturated purple-brown. Title "KAMEHAMEHA" w/ shockwave ring 180-190.
+- 213 PUNCH-IN cut (hard scale jump ~2x to waist close-up) + light flash; "CHARGE IT" title. small progress bar UI at bottom.
+- 264-268 full white flash -> wide shot. "ENERGY IN" chip. 344 punch-in jump (scale 1.3x) mid-line; 352-358 white energy ball forms between palms + ring shockwave + lift flash.
+- 367 comic shout "HAAAA!" (white, tilted, outlined) on fire. 389-395 flash + double ring. 402-404 dissolve to wide side view: beam = huge white additive glow mass w/ cyan edges; yellow arrow "<-" recoil indicator; chip "RECOIL" + subline "PUSH FORWARD = PUSHED BACK".
+- 448-458 WHIP BLUR horizontal (~10 fr, w/ dark crush mid) -> living room (purple sofa, dark window, lamp). "HEATER" orange title w/ heat-wave squiggles above head. Chip "SITTING STILL". W counter 0->100 (orange/flame gradient numerals). Light bulb on lamp ignites -> big warm bloom.
+- 652-660 lights go dark (room dims, lighting change, warm halo around body remains = "you glow").
+- Spectrum bar (rainbow -> red "INFRARED") wipes in L->R, labels VISIBLE / INFRARED, eye icon.
+- Thermal camera prop (gold-framed tablet in hand) slides in from bottom-right w/ ease-out overshoot; 799-803 thermal view expands as circle wipe from device to full screen (inferno palette: purple bg, magenta/yellow body), HUD frame corners + temp scale bar.
+- 818-822 blur-dissolve -> muscle cell diagram (red spindle, glowing yellow mitochondria dots), donut chart 75% "HEAT 75%", chip "FUEL", "HEAT" orange title w/ jitter; muscle glows hotter (orange->yellow bloom).
+- 921 grey flash -> sprinter on red track, stadium light row, W counter 100->1000+ accelerating; warm radial glow behind runner grows with number (light intensity tied to data).
+- 1033-1037 full white flash -> "HOW TO CHARGE / YOUR KAMEHAMEHA".
+- Tips: teal number badge "RUB 10 SECONDS" w/ circular countdown timer 10->0 then ✓; flow chips "MOTION -> HEAT". Tip 2 "2 CM APART" measurement marker between palms; palms heat glow -> 1397-1405 thermal circle-wipe to infrared palette.
+- Tip 3 "MOVE FIRST": char does jumping jacks; multiplier ×1->×10 counter; fire aura (orange flames) grows per rep, 1571 switches to cyan/blue ki aura + ring shockwaves.
+- 1600-1608 whip blur -> opening shot. LOOP: "AND THE NEXT TIME YOUR HANDS ARE COLD..." -> "RUB YOUR HANDS TOGETHER ON A COLD DAY". Final shot slow push-in.
+## kaioken
+- Hook: guy struggling with green jar, grey wall + wood counter, top chip "WON'T OPEN" + mini gauge widget (needle dial) top-right.
+- 59-60: on "GRUNT" bg SWITCHES to red/white shattered-triangle manga intensity pattern (emotional bg), speech pill "NNNG!" ; gauge needle rises.
+- 103-117: "POP!" comic word (green-white, tilted) + white burst lines + double ring shockwave + flash; bg returns to normal 116-118.
+- "LUCK?" big outlined condensed title under caption (ghosted, rough).
+- 175: INVERTED/NEGATIVE IMPACT FRAME (1 frame, cyan-white inverted colours) -> cut to hero w/ red-pink flame aura on black bg + radial anime SPEED/FOCUS LINES (white, thin) + floating embers. Title kanji (serif, white) + "KAIOKEN" small caps beneath.
+- Persistent lower title "I'LL SHOW YOU HOW" (ghosted, low-alpha, rough condensed) under captions during hook.
+- 282-288 full white flash. Multiplier "×2 ×3 ×5 ×10 POWER": each step = mini flash + scale punch (~3-5%) + aura grows + white cross sparkle on chest.
+- 372: inverted impact frame again on "WRECKS"; HUD bar "BODY DAMAGE" (pink) under feet; body flashes red/pink damage tint pulses + crack lines.
+- 420-424 aura scene dims -> brain silhouette (white oval) over dark red flame silhouette; balance scale "STRENGTH vs SAFETY" draws on; "SAME TRADE" gold slanted 3D title.
+- 477-485 grey/blur dissolve -> navy radial bg: muscle (orange-yellow glowing spindle w/ tendon caps), UI card 2 bars: "MUSCLE CAN DO" yellow full vs "YOU ACTUALLY USE" white partial; red hatched danger zone + padlock limit marker; "SAFETY LIMIT" title (white-cyan, CA); tendons pulse pink glow "TEAR RISK".
+- 689-697 whip blur -> SEPIA FLASHBACK (brown/amber monochrome grade, diagonal god-ray light shafts, lab coat scientist + subject, dial gauge), "1961" label in dark box (typewriter-ish condensed). "BANG!" speech pill + flash + ring shockwave.
+- Sepia: sound-wave arcs ")))" from mouth on SHOUTING, chip "+ STRONGER / INSTANTLY" green, "SHOUTING ✓" title.
+- 993-998 full white flash (peak 2-3 frames pure white) -> 2012: warm amber wooden dojo, diagonal light beams, bokeh warm dots, year label "2012" top-left.
+- 1066: INVERTED (blue-negative) impact frame on keyword; kanji title "気合 / KIAI" (serif kanji, pink-white) + concentric sound-wave arcs around head.
+- 1164-1169: camera tilts down (char moves down) as chart panel drops in from top: "GRIP STRENGTH" 2-bar (grey vs pink) "+7%" label.
+- 1246-1254 whip blur -> dark crimson radial bg tips section; numbered red badge + "BREATHE IN | BRACE" chip.
+- Tips: progress dots (3 red circles) top + tip title chip; tip1 "BREATHE IN · BRACE": horizontal air-flow streak lines in/out at chest level, white glowing ring around waist "CORE" label.
+- Tip2 "SHOUT AS YOU PUSH": 1366-1368 red manga-triangle aura bursts in (2 frames) on word SHOUT, speech pill "AH!", 1419 grey flash + "PUSH + FORCE" chip (gold 3D). Aura fades out 1444-1452.
+- Tip3 "ONE BIG EFFORT": battery/energy bar pink "+1" (saved charge), aura bursts on "ONE BIG" (1505), then decays; bar refills.
+- LOOP: "SO NEXT TIME YOU'RE STUCK..." -> 1598 HARD CUT (no flash) to opening jar shot (with "WON'T OPEN" chip) = frame 0.
+## gojo
+- Palette: deep navy/blue-black + cyan holographic glow; night city bokeh (tiny warm window dots) bg, big blue bokeh orbs foreground, moon/flare top-right.
+- Hook: white-haired char inside translucent cyan sphere barrier w/ tick-mark HUD ring; fist presses against sphere from left (stopped). Title kanji "無限" + "INFINITY" small caps (pale cyan). Caption keyword cyan (INFINITY), gold (TOUCH).
+- 112 cut to second char on stage w/ diagonal spotlight beams + haze (lighter, desaturated blue-grey), "BAD NEWS" pink title; small cyan ring appears around his hand ("you have it too") then "YOU TOO" cyan->white title.
+- 186-188 dissolve to dark navy -> UI cards stack in from top one by one (PHONE / HIGH FIVE / FLOOR, each w/ tiny "GAP" label + glowing gap line), "NEVER TOUCHED" pink 3D title.
+- 264-268 full white flash -> wide shot (zoomed out) of sphere on city.
+- "ENDLESS SPACE" chip; glowing cyan contact gap between fist and sphere.
+- 376 grey flash -> side diagram: fist vs glowing cyan wall, ruler line, "DISTANCE LEFT 50 CM" counter halving (Zeno), "½" markers.
+- Distance counter decelerates (cm -> mm), "SPEED" mini bar; "NEVER ARRIVES" pink 3D title; ∞ symbol draws on as stroke (cyan neon) 486-492.
+- 522-527 grey dissolve + scale -> POWERS-OF-TEN ZOOM: fingertip X1 -> scale-in continuous push (camera zoom 1.02-1.05/frame) -> crossfade to X100 skin cells (hex tiles) -> X1,000,000 atoms lattice (pink glowing dots) -> X10,000,000 one atom blue glow. Scale label chip top updates each level. Each level change = crossfade during continuous zoom.
+- Labels w/ leader lines ("NUCLEUS"). Electron clouds glow cyan; "REPEL!" pink 3D title w/ shake; repulsion field ring pulsing.
+- 718-727 blur dissolve (defocus+fade) -> hand over wooden table, window light beam. Hand moves down (anim). 760-779 MAGNIFIER LENS: white ring expands from contact point into a circular inset showing glowing atom layers (pink top / gold bottom) with "<-> <->" repulsion arrows. "PUSH BACK" pink 3D title.
+- 1064: DIAGONAL SPLIT-SCREEN comparison (YOU left, warm-grey | GOJO right, cyan holo platform) divided by glowing white slanted line; labels "YOU" / "GOJO" under feet on hex platform. "ALWAYS FLOATING" title.
+- 1150-1153 white flash -> atom pair diagram; 1181-1187 purple HEX-GRID energy band sweeps down from top (wipe) and settles as "WALL #2"; grey dissolve. "PAULI EXCLUSION" title + small subtitle (PRINCIPLE · 1925), 4 slot boxes fill w/ glowing electrons; extra electron tries to enter -> red X, "SAME STATE? NO." pink 3D.
+- 1364 grey flash -> guy on chair, spotlight beam; pink X marks + white glowing support lines "HELD UP" cyan title, small up-arrows.
+- 1433-1441 whip blur -> "TRY IT" tip: palm on table, ring pulse, concentric pressure rings, then cyan sphere materializes around hand "YOUR INFINITY" + spiky mini-icon top-right.
+- 1598-1602 white flash -> two fingertips macro, gap counter cm->mm->µm.
+- 1665 crossfade (3 fr) back to opening shot. LOOP: "SO NO MATTER HOW CLOSE ANYTHING GETS..." -> "GOJO'S INFINITY MEANS NOTHING CAN EVER TOUCH HIM."
