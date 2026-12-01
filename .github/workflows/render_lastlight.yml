@@ -1,0 +1,46 @@
+name: Render «Последний свет»
+
+# Полный рендер мультфильма «Последний свет» (часть 1): кадры, музыка/звуки, субтитры.
+# Озвучка уже лежит в voice/lastlight01 (ElevenLabs), ключи не нужны.
+on:
+  workflow_dispatch:
+    inputs:
+      crf:
+        description: "Качество x264 (меньше = лучше, 18–23)"
+        required: false
+        default: "20"
+
+jobs:
+  render:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+
+      - name: System packages
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends ffmpeg fonts-inter fonts-liberation libcairo2-dev pkg-config
+
+      - name: Python packages
+        run: pip install -r lastlight/requirements.txt
+
+      - name: Audio
+        run: python lastlight/audio.py
+
+      - name: Video
+        run: python lastlight/render.py --video --mux --crf "${{ inputs.crf }}" --workers 4
+
+      - name: Upload
+        uses: actions/upload-artifact@v4
+        with:
+          name: lastlight-ep01-${{ github.run_number }}
+          path: |
+            output/lastlight_ep01.mp4
+            output/lastlight_ep01_clean.mp4
+          if-no-files-found: error
+          retention-days: 30

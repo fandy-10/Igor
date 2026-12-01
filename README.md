@@ -66,3 +66,43 @@ python make_video.py --help                     # все параметры
 
 `*.mp3` и `*.mp4` в корне игнорируются git'ом, но для `voice/*.mp3`, `assets/*.mp4` и `assets/*.mov`
 сделаны исключения, так что эти файлы можно коммитить и рендерить в Actions.
+
+---
+
+# «Последний свет» — 2D-мультсериал (папка `lastlight/`)
+
+Мрачное фэнтези, 9:16, 1080×1920, 30 fps. Солнце умерло 300 лет назад; свет остался только в людях —
+искра в груди. Часть 1 «Погасшая» (~1,5 мин): у девочки Яси искра гаснет, а она остаётся жива.
+Мир, персонажи и план на 6 частей — в [`lastlight/LORE.md`](lastlight/LORE.md).
+
+Готовые ролики лежат в `renders/`:
+- `renders/lastlight_ep01.mp4` — с субтитрами (для Shorts/Reels/TikTok);
+- `renders/lastlight_ep01_clean.mp4` — без субтитров;
+- `renders/lastlight_ep01_cover.png` — обложка.
+
+Озвучка — ElevenLabs (`voice/lastlight01/01..14.mp3`, голоса Dasha / Deniel / Mr. Mystery, модель eleven_v4).
+Всё остальное сделано кодом: рисовка (pycairo), скелетная анимация с ИК ног, мимика и липсинк по громкости
+голоса, освещение «картой света» (люди — источники света), блум, погода (пепельный снег, туман, пар изо рта),
+вся музыка и шумы синтезированы (numpy/scipy).
+
+| Файл | Что внутри |
+|---|---|
+| `lastlight/core.py` | контур «от руки», шум, слои кадра, свет, блум, зерно, цветокоррекция |
+| `lastlight/rig.py` | поза, повороты 3/4, ИК, цикл ходьбы, моргание, вторичная анимация (шарф, косичка, вихор) |
+| `lastlight/yasya.py`, `people.py`, `parts.py` | Яся, отец-стеклодув, Гаситель, горожане, Погасшие |
+| `lastlight/bg.py`, `bg2.py`, `fx.py` | мёртвое солнце, панорама Лампады, улица, мастерская, Стена, колокольня, ворота, погода |
+| `lastlight/ep01.py`, `timeline.py` | раскадровка части 1 (22 плана) и тайминг реплик |
+| `lastlight/audio.py`, `subs.py` | музыка, звуки, сведение; субтитры |
+| `lastlight/render.py`, `cover.py` | рендер (кадры в 4 потока), сборка mp4, обложка |
+
+Локальный рендер (нужны Python 3.10+, ffmpeg, шрифты Inter и Liberation):
+
+```bash
+pip install -r lastlight/requirements.txt
+python lastlight/audio.py                          # звук -> output/lastlight_ep01_audio.wav
+python lastlight/render.py --video --mux           # кадры + сборка -> output/lastlight_ep01*.mp4
+python lastlight/render.py --stills 2,20,47,86     # контрольные кадры -> output/stills/
+python lastlight/cover.py                          # обложка
+```
+
+Или в GitHub: **Actions → Render «Последний свет» → Run workflow** (около часа).
