@@ -298,9 +298,9 @@ def chip(cv, s, x, y, c=CYAN, size=34, a=1.0, fill="#0a0d18", fill_a=0.65, align
 def ring(cv, cx, cy, t, t0, dur=0.42, max_r=900, c=WHITE, width=5, a=1.0):
     if t < t0 or t > t0 + dur:
         return
-    k = (t - t0) / dur
+    k = clamp((t - t0) / dur)
     r = 20 + (max_r - 20) * ease_out(k)
-    al = a * (1 - k) ** 1.3
+    al = a * max(0.0, 1 - k) ** 1.3
     cv.drawCircle(cx, cy, r, paint(c, al * 0.55, stroke=width * 4, blur=width * 2.5, blend="screen"))
     cv.drawCircle(cx, cy, r, paint(c, al, stroke=width * (1.2 - 0.6 * k)))
 
