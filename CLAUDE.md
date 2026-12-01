@@ -33,3 +33,9 @@
 Ролик «Ночное зрение Алукарда» (Hellsing) собран по этому стилю, всё нарисовано кодом (skia):
 `align.py` (озвучка → тайминги слов) → `render.py` (кадры 60 fps) → `audio.py` (подложка + SFX) → `build.sh`.
 Новый ролик делается так же: свой `script.py`, свои планы в `scenes.py`.
+
+## Скилл для новых роликов
+
+`.claude/skills/anime-power-short/` — пошаговый рецепт: тема → сценарий → озвучка ElevenLabs →
+`scripts/new_project.sh <slug>` (копия движка) → персонаж и планы → рендер → `scripts/check_render.py`
+(сверка с эталоном) → обложки → коммит в `renders/`.

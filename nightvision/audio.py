@@ -221,25 +221,15 @@ def main():
     add(fx, hit, S.LOOP_EV, 0.6)
     tail = int((T - S.LOOP_EV) * SR)
     add(fx, hit[tail:], 0.0, 0.6)
-    # события в планах
-    w, cap = S.w, S.cap
-    add(fx, sfx_click(), cap(1) - 0.16, 0.9)
-    add(fx, sfx_pop(), cap(1) - 0.16, 0.5)
-    for tt in (w("СЛЕПОЙ"), w("СЛЕПОЙ") + 0.12):
-        add(fx, sfx_pop(), tt, 0.35)
-    for tt, f0 in ((w("НОЧНОЕ"), 1760), (w("АЛУКАРДА"), 2093), (w("ГЛАЗА", 2), 1568), (w("ШЕСТНАДЦАТЬ"), 1760),
-                   (w("СЕТЧАТКА"), 1318), (w("ПАЛОЧЕК"), 1760), (w("ФОТОН") - 0.05, 2349), (w("ТРИДЦАТЬ"), 1568),
-                   (w("МИЛЛИОН"), 1760), (w("НОЧНОЕ", 2), 1760), (cap(50) + 0.45, 2093), (cap(54) + 0.1, 1568)):
-        add(fx, sfx_shimmer(f0), tt, 1.0)
-        add(fx, sfx_hit(0.5), tt, 0.25)
-    add(fx, sfx_pop(), cap(6) + 0.08, 0.5)
-    add(fx, sfx_ding(), w("ВСПЫШКА") - 0.25, 0.6)
-    add(fx, sfx_click(), cap(53) + 0.05, 0.9)
-    # тики счётчиков
-    for a, b in ((cap(2) + 0.05, cap(2) + 0.85), (w("ДВУХ"), w("МИЛЛИМЕТРОВ") + 0.2), (w("СТО"), w("ПАЛОЧЕК") + 0.1),
-                 (cap(31) + 0.1, w("ТРИДЦАТЬ") + 0.1), (w("СТАНОВИТСЯ") - 0.1, w("МИЛЛИОН") + 0.15)):
-        tt = a
-        while tt < b:
+    # события в планах (scenes.SFX) и тики счётчиков (scenes.TICKS)
+    sounds = {"click": sfx_click, "pop": sfx_pop, "shimmer": sfx_shimmer, "hit": sfx_hit, "ding": sfx_ding,
+              "boom": sfx_boom, "riser": sfx_riser, "whoosh": sfx_whoosh, "tick": sfx_tick}
+    for ev in getattr(S, "SFX", []):
+        tt, name, gain, *arg = ev
+        add(fx, sounds[name](*arg), tt, gain)
+    for a_, b_ in getattr(S, "TICKS", []):
+        tt = a_
+        while tt < b_:
             add(fx, sfx_tick(), tt, 1.0)
             tt += 0.055
     # мастер

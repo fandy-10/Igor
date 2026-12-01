@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
-"""Рендер ролика «Ночное зрение Алукарда» 1080x1920, 60 fps.
+"""Рендер ролика 1080x1920, 60 fps (планы — в scenes.py этой папки).
 
-  python nightvision/align.py            # 1) озвучка -> build/voice.wav + тайминги слов
-  python nightvision/render.py --stills 0.5,5.6,12   # кадры-превью в build/stills/
-  python nightvision/render.py           # 2) полный рендер -> build/nightvision.mp4
+  python <папка>/align.py                       # 1) озвучка -> build/voice.wav + тайминги слов
+  python <папка>/render.py --stills 0.5,5.6,12  # кадры-превью в build/stills/
+  python <папка>/render.py                      # 2) полный рендер -> build/video_only.mp4
 """
 from __future__ import annotations
 

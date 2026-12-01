@@ -1,6 +1,6 @@
 """Склейка озвучки и выравнивание слов по времени.
 
-Сегменты voice/nightvision/NN.mp3 -> одна дорожка build/voice.wav (48 кГц, моно)
+Сегменты voice/<папка проекта>/NN.mp3 -> одна дорожка build/voice.wav (48 кГц, моно)
 + build/words.json: старт каждого слова, экраны субтитров, старты сегментов.
 
 Слова раскладываются по «времени речи» (паузы вырезаны) пропорционально числу
@@ -174,7 +174,7 @@ def align_segment(a: np.ndarray, words: list[dict]) -> list[float]:
 def main():
     build = HERE / "build"
     build.mkdir(exist_ok=True)
-    vdir = ROOT / "voice" / "nightvision"
+    vdir = ROOT / "voice" / HERE.name   # voice/<имя папки проекта>/01.mp3 ...
     track, t = [], 0.0
     words_all, captions, seg_starts = [], [], []
     for si, caps in enumerate(SEGMENTS, 1):
