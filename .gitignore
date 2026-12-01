@@ -15,3 +15,7 @@ venv/
 !assets/*.mov
 !voice/*.mp3
 !voice/**/*.mp3
+
+# готовые ролики коммитим в renders/, промежуточные файлы рендера — нет
+!renders/*.mp4
+nightvision/build/
