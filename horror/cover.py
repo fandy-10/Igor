@@ -202,7 +202,50 @@ def cover_episode04(ctx):
     ui.timer(ctx, "03:00:34")
 
 
-COVERS = {"episode02": cover_episode02, "episode03": cover_episode03, "episode04": cover_episode04}
+def cover_episode05(ctx):
+    ep = importlib.import_module("episode05")
+    import art3 as A
+    # сверху: Донный в проруби с человеческими глазами и слезами
+    ep.world(ctx, 2.0, horizon=430, props=False)
+    ep.hole_ice(ctx, 2.0, 360, 620, 330, 90, ripple=False)
+    ctx.save()
+    ctx.rectangle(-100, -100, 920, 720)
+    ctx.clip()
+    ctx.save()
+    ctx.translate(360, 330)
+    ctx.scale(0.95, 0.95)
+    A.donny_face(ctx, {"t": 2.0, "jaw": 0.1, "look": 0.0})
+    ep.human_eyes(ctx, 1.0, 2.3)
+    ctx.restore()
+    ctx.restore()
+    art.shape(ctx, [(30, 610), (690, 610), (680, 670), (40, 670)], art.hexc("070d1e"), None, seed=5)
+    # снизу: тёплая изба, прадед с перепончатой рукой
+    ctx.save()
+    ctx.rectangle(-100, 860, 920, 600)
+    ctx.clip()
+    ep.izba(ctx, 2.0)
+    ctx.restore()
+    ctx.save()
+    ctx.translate(250, 1000)
+    ctx.scale(1.25, 1.25)
+    A.ded_body(ctx, {"t": 1.0})
+    A.ded_head(ctx, {"t": 1.0, "brows": "neutral", "look": (0.3, -0.6), "blink": 0.0, "breath": False})
+    ctx.restore()
+    ctx.save()
+    ctx.translate(540, 1110)
+    ctx.scale(0.8, 0.8)
+    ctx.rotate(0.15)
+    ep.webbed_hand(ctx, 1.0, 1.0)
+    ctx.restore()
+    sc.grade(ctx, "cold", 0.15)
+    ep.snow(ctx, 2.0, 0.6)
+    vignette(ctx, 0.75)
+    title_block(ctx, "ПОДО ЛЬДОМ: ФИНАЛ", "ФИНАЛ", "НОВЫЙ ДОННЫЙ?")
+    ui.timer(ctx, "07:14:00")
+
+
+COVERS = {"episode02": cover_episode02, "episode03": cover_episode03, "episode04": cover_episode04,
+          "episode05": cover_episode05}
 
 
 def main():
