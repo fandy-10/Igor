@@ -24,7 +24,7 @@ from ep01 import FAKE, YAS, title_word  # noqa: E402
 from rig import Face, Pose, solve  # noqa: E402
 
 T = 12.0
-HEAD_Y = 1185     # центр головы Яси на обложке
+HEAD_Y = 1250     # центр головы Яси на обложке
 SCALE = 2.3
 
 
@@ -141,12 +141,12 @@ def main(out):
     fr.compose_emit()
     # заголовок — по центру кадра
     c.save()
-    c.set_source(linear(0, 560, 0, 920, [(0, (0, 0, 0, 0)), (0.5, (0.02, 0.015, 0.03, 0.35)), (1, (0, 0, 0, 0))]))
-    c.rectangle(0, 560, W, 360)
+    c.set_source(linear(0, 500, 0, 960, [(0, (0, 0, 0, 0)), (0.5, (0.02, 0.015, 0.03, 0.38)), (1, (0, 0, 0, 0))]))
+    c.rectangle(0, 500, W, 460)
     c.fill()
     c.restore()
-    title_word(fr, "ПОСЛЕДНИЙ", W / 2, 700, 112, 1.0, spacing=14, col=(1.0, 0.87, 0.6), glow_k=1.7)
-    title_word(fr, "СВЕТ", W / 2, 865, 172, 1.0, spacing=36, col=(1.0, 0.83, 0.52), glow_k=1.9)
+    title_word(fr, "ПОСЛЕДНИЙ", W / 2, 645, 112, 1.0, spacing=14, col=(1.0, 0.87, 0.6), glow_k=1.7)
+    title_word(fr, "СВЕТ", W / 2, 808, 172, 1.0, spacing=36, col=(1.0, 0.83, 0.52), glow_k=1.9)
     fr.compose_emit(0.0)
     data = finish(fr.base, 0, bloom=1.0, grade=default_grade, grain=0.012)
     arr = np.frombuffer(data, np.uint8).reshape(H, W, 4)
@@ -157,7 +157,7 @@ def main(out):
     txt = "ЧАСТЬ 1 · ПОГАСШАЯ"
     ext = c.text_extents(txt)
     x = (W - ext.x_advance) / 2
-    yb = 1838
+    yb = 893
     core.rrect(c, x - 28, yb - 50, ext.x_advance + 56, 72, 36)
     c.set_source_rgba(0.05, 0.03, 0.03, 0.78)
     c.fill()
