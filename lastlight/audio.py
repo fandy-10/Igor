@@ -444,8 +444,6 @@ def voice_track():
         a = hp(a, 85)
         if who == "G":
             # маска: металлический гребёнчатый резонанс + чуть ниже
-            idx = np.arange(0, len(a), 1.06)
-            a = np.interp(idx, np.arange(len(a)), a)
             d = int(0.0042 * SR)
             den = np.zeros(d + 1)
             den[0] = 1
@@ -580,7 +578,7 @@ def build():
         s = np.sin(2 * np.pi * note_freq("D2") * tvec(0.25)) * env_ad(int(0.25 * SR), 0.005, 0.12)
         place(music, s, 54.05 + k * 0.3, 0.28)
     for k in range(6):
-        place(sfx, crunch(seed=400 + k, gain=0.5), 54.2 + k * 0.933, 1.0, 0.0)
+        place(sfx, crunch(seed=400 + k, gain=0.5), 54.0 + k * 0.933, 1.0, 0.0)
     for k in range(14):
         place(sfx, crunch(seed=420 + k, gain=0.25), 54.3 + k * 0.41, 1.0, math.sin(k * 2.3) * 0.8)
     place(sfx, crackle(13.6, density=12, seed=80, gain=0.1), 54.0, 1.0)
