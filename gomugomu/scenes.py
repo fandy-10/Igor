@@ -98,29 +98,29 @@ def guy_jump(cv, t, x, y, s, t_jump=None, height=150, squat=0.0, pose="idle", **
     return dy
 
 
-def sunset(cv, t, sun_y=760, sun_r=300):
+def sunset(cv, t, sun_y=760, sun_r=300, cx=540, width=W):
     """закат над морем (палитра Луффи)"""
-    bg_radial(cv, 540, sun_y, 1300, "#ff8a3a", "#140402", mid="#9a2a10")
-    glow(cv, 540, sun_y, sun_r * 3, "#ffb36a", 0.5)
-    cv.drawCircle(540, sun_y, sun_r, paint(shader=radial(540, sun_y - sun_r * 0.3, sun_r * 1.2,
+    cv.drawRect(skia.Rect(0, 0, width, H), paint(shader=radial(cx, sun_y, 1300, [col("#ff8a3a"), col("#9a2a10"), col("#140402")], [0, 0.45, 1])))
+    glow(cv, cx, sun_y, sun_r * 3, "#ffb36a", 0.5)
+    cv.drawCircle(cx, sun_y, sun_r, paint(shader=radial(cx, sun_y - sun_r * 0.3, sun_r * 1.2,
                                                        [col("#fff4c8"), col("#ffd27a"), col("#ff9a4a")])))
     hy = sun_y + sun_r * 0.55
-    cv.drawRect(skia.Rect(0, hy, W, H), paint(shader=linear(0, hy, 0, H, [col("#a83a1a"), col("#2a0a08"), col("#0a0204")])))
+    cv.drawRect(skia.Rect(0, hy, width, H), paint(shader=linear(0, hy, 0, H, [col("#a83a1a"), col("#2a0a08"), col("#0a0204")])))
     for i in range(14):
         yy = hy + 20 + i * i * 6
         xs = (t * (40 + i * 8) + i * 97) % 300
-        for k in range(-1, 5):
+        for k in range(-1, int(width / 300) + 2):
             x = k * 300 + xs
             cv.drawLine(x, yy, x + 120 + i * 6, yy, paint("#ffd29a", 0.25 * (1 - i / 14), stroke=3))
     # отражение солнца
     for i in range(10):
         yy = hy + 14 + i * 26
         ww = 200 - i * 12 + 30 * math.sin(t * 3 + i)
-        cv.drawLine(540 - ww / 2, yy, 540 + ww / 2, yy, paint("#ffe9b0", 0.55 * (1 - i / 10), stroke=6))
+        cv.drawLine(cx - ww / 2, yy, cx + ww / 2, yy, paint("#ffe9b0", 0.55 * (1 - i / 10), stroke=6))
     # чайки
     r_ = G.rnd(9)
     for i in range(6):
-        x = (r_.uniform(0, W) + t * r_.uniform(30, 70)) % (W + 100) - 50
+        x = (r_.uniform(0, width) + t * r_.uniform(30, 70)) % (width + 100) - 50
         y = r_.uniform(250, 600) + 10 * math.sin(t * 2 + i)
         s = r_.uniform(0.6, 1.2)
         fl = math.sin(t * 6 + i) * 8 * s
@@ -312,24 +312,33 @@ def s_hook2(cv, t, lt):
 
 def s_result(cv, t, lt):
     """C: ростомер крупно: 35 -> 39 см, «+4 СМ»."""
+    Z = 1.7 + 0.03 * lt
+    cx, cy = 760, 487       # отметки 35–39 см попадают на y≈850–950
+
+    def sy(yw):
+        return cy + (yw - cy) * Z
+
+    def sx(xw):
+        return cx + (xw - cx) * Z
     cv.save()
-    cam(cv, 1.0 + 0.02 * lt, 860, 900)
-    cv.translate(-420, 0)
+    cam(cv, Z, cx, cy)
     gym(cv, t)
     cv.restore()
     k = ease_out(lin(t, w("НЕСКОЛЬКО"), w("САНТИМЕТРОВ") + 0.3))
     v = 35 + 4 * k
-    y35 = 1470 - 35 * 20 + (1.0 + 0.02 * lt - 1) * 0
-    cv.drawLine(300, 1470 - 35 * 20, 760, 1470 - 35 * 20, paint(RED, 0.8, stroke=4))
-    yy = 1470 - v * 20
-    cv.drawLine(300, yy, 760, yy, paint(GOLD, 1, stroke=6))
-    cv.drawLine(300, yy, 760, yy, paint(GOLD, 0.5, stroke=20, blur=10, blend="screen"))
-    text(cv, "БЕЗ ЗАМАХА", 300, 1470 - 35 * 20 + 40, "osw", 40, "#ffc0c8", 1, "l", shadow=0.6)
-    text(cv, "С ЗАМАХОМ", 300, yy - 40, "osw", 40, "#ffe3a0", 1, "l", shadow=0.6)
-    text(cv, f"{v:.0f} СМ", 540, 300, "osw", 160, WHITE, 1, "c", grad=("#ffffff", "#ffe3a0"), ca=4, glow_c=GOLD, glow_r=16)
+    y35 = sy(1470 - 35 * 20)
+    yv = sy(1470 - v * 20)
+    x0, x1 = 60, sx(860)
+    cv.drawLine(x0, y35, x1, y35, paint(RED, 0.9, stroke=6))
+    cv.drawLine(x0, yv, x1, yv, paint(GOLD, 1, stroke=8))
+    cv.drawLine(x0, yv, x1, yv, paint(GOLD, 0.5, stroke=24, blur=12, blend="screen"))
+    text(cv, "БЕЗ ЗАМАХА", x0 + 10, y35 + 44, "osw", 44, "#ffc0c8", 1, "l", shadow=0.8)
+    if k > 0:
+        text(cv, "С ЗАМАХОМ", x0 + 10, yv - 44, "osw", 44, "#ffe3a0", k, "l", shadow=0.8)
+    text(cv, f"{v:.0f} СМ", 540, 560, "osw", 170, WHITE, 1, "c", grad=("#ffffff", "#ffe3a0"), ca=4, glow_c=GOLD, glow_r=16)
     if t > w("ВЫШЕ"):
-        chip(cv, "+4 СМ", 540, 470, c=GOLD, size=60, scale=pop(t, w("ВЫШЕ")))
-    rings(cv, 540, 300, t, w("ВЫШЕ"), c=GOLD, max_r=700, n=2)
+        chip(cv, "+4 СМ", 540, 1120, c=GOLD, size=64, scale=pop(t, w("ВЫШЕ")))
+    rings(cv, 540, 560, t, w("ВЫШЕ"), c=GOLD, max_r=700, n=2)
 
 
 def s_reveal(cv, t, lt):
@@ -345,7 +354,7 @@ def s_reveal(cv, t, lt):
     rings(cv, 540, 560, t, w("ГОМУ-ГОМУ"), c=GOLD, max_r=980, n=2, width=5)
     rings(cv, 540, 470, t, w("ЛУФФИ"), c="#ff4a4a", max_r=700, n=1)
     gum_title(cv, t, w("ГОМУ-ГОМУ"))
-    chip(cv, "ONE PIECE", 540, 1650, c="#ffd27a", size=26, a=0.75 * ease_out(lin(t, cap(6) + 0.2, cap(6) + 0.5)))
+    chip(cv, "ONE PIECE", 540, 1770, c="#ffd27a", size=26, a=0.75 * ease_out(lin(t, cap(6) + 0.2, cap(6) + 0.5)))
 
 
 def s_laugh(cv, t, lt):
@@ -355,7 +364,7 @@ def s_laugh(cv, t, lt):
     sunset(cv, t, sun_y=900, sun_r=380)
     G.speed_lines(cv, 540, 820, t, n=80, c="#fff1d6", a=0.18, r0=560)
     shake = math.sin(t * 40) * 4 * lin(t, cap(8) + 0.1, cap(8) + 0.2) * (1 - lin(t, cap(8) + 0.9, cap(8) + 1.1))
-    C.luffy_head(cv, 540 + shake, 1470, 3.0, t, laugh=0.5 + 0.5 * math.sin(t * 20) ** 2)
+    C.luffy_head(cv, 540 + shake, 1290, 2.8, t, laugh=0.5 + 0.5 * math.sin(t * 20) ** 2)
     cv.restore()
     comic(cv, "ШИ-ШИ-ШИ!", 760, 330, t, cap(8) + 0.06, size=84, c=WHITE, rot=-0.16, dur=1.4)
     a = 0.32 * ease_out(lin(t, cap(8) + 0.3, cap(8) + 0.6))
@@ -612,7 +621,7 @@ def s_shoulder(cv, t, lt):
     a = ease_out(lin(t, t0 - 0.1, t0 + 0.1))
     text(cv, counter_str(v, "°/С"), 540, 330, "osw", 130, WHITE, a, "c", grad=("#ffffff", "#ffe3a0"), ca=3, glow_c=GOLD,
          glow_r=14, scale=1 + 0.1 * (k >= 1) * (1 - lin(t, t1, t1 + 0.2)))
-    chip(cv, "ПЛЕЧО", 300, 1260, c=CYAN, size=40, a=ease_out(lin(t, cap(30), cap(30) + 0.2)))
+    chip(cv, "ПЛЕЧО", 860, 1180, c=CYAN, size=40, a=ease_out(lin(t, cap(30), cap(30) + 0.2)))
     rings(cv, 540, 330, t, t1, c=GOLD, max_r=700, n=2)
 
 

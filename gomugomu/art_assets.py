@@ -26,7 +26,7 @@ import chars as C  # noqa: E402
 import gfx as G  # noqa: E402
 from gfx import CYAN, GOLD, RED, WHITE, paint, col, radial, linear, glow, text, chip  # noqa: E402
 
-OUT = HERE.parent / "renders" / "channel"
+OUT = HERE.parent / "renders"
 T = 0.37  # «момент» анимации для поз/частиц
 
 
@@ -185,12 +185,50 @@ def banner():
     finish(arr, "banner.png", bloom=0.8, vig=0.15)
 
 
+def cover_shorts_luffy():
+    import scenes as S
+    arr, cv = canvas(1080, 1920)
+    S.sunset(cv, T, sun_y=820, sun_r=330)
+    G.speed_lines(cv, 540, 980, T, n=90, c="#fff1d6", a=0.2, r0=600)
+    S.steam(cv, T, 540, 1150, rx=460, ry=600, a=0.8, c="#ffc8dc")
+    C.luffy_head(cv, 540, 1520, 2.9, T, laugh=0.35)
+    # шкала растяжения справа
+    x, y0, y1 = 985, 560, 1180
+    r = skia.RRect.MakeRectXY(skia.Rect(x - 16, y0, x + 16, y1), 16, 16)
+    cv.drawRRect(r, paint("#0a0d18", 0.85))
+    cv.drawRRect(r, paint(shader=linear(0, y1, 0, y0, [col("#3a6aff"), col(CYAN), col(GOLD), col("#ffffff")])))
+    cv.drawRRect(r, paint("#ffffff", 0.8, stroke=3))
+    text(cv, "90%", x, y0 - 40, "osw", 48, WHITE, 1, "c", glow_c=GOLD, glow_r=10)
+    text(cv, "ТВОЁ ТЕЛО", 540, 150, "osw", 120, WHITE, 1, "c", tracking=3, ca=3, glow_c="#ffd27a", glow_r=10,
+         grad=("#ffffff", "#ffe0b0"))
+    text(cv, "ИЗ РЕЗИНЫ", 540, 330, "osw", 210, WHITE, 1, "c", tracking=4, ca=5, glow_c=GOLD, glow_r=18,
+         grad=("#ffffff", "#ffd36a"), extrude=8, ex_col="#5a2a04")
+    chip(cv, "КАК ЛУФФИ", 540, 1525, c="#ff6a6a", size=46, fill="#1a0406", fill_a=0.8)
+    text(cv, "ГОМУ-ГОМУ", 540, 1665, "osw", 150, WHITE, 1, "c", tracking=3, ca=4, glow_c="#ffb36a", glow_r=16,
+         grad=("#ffffff", "#ffe0b0"))
+    text(cv, "УЖЕ В ТВОИХ НОГАХ", 540, 1795, "mont", 44, GOLD, 1, "c", outline=4, ocol="#000000")
+    finish(arr, "gomugomu_cover_shorts.png", bloom=0.6, vig=0.3)
+
+
+def cover_16x9_luffy():
+    import scenes as S
+    arr, cv = canvas(1280, 720)
+    S.sunset(cv, T, sun_y=300, sun_r=230, cx=960, width=1280)
+    cv.drawRect(skia.Rect(0, 0, 1280, 720), paint(shader=linear(0, 0, 760, 0, [col("#05070f", 0.92), col("#05070f", 0)])))
+    S.steam(cv, T, 960, 520, rx=300, ry=300, a=0.7, c="#ffc8dc")
+    C.luffy_head(cv, 960, 790, 1.85, T, laugh=0.35)
+    text(cv, "ТВОЁ ТЕЛО", 60, 150, "osw", 96, WHITE, 1, "l", tracking=2, ca=3, glow_c="#ffd27a", glow_r=8)
+    text(cv, "ИЗ РЕЗИНЫ", 60, 290, "osw", 150, WHITE, 1, "l", tracking=3, ca=4, glow_c=GOLD, glow_r=14,
+         grad=("#ffffff", "#ffd36a"), extrude=6, ex_col="#5a2a04")
+    chip(cv, "90% ЭНЕРГИИ ОБРАТНО", 60, 430, c=GOLD, size=44, align="l", fill="#140c02", fill_a=0.85)
+    text(cv, "ГОМУ-ГОМУ ЛУФФИ", 60, 560, "mont", 42, CYAN, 1, "l", outline=4, ocol="#000000")
+    text(cv, "КАК ЭТО РАБОТАЕТ НА САМОМ ДЕЛЕ", 60, 625, "mont", 30, "#e8e8f0", 0.9, "l", outline=3, ocol="#000000")
+    finish(arr, "gomugomu_cover_16x9.png", bloom=0.6, vig=0.25)
+
+
 def main():
-    avatar()
-    avatar_alucard()
-    cover_shorts()
-    cover_16x9()
-    banner()
+    cover_shorts_luffy()
+    cover_16x9_luffy()
 
 
 if __name__ == "__main__":

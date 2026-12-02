@@ -70,11 +70,11 @@ def pauses(a: np.ndarray, min_len=0.09) -> list[tuple[float, float]]:
 def parse_caption(text: str):
     words = []
     for tok in text.split():
-        if tok in ("—", "-"):
+        w, _, col = tok.partition("|")
+        if w in ("—", "-"):
             if words:
                 words[-1]["text"] += " —"
             continue
-        w, _, col = tok.partition("|")
         words.append({"text": w, "color": col or "w"})
     return words
 
@@ -118,29 +118,54 @@ def align_segment(a: np.ndarray, words: list[dict]) -> list[float]:
     w = np.array([weight(x["text"]) for x in words])
     cum = np.concatenate([[0], np.cumsum(w)]) / w.sum() * total
     starts = [sp2real(c) for c in cum[:-1]]
-    # притянуть границы после знаков препинания к концам пауз
+    # Слова раскладываются по кускам речи между паузами (DP): длина группы слов должна совпасть
+    # с длиной её речи (по весу слогов), граница на паузе поощряется знаком препинания,
+    # пауза внутри группы штрафуется по длительности.
+    chunks = speech                       # [(s, e)] куски речи, между ними паузы ps
+    m = len(chunks)
+    N = len(words)
+    cw = np.concatenate([[0], np.cumsum(w)])
+    rate = total / w.sum()
+    INF = 1e18
+
+    def grp_cost(a_, b_, j0, j1):
+        T = sum(chunks[c][1] - chunks[c][0] for c in range(a_, b_ + 1))
+        W = (cw[j1] - cw[j0]) * rate
+        c = (T - W) ** 2 / (0.04 + 0.12 * W)
+        for kk in range(a_, b_):           # паузы внутри группы
+            d = ps[kk][1] - ps[kk][0]
+            c += 6.0 * max(0.0, d - 0.1)
+        return c
+
+    def bnd(k_, j1):                       # граница группы на паузе k_ после слова j1-1
+        p_ = punct(words[j1 - 1]["text"])
+        d = ps[k_][1] - ps[k_][0]
+        return -0.8 * p_ if p_ else 0.9 + 3.0 * max(0.0, d - 0.15)
+
+    f = [[INF] * (N + 1) for _ in range(m + 1)]
+    bk = [[None] * (N + 1) for _ in range(m + 1)]
+    f[0][0] = 0.0
+    for a_ in range(m):
+        for j0 in range(N):
+            if f[a_][j0] >= INF:
+                continue
+            for b_ in range(a_, m):
+                for j1 in range(j0 + 1, N + 1):
+                    if b_ == m - 1 and j1 != N:
+                        continue
+                    if b_ < m - 1 and j1 == N:
+                        continue
+                    c = f[a_][j0] + grp_cost(a_, b_, j0, j1) + (bnd(b_, j1) if b_ < m - 1 else 0.0)
+                    if c < f[b_ + 1][j1]:
+                        f[b_ + 1][j1] = c
+                        bk[b_ + 1][j1] = (a_, j0)
     anchors = {0: speech[0][0]}
-    used = set()
-    for i in range(1, len(words)):
-        p = punct(words[i - 1]["text"])
-        if not p:
-            continue
-        best, bd = None, 0.45 if p >= 2 else 0.3
-        for k, (s, e) in enumerate(ps):
-            d = abs(e - starts[i])
-            if k not in used and d < bd:
-                best, bd = k, d
-        if best is not None:
-            used.add(best)
-            anchors[i] = ps[best][1]
-    # заметные паузы без знака препинания тоже границы слов: ближайшая граница
-    for k, (s, e) in enumerate(ps):
-        if k in used or e - s < 0.12:
-            continue
-        i = int(np.argmin([abs(st - e) for st in starts]))
-        if i > 0 and i not in anchors and abs(starts[i] - e) < 0.35:
-            anchors[i] = e
-            used.add(k)
+    k_, j_ = m, N
+    while k_ > 0:
+        a_, j0 = bk[k_][j_]
+        if j0 > 0:
+            anchors[j0] = chunks[a_][0]
+        k_, j_ = a_, j0
     anchors[len(words)] = dur
     keys = sorted(anchors)
     out = list(starts)
