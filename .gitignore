@@ -19,3 +19,4 @@ venv/
 # готовые ролики коммитим в renders/, промежуточные файлы рендера — нет
 !renders/*.mp4
 nightvision/build/
+gomugomu/build/
