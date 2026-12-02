@@ -47,6 +47,8 @@ class Yasya:
     name = "yasya"
     dims = DIMS
     col = C
+    iris_r = 0.64      # размер радужки (для обложки — крупнее)
+    brow_th = 0.1      # толщина бровей
 
     def draw(self, fr, p: Pose, emit_light=True, detail=1.0):
         j = solve(p, self.dims)
@@ -665,7 +667,7 @@ class Yasya:
             ex = fx(side * 0.37, 0.74)
             op = f.open_l if side < 0 else f.open_r
             eye(ctx, ectx, ex, eye_y, rx, 0.255 * R, op, gx, gy, C["iris"], C["skin"], side=side, pupil=f.pupil,
-                lashes=2, seed=100 + side, iris_r=0.64)
+                lashes=2, seed=100 + side, iris_r=self.iris_r)
         # нос
         nose_button(ctx, fx(0, 0.98), (0.43 - 0.05 * look) * R, 0.08 * R, s, C["skin"], seed=120)
         # рот
@@ -693,7 +695,7 @@ class Yasya:
             far = side * s > 0
             bx = fx(side * 0.37, 0.78)
             bw = 0.36 * R * (c * 0.7 + 0.3 if far else 1)
-            brow(ctx, bx, (-0.2 - 0.06 * look) * R, bw, 0.1 * R, f.brow_l if side < 0 else f.brow_r, f.worry, f.angry,
+            brow(ctx, bx, (-0.2 - 0.06 * look) * R, bw, self.brow_th * R, f.brow_l if side < 0 else f.brow_r, f.worry, f.angry,
                  side, scar=(side == 1), col=hexc("4a1a0c"), seed=110 + side)
         # шрам через левую бровь Яси (правая на экране)
         scx = fx(0.44, 0.78)
