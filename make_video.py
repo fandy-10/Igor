@@ -4,11 +4,13 @@
 
 Конвейер:
   1. Текст из script.txt.
-  2. Озвучка: Fish Audio (официальный SDK fish-audio-sdk, бесплатная модель
-     s2.1-pro-free, ключ в переменной FISH_API_KEY) или ваш собственный
-     аудиофайл (флаг --audio или любой файл в папке voice/).
-  3. Субтитры subtitles.srt: текст раскладывается по участкам речи, найденным
-     через ffmpeg silencedetect (для Fish Audio отдельно внутри каждого куска).
+  2. Озвучка: ElevenLabs (официальный SDK elevenlabs, модель eleven_multilingual_v2,
+     mp3_44100_128, ключ в ELEVENLABS_API_KEY) или ваш собственный аудиофайл
+     (флаг --audio или любой файл в папке voice/). Это единственный платный шаг:
+     текст очищается от лишних пробелов/переносов, озвучка кэшируется, повторы
+     только при явном отказе сервера (429/503).
+  3. Субтитры subtitles.srt: по посимвольным таймингам ElevenLabs (локально),
+     для своей озвучки — по участкам речи через ffmpeg silencedetect.
   4. Фон: картинки/видео из assets/ с плавным приближением и панорамой и
      переходами между ними; если папка пуста, генерируется тёмный градиент.
   5. Крупные субтитры по центру экрана и итоговый файл output/result.mp4.
@@ -19,6 +21,7 @@
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import os
 import re
@@ -31,14 +34,14 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent
 
-# ID голоса с fish.audio: это последняя часть ссылки на голос,
-# например https://fish.audio/m/8623fc746f89406ebc201ac1ab9c2e4a  ->  "8623fc746f89406ebc201ac1ab9c2e4a".
-# None = голос по умолчанию. Можно также задать переменной окружения FISH_VOICE_ID
-# или ключом --voice-id (ключ сильнее переменной, переменная слабее значения здесь).
-VOICE_ID = None
+# ID голоса ElevenLabs (Voices -> голос -> «Copy voice ID»), например "JBFqnCBsd6RMkjVDRZzb".
+# Если None, берётся переменная окружения ELEVENLABS_VOICE_ID; ключ --voice-id сильнее обоих.
+ELEVENLABS_VOICE_ID = None
 
-FISH_MODEL = "s2.1-pro-free"    # бесплатная модель: не списывает кредиты
-MAX_CHARS_PER_REQUEST = 450     # лимит API 500 символов на запрос, берём с запасом
+ELEVENLABS_MODEL = "eleven_multilingual_v2"
+ELEVENLABS_FORMAT = "mp3_44100_128"
+MAX_CHARS_PER_REQUEST = 9500    # лимит модели 10 000 символов на запрос, берём с запасом
+CACHE_DIR = ROOT / ".tts_cache"  # готовые озвучки: тот же текст повторно не оплачивается
 
 WIDTH, HEIGHT, FPS = 1080, 1920, 30
 IMAGE_EXT = {".jpg", ".jpeg", ".png", ".webp", ".bmp"}
@@ -100,7 +103,7 @@ class Cue:
 def read_script(path: Path) -> str:
     if not path.exists():
         raise SystemExit(f"Файл со сценарием не найден: {path}")
-    text = " ".join(path.read_text(encoding="utf-8").split())
+    text = clean_text(path.read_text(encoding="utf-8"))
     return text
 
 
@@ -128,21 +131,34 @@ def ends_clause(token: str) -> bool:
 
 
 # --------------------------------------------------------------------------- #
-# Озвучка Fish Audio
+# Озвучка ElevenLabs (единственный платный шаг; всё остальное делается локально)
 # --------------------------------------------------------------------------- #
-def fish_client():
-    """Клиент FishAudio; ключ берётся из переменной окружения FISH_API_KEY."""
-    key = os.environ.get("FISH_API_KEY", "").strip()
+_ZERO_WIDTH = re.compile(r"[​-‏⁠﻿­]")
+
+
+def clean_text(text: str) -> str:
+    """Убирает всё, за что ElevenLabs списал бы символы впустую: невидимые символы,
+    лишние пробелы, табы и переносы строк, пробелы перед знаками препинания."""
+    text = _ZERO_WIDTH.sub("", text).replace(" ", " ")
+    text = " ".join(text.split())
+    text = re.sub(r"\s+([,.!?;:…»)])", r"\1", text)
+    text = re.sub(r"([«(])\s+", r"\1", text)
+    return text.strip()
+
+
+def elevenlabs_client():
+    """Клиент ElevenLabs; ключ из ELEVENLABS_API_KEY. Встроенные повторы SDK отключены."""
+    key = os.environ.get("ELEVENLABS_API_KEY", "").strip()
     if not key:
         raise SystemExit(
-            "Не задана переменная окружения FISH_API_KEY (ключ Fish Audio).\n"
-            "  Локально: export FISH_API_KEY=...   В GitHub: Settings -> Secrets and variables -> "
-            "Actions -> New repository secret с именем FISH_API_KEY.\n"
+            "Не задана переменная окружения ELEVENLABS_API_KEY (ключ ElevenLabs).\n"
+            "  В GitHub: Settings -> Secrets and variables -> Actions -> New repository secret "
+            "с именем ELEVENLABS_API_KEY.\n"
             "  Или положите свою озвучку в voice/ (или --audio), или запустите с --silent."
         )
-    from fishaudio import FishAudio  # импорт здесь: режимы «своя озвучка» и --silent работают без SDK
+    from elevenlabs.client import ElevenLabs  # импорт здесь: «своя озвучка» и --silent работают без SDK
 
-    return FishAudio(api_key=key)
+    return ElevenLabs(api_key=key, timeout=300)
 
 
 def split_text(text: str, limit: int = MAX_CHARS_PER_REQUEST) -> list[str]:
@@ -152,7 +168,6 @@ def split_text(text: str, limit: int = MAX_CHARS_PER_REQUEST) -> list[str]:
         return [text] if text else []
 
     def pieces(t: str) -> list[str]:
-        # предложения -> при необходимости фразы по запятым -> при необходимости слова
         out: list[str] = []
         for sent in re.findall(r".+?(?:[.!?…]+[»\"')]*(?:\s+|$)|$)", t):
             sent = sent.strip()
@@ -187,48 +202,82 @@ def split_text(text: str, limit: int = MAX_CHARS_PER_REQUEST) -> list[str]:
     return chunks
 
 
-def fish_speech(client, text: str, voice_id: str | None, speed: float = 1.0, retries: int = 5) -> bytes:
-    """Один запрос к Fish Audio (до 500 символов): mp3 в байтах. Повторяет при перегрузке."""
-    from fishaudio import exceptions as fx
+def elevenlabs_speech(client, text: str, voice_id: str, speed: float):
+    """Один запрос к ElevenLabs: (mp3 в байтах, выравнивание по символам или None).
 
-    kwargs = {"text": text, "model": FISH_MODEL, "format": "mp3"}
-    if voice_id:
-        kwargs["reference_id"] = voice_id
+    Повтор только если сервер явно отказал до генерации (429 — лимит одновременных
+    запросов, 503 — перегрузка): такие запросы символы не списывают. Ошибки ключа,
+    голоса, квоты и таймауты не повторяются, чтобы не платить дважды."""
+    import base64
+    from elevenlabs import VoiceSettings
+    from elevenlabs.core.api_error import ApiError
+
+    kwargs = {"voice_id": voice_id, "text": text, "model_id": ELEVENLABS_MODEL,
+              "output_format": ELEVENLABS_FORMAT, "request_options": {"max_retries": 0}}
     if speed and abs(speed - 1.0) > 1e-3:
-        kwargs["speed"] = speed
-    last: Exception | None = None
-    for attempt in range(1, retries + 1):
+        kwargs["voice_settings"] = VoiceSettings(speed=min(1.2, max(0.7, speed)))
+    for attempt in range(1, 4):
         try:
-            audio = client.tts.convert(**kwargs)
+            resp = client.text_to_speech.convert_with_timestamps(**kwargs)
+            audio = base64.b64decode(resp.audio_base_64 or "")
             if not audio:
-                raise RuntimeError("пустой ответ")
-            return audio
-        except (fx.AuthenticationError, fx.PermissionError, fx.ValidationError, fx.NotFoundError) as e:
-            raise SystemExit(f"Fish Audio отклонил запрос ({type(e).__name__}): {e}\n"
-                             "Проверьте ключ FISH_API_KEY и ID голоса.")
-        except Exception as e:  # лимиты, 5xx, сеть: подождём и повторим
-            last = e
-            wait = min(4 * attempt, 20)
-            log(f"  Fish Audio: {type(e).__name__}: {str(e)[:160]} (попытка {attempt}/{retries}, жду {wait} с)")
-            time.sleep(wait)
-    raise SystemExit(f"Fish Audio недоступен после {retries} попыток: {last}")
+                raise SystemExit("ElevenLabs вернул пустой звук.")
+            return audio, resp.alignment
+        except ApiError as e:
+            if e.status_code in (429, 503) and attempt < 3:
+                wait = 10 * attempt
+                log(f"  ElevenLabs: HTTP {e.status_code}, запрос не принят; жду {wait} с и пробую ещё раз")
+                time.sleep(wait)
+                continue
+            raise SystemExit(f"ElevenLabs отклонил запрос (HTTP {e.status_code}): {e.body}\n"
+                             "Проверьте ELEVENLABS_API_KEY, ELEVENLABS_VOICE_ID и остаток символов.")
 
 
-def fish_audio_file(text: str, voice_id: str | None, speed: float, out_mp3: Path,
-                    client=None) -> list[tuple[str, float, float]]:
-    """Озвучивает текст кусками, склеивает в один mp3.
+def words_from_alignment(chunk: str, alignment) -> list[Word] | None:
+    """Тайминги слов из посимвольного выравнивания ElevenLabs (точнее, чем по паузам)."""
+    if not alignment:
+        return None
+    chars = alignment.characters or []
+    starts = alignment.character_start_times_seconds or []
+    ends = alignment.character_end_times_seconds or []
+    if "".join(chars) != chunk or len(starts) != len(chars) or len(ends) != len(chars):
+        return None
+    words, pos = [], 0
+    for tok in tokenize(chunk):
+        i = chunk.find(tok, pos)
+        if i < 0:
+            return None
+        j = i + len(tok) - 1
+        words.append(Word(tok, float(starts[i]), float(ends[j])))
+        pos = j + 1
+    return words
 
-    Возвращает [(текст куска, начало в итоговом файле, длительность)]."""
-    client = client or fish_client()
+
+def synthesize(text: str, voice_id: str, speed: float, out_mp3: Path) -> list[Word]:
+    """Озвучка ElevenLabs + тайминги слов. Результат кэшируется в .tts_cache/:
+    при том же тексте, голосе и скорости повторный запуск не тратит символы."""
+    key = hashlib.sha256(json.dumps([text, voice_id, ELEVENLABS_MODEL, ELEVENLABS_FORMAT,
+                                     round(speed, 3)]).encode()).hexdigest()[:20]
+    CACHE_DIR.mkdir(exist_ok=True)
+    c_mp3, c_json = CACHE_DIR / f"{key}.mp3", CACHE_DIR / f"{key}.json"
+    if c_mp3.exists() and c_json.exists():
+        log(f"ElevenLabs: озвучка найдена в кэше ({c_mp3.name}), символы не тратятся")
+        shutil.copyfile(c_mp3, out_mp3)
+        return [Word(*w) for w in json.loads(c_json.read_text(encoding="utf-8"))]
+
+    client = elevenlabs_client()
     chunks = split_text(text)
     if not chunks:
         raise SystemExit("Текст пустой.")
+    log(f"ElevenLabs {ELEVENLABS_MODEL}: {len(text)} символов, запросов: {len(chunks)}")
     parts: list[Path] = []
+    aligns = []
     for i, chunk in enumerate(chunks, 1):
-        log(f"Fish Audio {FISH_MODEL}: кусок {i}/{len(chunks)} ({len(chunk)} симв.)")
+        audio, alignment = elevenlabs_speech(client, chunk, voice_id, speed)
         part = out_mp3.with_name(f"{out_mp3.stem}_part{i:02d}.mp3")
-        part.write_bytes(fish_speech(client, chunk, voice_id, speed))
+        part.write_bytes(audio)
         parts.append(part)
+        aligns.append(alignment)
     durs = [media_duration(p) for p in parts]
     if len(parts) == 1:
         shutil.copyfile(parts[0], out_mp3)
@@ -237,29 +286,25 @@ def fish_audio_file(text: str, voice_id: str | None, speed: float, out_mp3: Path
         for p_ in parts:
             cmd += ["-i", str(p_)]
         cmd += ["-filter_complex", f"concat=n={len(parts)}:v=0:a=1[a]", "-map", "[a]",
-                "-c:a", "libmp3lame", "-q:a", "2", str(out_mp3)]
+                "-c:a", "libmp3lame", "-b:a", "128k", str(out_mp3)]
         run(cmd)
-    segs, t = [], 0.0
-    for chunk, d in zip(chunks, durs):
-        segs.append((chunk, t, d))
-        t += d
+
+    words: list[Word] = []
+    t = 0.0
+    for chunk, part, dur, alignment in zip(chunks, parts, durs, aligns):
+        ws = words_from_alignment(chunk, alignment) or align_to_audio(chunk, part, dur)
+        words += [Word(w.text, w.start + t, w.end + t) for w in ws]
+        t += dur
     for p_ in parts:
         p_.unlink(missing_ok=True)
-    return segs
 
-
-def synthesize(text: str, voice_id: str | None, speed: float, out_mp3: Path) -> list[Word]:
-    """Озвучка Fish Audio + тайминги слов (по паузам внутри каждого куска)."""
-    segs = fish_audio_file(text, voice_id, speed, out_mp3)
-    words: list[Word] = []
-    tmp = out_mp3.with_name(out_mp3.stem + "_seg.mp3")
-    for chunk, start, dur in segs:
-        # вырезаем кусок из итогового файла и раскладываем его слова по речи
-        run(["ffmpeg", "-v", "error", "-y", "-ss", f"{start:.3f}", "-t", f"{dur:.3f}",
-             "-i", str(out_mp3), "-c:a", "libmp3lame", "-q:a", "2", str(tmp)])
-        for w in align_to_audio(chunk, tmp, dur):
-            words.append(Word(w.text, w.start + start, w.end + start))
-    tmp.unlink(missing_ok=True)
+    shutil.copyfile(out_mp3, c_mp3)
+    c_json.write_text(json.dumps([[w.text, w.start, w.end] for w in words], ensure_ascii=False),
+                      encoding="utf-8")
+    old = sorted(CACHE_DIR.glob("*.mp3"), key=lambda p: p.stat().st_mtime)[:-5]
+    for p_ in old:  # храним только 5 последних озвучек
+        p_.unlink(missing_ok=True)
+        p_.with_suffix(".json").unlink(missing_ok=True)
     return words
 
 
@@ -556,16 +601,16 @@ def main() -> None:
     p.add_argument("--script", type=Path, default=ROOT / "script.txt", help="файл с текстом")
     p.add_argument("--text", help="текст напрямую (вместо script.txt)")
     p.add_argument("--assets", type=Path, default=ROOT / "assets", help="папка с фонами")
-    p.add_argument("--audio", type=Path, help="своя озвучка (mp3/wav/m4a/...) вместо Fish Audio")
+    p.add_argument("--audio", type=Path, help="своя озвучка (mp3/wav/m4a/...) вместо ElevenLabs")
     p.add_argument("--voice-dir", type=Path, default=ROOT / "voice",
                    help="если здесь лежит аудиофайл, он используется как озвучка")
     p.add_argument("--silent", action="store_true",
                    help="без озвучки: тишина, субтитры в темпе чтения")
     p.add_argument("--cps", type=float, default=14.0,
                    help="скорость чтения в режиме --silent, символов в секунду")
-    p.add_argument("--tts", action="store_true", help="всегда озвучивать через Fish Audio, игнорируя voice/")
-    p.add_argument("--voice-id", default=None, help="ID голоса fish.audio (по умолчанию VOICE_ID в начале файла)")
-    p.add_argument("--speed", type=float, default=1.0, help="скорость речи, 0.5-2.0 (1.0 = обычная)")
+    p.add_argument("--tts", action="store_true", help="всегда озвучивать через ElevenLabs, игнорируя voice/")
+    p.add_argument("--voice-id", default=None, help="ID голоса ElevenLabs (по умолчанию ELEVENLABS_VOICE_ID в начале файла)")
+    p.add_argument("--speed", type=float, default=1.0, help="скорость речи, 0.7-1.2 (1.0 = обычная)")
     p.add_argument("--srt", type=Path, help="готовый .srt (тайминги не генерируются)")
     p.add_argument("--no-subs", action="store_true", help="без субтитров")
     p.add_argument("--font", default="DejaVu Sans", help="шрифт субтитров")
@@ -587,7 +632,7 @@ def main() -> None:
     ass_path = out_dir / "subtitles.ass"
     result = args.output or out_dir / "result.mp4"
 
-    text = " ".join(args.text.split()) if args.text else read_script(args.script)
+    text = clean_text(args.text) if args.text else read_script(args.script)
 
     if args.silent:
         if not text:
@@ -613,8 +658,12 @@ def main() -> None:
         if not text:
             raise SystemExit("Текст пустой: заполните script.txt.")
         audio = voice_mp3
-        voice_id = args.voice_id or VOICE_ID or os.environ.get("FISH_VOICE_ID") or None
-        log(f"Голос Fish Audio: {voice_id or 'по умолчанию'}")
+        voice_id = (args.voice_id or ELEVENLABS_VOICE_ID
+                    or os.environ.get("ELEVENLABS_VOICE_ID", "").strip() or None)
+        if not voice_id:
+            raise SystemExit("Не задан голос: впишите ELEVENLABS_VOICE_ID в начале make_video.py "
+                             "(или переменную окружения ELEVENLABS_VOICE_ID, или --voice-id).")
+        log(f"Голос ElevenLabs: {voice_id}")
         words = synthesize(text, voice_id, args.speed, voice_mp3)
 
     ass = None
