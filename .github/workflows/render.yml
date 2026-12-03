@@ -89,3 +89,12 @@ jobs:
             output/subtitles.srt
           if-no-files-found: error
           retention-days: 3
+
+      # Чистка сервера после выгрузки в Artifacts. .tts_cache не трогаем:
+      # его сохраняет actions/cache в конце задачи.
+      - name: Clean up temporary files
+        if: always()
+        run: |
+          rm -rf output temp __pycache__
+          find . -name "*.log" -not -path "./.git/*" -delete
+          pip cache purge || true

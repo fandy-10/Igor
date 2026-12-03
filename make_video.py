@@ -41,6 +41,7 @@ ELEVENLABS_VOICE_ID = None
 ELEVENLABS_MODEL = "eleven_multilingual_v2"
 ELEVENLABS_FORMAT = "mp3_44100_128"
 MAX_CHARS_PER_REQUEST = 9500    # лимит модели 10 000 символов на запрос, берём с запасом
+TEMP_DIR = ROOT / "temp"         # все промежуточные файлы; удаляется после сборки
 CACHE_DIR = ROOT / ".tts_cache"  # готовые озвучки: тот же текст повторно не оплачивается
 
 WIDTH, HEIGHT, FPS = 1080, 1920, 30
@@ -625,11 +626,21 @@ def main() -> None:
     args = p.parse_args()
 
     check_ffmpeg()
+    shutil.rmtree(TEMP_DIR, ignore_errors=True)
+    TEMP_DIR.mkdir(parents=True)
+    try:
+        build(args, TEMP_DIR)
+    finally:
+        shutil.rmtree(TEMP_DIR, ignore_errors=True)  # промежуточные файлы не остаются на диске
+
+
+def build(args: argparse.Namespace, tmp: Path) -> None:
+    """В output/ попадают только result.mp4 и subtitles.srt, всё остальное — в tmp."""
     out_dir = args.out_dir
     out_dir.mkdir(parents=True, exist_ok=True)
-    voice_mp3 = out_dir / "voice.mp3"
+    voice_mp3 = tmp / "voice.mp3"
     srt_path = out_dir / "subtitles.srt"
-    ass_path = out_dir / "subtitles.ass"
+    ass_path = tmp / "subtitles.ass"
     result = args.output or out_dir / "result.mp4"
 
     text = clean_text(args.text) if args.text else read_script(args.script)
@@ -638,7 +649,7 @@ def main() -> None:
         if not text:
             raise SystemExit("Текст пустой: заполните script.txt.")
         dur = max(3.0, len(text) / args.cps + 0.3 * len(re.findall(r"[.!?…]", text)))
-        audio = out_dir / "silence.m4a"
+        audio = tmp / "silence.m4a"
         run(["ffmpeg", "-y", "-loglevel", "error", "-f", "lavfi", "-i",
              "anullsrc=r=48000:cl=stereo", "-t", f"{dur:.3f}", "-c:a", "aac", str(audio)])
         log(f"Режим без озвучки: {dur:.1f} c")
