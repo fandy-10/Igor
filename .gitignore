@@ -15,3 +15,6 @@ venv/
 !assets/*.mov
 !voice/*.mp3
 !voice/**/*.mp3
+
+# зависимости Node
+node_modules/

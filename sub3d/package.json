@@ -1,0 +1,14 @@
+{
+  "name": "sub3d",
+  "version": "1.0.0",
+  "private": true,
+  "description": "«Ваня строит подводную лодку» — low-poly 3D-ролик на three.js, рендер в headless Chromium",
+  "scripts": {
+    "render": "node render.cjs --workers 3",
+    "stills": "node render.cjs --stills 5,30,60,90,120",
+    "audio": "node render.cjs --audio"
+  },
+  "dependencies": {
+    "three": "0.170.0"
+  }
+}
