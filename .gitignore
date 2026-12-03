@@ -15,3 +15,4 @@ venv/
 !assets/*.mov
 !voice/*.mp3
 !voice/**/*.mp3
+.tts_cache/
