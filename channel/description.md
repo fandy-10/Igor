@@ -4,7 +4,12 @@
 - `avatar_builder.png` — строитель в жёлтой каске с молотком (основная)
 - `avatar_duo.png` — строитель и Ваня
 
-Пересобрать: `node sub3d/avatar.cjs` → `output/avatar_*.png`.
+Шапка YouTube: `banner.png` — 2560×1440, надпись и герои уложены в безопасную зону 1546×423 по центру
+(её видно и на телефоне, и на компьютере; вся картинка целиком — только на ТВ).
+
+Пересобрать: `node sub3d/avatar.cjs` → `output/avatar_*.png`;
+`node sub3d/avatar.cjs --banner --title "ВАНЯ СТРОИТ" --tagline "ТЫ СТРОИШЬ — ВАНЯ ЛОМАЕТ"` → `output/banner.png`
+(+ `banner_guides.png` с рамками безопасных зон).
 
 ## Короткое описание (TikTok, до 80 символов)
 
