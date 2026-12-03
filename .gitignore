@@ -20,3 +20,4 @@ venv/
 !renders/*.mp4
 nightvision/build/
 gomugomu/build/
+sharingan/build/
