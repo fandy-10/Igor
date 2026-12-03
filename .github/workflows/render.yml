@@ -1,0 +1,84 @@
+name: Render vertical video
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "script.txt"
+      - "assets/**"
+  workflow_dispatch:
+    inputs:
+      text:
+        description: "Текст для озвучки (пусто = взять script.txt)"
+        required: false
+        default: ""
+      voice_id:
+        description: "ID голоса fish.audio (пусто = голос диктора по умолчанию)"
+        required: false
+        default: ""
+      speed:
+        description: "Скорость речи 0.5-2.0 (1.0 = обычная)"
+        required: false
+        default: "1.0"
+      silent:
+        description: "Без озвучки (тишина, субтитры в темпе чтения)"
+        type: boolean
+        default: false
+      use_tts:
+        description: "Озвучивать через Fish Audio, даже если в voice/ лежит своя запись"
+        type: boolean
+        default: false
+      uppercase:
+        description: "Субтитры ЗАГЛАВНЫМИ буквами"
+        type: boolean
+        default: false
+
+jobs:
+  render:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+          cache: pip
+
+      - name: Install ffmpeg and fonts
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends ffmpeg fonts-dejavu-core
+          ffmpeg -version | head -n 1
+
+      - name: Install Python dependencies
+        run: pip install -r requirements.txt
+
+      - name: Render video
+        env:
+          INPUT_TEXT: ${{ inputs.text }}
+          FISH_API_KEY: ${{ secrets.FISH_API_KEY }}
+          FISH_VOICE_ID: "8623fc746f89406ebc201ac1ab9c2e4a"   # голос диктора
+          INPUT_VOICE_ID: ${{ inputs.voice_id }}
+          INPUT_SPEED: ${{ inputs.speed || '1.0' }}
+          INPUT_SILENT: ${{ inputs.silent }}
+          INPUT_USE_TTS: ${{ inputs.use_tts }}
+          INPUT_UPPERCASE: ${{ inputs.uppercase }}
+        run: |
+          args=(--speed "$INPUT_SPEED")
+          if [ -n "$INPUT_VOICE_ID" ]; then args+=(--voice-id "$INPUT_VOICE_ID"); fi
+          if [ -n "$INPUT_TEXT" ]; then args+=(--text "$INPUT_TEXT"); fi
+          if [ "$INPUT_SILENT" = "true" ]; then args+=(--silent); fi
+          if [ "$INPUT_USE_TTS" = "true" ]; then args+=(--tts); fi
+          if [ "$INPUT_UPPERCASE" = "true" ]; then args+=(--uppercase); fi
+          python make_video.py "${args[@]}"
+
+      - name: Upload result
+        uses: actions/upload-artifact@v4
+        with:
+          name: result-video-${{ github.run_number }}
+          path: |
+            output/result.mp4
+            output/subtitles.srt
+          if-no-files-found: error
+          retention-days: 3
