@@ -199,15 +199,15 @@ def s_think(cv, t, lt):
     C.guy_head(cv, 520, 1500, 2.6, t, mouth="open", wide=1.0, look=(0, -0.6), rim="#9fd3ff")
     cv.restore()
     a = ease_out(lin(t, cap(3) + 0.1, cap(3) + 0.3))
-    for i, (x, y, r) in enumerate(((640, 520, 14), (700, 460, 22))):
+    for i, (x, y, r) in enumerate(((640, 700, 14), (700, 640, 22))):
         cv.drawCircle(x, y, r, paint("#eef2f8", a))
-    cv.drawOval(skia.Rect(600, 230, 960, 430), paint("#eef2f8", a))
-    cv.drawOval(skia.Rect(600, 230, 960, 430), paint(C.OUT, a, stroke=5))
+    cv.drawOval(skia.Rect(600, 390, 980, 600), paint("#eef2f8", a))
+    cv.drawOval(skia.Rect(600, 390, 980, 600), paint(C.OUT, a, stroke=5))
     for k in range(8):
         ang = k / 8 * 6.283 + t * 6
-        cv.drawCircle(780 + math.cos(ang) * 40, 312 + math.sin(ang) * 40, 7, paint("#3a4256", a * (0.3 + 0.7 * (k / 8))))
-    text(cv, "ДУМАЮ...", 780, 392, "osw", 30, "#3a4256", a, "c", shadow=0)
-    for i, (qx, qy) in enumerate(((300, 420), (180, 560))):
+        cv.drawCircle(790 + math.cos(ang) * 40, 472 + math.sin(ang) * 40, 7, paint("#3a4256", a * (0.3 + 0.7 * (k / 8))))
+    text(cv, "ДУМАЮ...", 790, 556, "osw", 30, "#3a4256", a, "c", shadow=0)
+    for i, (qx, qy) in enumerate(((300, 520), (170, 660))):
         comic(cv, "?", qx, qy, t, w("УСПЕЛ") + i * 0.12, size=110, c=WHITE, rot=-0.15 * (1 - 2 * i))
 
 
@@ -233,10 +233,18 @@ def s_eyes(cv, t, lt):
     cam(cv, 1.0 + 0.03 * lt, 540, 900)
     bg_radial(cv, 540, 820, 1200, "#3a050b", "#020001", mid="#160204")
     spin = 90 * t + 400 * ease_in(lin(t, w("ПРОКАЧАТЬ"), w("ПРОКАЧАТЬ") + 0.6))
-    C.itachi_head(cv, 540, 1600, 4.4, t, spin=spin, eye_glow=1.2, collar=True)
+    C.itachi_head(cv, 540, 1560, 6.4, t, spin=spin, eye_glow=0.35, collar=True, rim_a=0.3)
     cv.restore()
-    a = 0.32 * ease_out(lin(t, cap(7) + 0.3, cap(7) + 0.6))
-    text(cv, "Я ПОКАЖУ КАК", 540, 1470, "osw", 120, "#ffd6d6", a, "c", tracking=6, shadow=0.0, ca=3)
+    # лицо в тени: свет только на глазах
+    cv.drawRect(skia.Rect(0, 0, W, H), paint(shader=linear(0, 0, 0, H, [col("#000000", 0.55), col("#000000", 0.0),
+                                                                        col("#000000", 0.0), col("#120004", 0.78)],
+                                                           [0.0, 0.3, 0.42, 0.62])))
+    cv.drawRect(skia.Rect(0, 0, W, H), paint("#5a0010", 0.22, blend="mult"))
+    for sx in (-1, 1):
+        glow(cv, 540 + sx * 34 * 6.4, 1560 - 124 * 6.4, 150, "#ff2a2a", 0.35 + 0.25 * math.sin(t * 5))
+    G.speed_lines(cv, 540, 770, t, n=40, c="#ff8a8a", a=0.25 * ease_out(lin(t, w("ПРОКАЧАТЬ"), w("ПРОКАЧАТЬ") + 0.2)),
+                  r0=520)
+    rings(cv, 540, 770, t, w("ПРОКАЧАТЬ"), c="#ff4a4a", max_r=900, n=2, width=4)
 
 
 def enemy(cv, x, y, s, t, punch=0.0, a=1.0, c="#0b0d16", rim="#ff6a6a"):
@@ -282,9 +290,9 @@ def s_track(cv, t, lt):
     """F: глаз Шарингана ведёт сюрикен; пунктир — куда он полетит."""
     bg_radial(cv, 540, 900, 1200, "#2a0408", "#020001")
     spin = 120 * t
-    C.sharingan_eye(cv, 540, 1150, 300, rot=spin, glow_k=1.0)
+    C.sharingan_eye(cv, 540, 920, 280, rot=spin, glow_k=1.0)
     k = (lt * 0.7) % 1.0
-    x0, y0, x1, y1 = 80, 520, 1000, 380
+    x0, y0, x1, y1 = 60, 520, 1020, 360
     sx, sy = x0 + (x1 - x0) * k * 0.55, y0 + (y1 - y0) * k * 0.55
     # предсказанная траектория
     for i in range(14):
@@ -300,8 +308,8 @@ def s_track(cv, t, lt):
     cv.drawPath(star, paint("#c8ced8"))
     cv.drawPath(star, paint(C.OUT, 1, stroke=4))
     cv.restore()
-    cv.drawLine(540, 1150, sx, sy, paint(RED, 0.5, stroke=3))
-    title(cv, "НАПЕРЁД", t, w("НАПЕРЁД"), y=220, size=150, tint=CYAN, glow_c=CYAN, grad=("#ffffff", "#b8e8ff"))
+    cv.drawLine(540, 920, sx, sy, paint(RED, 0.5, stroke=3))
+    title(cv, "НАПЕРЁД", t, w("НАПЕРЁД"), y=1560, size=150, tint=CYAN, glow_c=CYAN, grad=("#ffffff", "#b8e8ff"))
 
 
 def s_you(cv, t, lt):
@@ -310,12 +318,15 @@ def s_you(cv, t, lt):
     cam(cv, 1.0 + 0.018 * lt)
     bg_radial(cv, 540, 820, 1200, "#2c3e6e", "#03050c", mid="#121c38")
     bokeh(cv, t, seed=5, n=16, colors=("#5ec8ff", "#9b7bff", "#ffffff"), a=0.18)
-    C.guy(cv, 540, 760, 0.98, t, pose="idle", mouth="smile", rim="#9fd3ff", rim_a=0.75)
+    C.guy(cv, 540, 800, 0.95, t, pose="idle", mouth="smile", rim="#9fd3ff", rim_a=0.75)
     cv.restore()
     k = ease_out(lin(t, w("МОЗГ"), w("МОЗГ") + 0.3))
     if k > 0:
-        brain(cv, 540, 470, 0.7 * k, glow_k=1.0, c=CYAN)
-    rings(cv, 540, 460, t, w("МОЗГ"), c=CYAN, max_r=600, n=2)
+        brain(cv, 540, 400, 0.55 * k, glow_k=1.0, c=CYAN)
+        for i in range(5):
+            q = (t * 1.5 + i / 5) % 1.0
+            cv.drawCircle(540 + 30 * math.sin(i * 2.1), 470 + 60 * q, 5, paint(CYAN, 0.8 * (1 - q) * k))
+    rings(cv, 540, 400, t, w("МОЗГ"), c=CYAN, max_r=600, n=2)
     title(cv, "У ТЕБЯ ТОЖЕ", t, w("ТВОЙ"), y=210, size=130, grad=("#ffffff", "#b8dcff"), tint=CYAN)
 
 
@@ -349,52 +360,58 @@ def s_signal(cv, t, lt):
     a = ease_out(lin(t, w("ОКОЛО") - 0.1, w("ОКОЛО") + 0.1))
     text(cv, f"{v:.3f} С".replace(".", ","), 540, 330, "osw", 140, WHITE, a, "c", grad=("#ffffff", "#ffe3a0"), ca=3,
          glow_c=GOLD, glow_r=14)
-    chip(cv, "ГЛАЗ → МОЗГ", 540, 470, c=GOLD, size=40, a=ease_out(lin(t, cap(16), cap(16) + 0.2)))
+    chip(cv, "ОТ ГЛАЗА ДО МОЗГА", 540, 470, c=GOLD, size=40, a=ease_out(lin(t, cap(16), cap(16) + 0.2)))
     rings(cv, 540, 330, t, w("СЕКУНДЫ") + 0.2, c=GOLD, max_r=600, n=1)
 
 
 def s_past(cv, t, lt):
     """I: «ты всегда видишь прошлое» — мяч «сейчас» впереди, «что видишь» позади."""
-    yard(cv, t, lit=0.6)
-    dark_overlay(cv, 0.35)
-    k = (lt * 0.45) % 1.0
-    x = 120 + 840 * k
-    y = 900 - 260 * math.sin(k * math.pi)
-    lag = 0.12
-    xg = 120 + 840 * max(0, k - lag)
-    yg = 900 - 260 * math.sin(max(0, k - lag) * math.pi)
-    ball(cv, x, y, r=40, rot=t * 8)
-    ball(cv, xg, yg, r=40, ghost=True)
-    chip(cv, "СЕЙЧАС", x, y - 90, c=GREEN, size=34)
-    chip(cv, "ТЫ ВИДИШЬ", xg, yg + 90, c=RED, size=34)
+    yard(cv, t, lit=0.85)
+    dark_overlay(cv, 0.15)
+    k = 0.25 + 0.5 * ease_io(lin(t, cap(20), cap(22)))
+    x = 60 + 960 * k
+    y = 1100 - 380 * math.sin(k * math.pi)
+    lag = 0.17
+    xg = 60 + 960 * max(0, k - lag)
+    yg = 1100 - 380 * math.sin(max(0, k - lag) * math.pi)
+    for i in range(1, 6):
+        q = k - lag * i / 6
+        cv.drawCircle(60 + 960 * q, 1100 - 380 * math.sin(q * math.pi), 8, paint("#ffffff", 0.25))
+    ball(cv, xg, yg, r=62, ghost=True)
+    glow(cv, x, y, 200, GREEN, 0.35)
+    ball(cv, x, y, r=62, rot=t * 8)
+    chip(cv, "НА САМОМ ДЕЛЕ", x + 40, y - 120, c=GREEN, size=36)
+    chip(cv, "ТЫ ВИДИШЬ", xg - 40, yg + 120, c=RED, size=36)
+    chip(cv, "ЗАДЕРЖКА 0,1 С", 540, 400, c=RED, size=40, a=ease_out(lin(t, cap(20) + 0.2, cap(20) + 0.4)))
+    C.guy_head(cv, 170, 1900, 1.5, t, look=(0.7, -0.8), mouth="flat", rim="#9fd3ff")
     title(cv, "ПРОШЛОЕ", t, w("ПРОШЛОЕ"), y=230, size=160, c="#ffd6de", grad=("#ffffff", "#ff9ab0"), tint=RED,
           glow_c="#ff5a7a", shake=2.0)
 
 
 def s_future(cv, t, lt):
     """J: «мозг дорисовывает будущее» — пунктир траектории вперёд."""
-    yard(cv, t, lit=0.6)
-    dark_overlay(cv, 0.35)
+    yard(cv, t, lit=0.85)
+    dark_overlay(cv, 0.15)
     k = 0.15 + 0.35 * ease_io(lin(t, cap(22), cap(25) + 0.6))
-    x = 120 + 840 * k
-    y = 900 - 260 * math.sin(k * math.pi)
+    x = 60 + 960 * k
+    y = 1100 - 380 * math.sin(k * math.pi)
     pk = ease_out(lin(t, w("БУДУЩЕЕ") - 0.1, w("БУДУЩЕЕ") + 0.4))
     for i in range(int(20 * pk)):
         q = k + (i + 1) * 0.03
         if q > 1:
             break
-        px, py = 120 + 840 * q, 900 - 260 * math.sin(q * math.pi)
-        cv.drawCircle(px, py, 7, paint(CYAN, 0.9 - i * 0.035))
+        px, py = 60 + 960 * q, 1100 - 380 * math.sin(q * math.pi)
+        cv.drawCircle(px, py, 9, paint(CYAN, 0.9 - i * 0.035))
     if pk > 0.5:
         q = min(1.0, k + 0.3)
-        tx, ty = 120 + 840 * q, 900 - 260 * math.sin(q * math.pi)
-        cv.drawCircle(tx, ty, 46, paint(CYAN, 0.9, stroke=5))
-        ball(cv, tx, ty, r=40, ghost=True)
-        chip(cv, "ЧЕРЕЗ МИГ", tx, ty - 100, c=CYAN, size=34, scale=pop(t, w("БУДУЩЕЕ") + 0.2))
-    ball(cv, x, y, r=40, rot=t * 8)
-    brain(cv, 540, 470, 0.55, glow_k=pk, c=CYAN)
+        tx, ty = 60 + 960 * q, 1100 - 380 * math.sin(q * math.pi)
+        cv.drawCircle(tx, ty, 74, paint(CYAN, 0.9, stroke=6))
+        ball(cv, tx, ty, r=62, ghost=True)
+        chip(cv, "ЧЕРЕЗ МИГ", tx, ty - 130, c=CYAN, size=34, scale=pop(t, w("БУДУЩЕЕ") + 0.2))
+    ball(cv, x, y, r=62, rot=t * 8)
+    C.guy_head(cv, 170, 1900, 1.5, t, look=(0.7, -0.8), mouth="smile", rim="#9fd3ff", eye_glow=pk, glow_c=CYAN)
     title(cv, "БУДУЩЕЕ", t, w("БУДУЩЕЕ"), y=230, size=160, tint=CYAN, glow_c=CYAN, grad=("#ffffff", "#b8e8ff"))
-    rings(cv, 540, 470, t, w("БУДУЩЕЕ"), c=CYAN, max_r=600, n=2)
+    rings(cv, 220, 1580, t, w("БУДУЩЕЕ"), c=CYAN, max_r=600, n=2)
 
 
 def s_clock(cv, t, lt):
@@ -405,7 +422,7 @@ def s_clock(cv, t, lt):
     cv.save()
     cam(cv, 1.0 + 0.02 * lt, cx, cy)
     cv.drawCircle(cx, cy, R + 24, paint("#2a2440"))
-    cv.drawCircle(cx, cy, R, paint("#f4f0e8"))
+    cv.drawCircle(cx, cy, R, paint(shader=radial(cx, cy - 80, R * 1.3, [col("#c9c2b4"), col("#8f887c")])))
     cv.drawCircle(cx, cy, R, paint(C.OUT, 1, stroke=10))
     for k in range(60):
         ang = k / 60 * 6.283
@@ -417,18 +434,24 @@ def s_clock(cv, t, lt):
     el = max(0.0, t - t0)
     sec = 0 if el < 1.4 else 1 + int(el - 1.4)
     ang = math.radians(-90 + sec * 6)
-    cv.drawLine(cx, cy, cx + math.cos(ang) * (R - 40), cy + math.sin(ang) * (R - 40), paint("#d62828", 1, stroke=8))
-    cv.drawCircle(cx, cy, 18, paint("#d62828"))
+    cv.drawLine(cx, cy, cx + math.cos(ang) * (R - 40), cy + math.sin(ang) * (R - 40), paint("#e01e2a", 1, stroke=14))
+    cv.drawCircle(cx, cy, 24, paint("#e01e2a"))
+    if el < 1.4 and t > t0:
+        glow(cv, cx, cy - R * 0.6, 160, "#ff3a3a", 0.5)
     cv.restore()
-    # первая секунда растянута: полоса времени
+    # шкала: первая секунда «растягивается», дальше обычные
     k = ease_out(lin(t, w("ДЛИННЕЕ"), w("ДЛИННЕЕ") + 0.4))
-    bar(cv, 240, 1360 + 140, 240 + 400 * k, 22, 1.0, GOLD)
-    bar(cv, 520 + 400 * k * 0 + 140, 1500, 160, 22, 1.0, "#8fa0c8")
-    text(cv, "1-Я СЕКУНДА", 240, 1460, "osw", 36, GOLD, k, "l", shadow=0.4)
+    x = 120
+    for i in range(4):
+        L = 160 + (180 * k if i == 0 else 0)
+        c = GOLD if i == 0 else "#8fa0c8"
+        cv.drawRoundRect(skia.Rect(x, 1420, x + L - 12, 1462), 21, 21, paint(c))
+        text(cv, f"{i + 1} С", x + (L - 12) / 2, 1510, "osw", 34, c, 1, "c", shadow=0.4)
+        x += L
     kb = ease_out(lin(t, w("ЗАДНИМ"), w("ЗАДНИМ") + 0.3))
     if kb > 0:
-        cv.drawLine(240, 1560, 240 + 260 * kb, 1560, paint(CYAN, 1, stroke=6))
-        text(cv, "← ДОРИСОВАНО", 260, 1600, "osw", 34, CYAN, kb, "l", shadow=0.4)
+        cv.drawRoundRect(skia.Rect(120, 1420, 120 + 180 * kb, 1462), 21, 21, paint(CYAN))
+        text(cv, "ДОРИСОВАНО", 210, 1580, "osw", 38, CYAN, kb, "c", shadow=0.4)
     chip(cv, "ХРОНОСТАЗИС", 540, 400, c="#c8b8ff", size=44, a=ease_out(lin(t, cap(27), cap(27) + 0.2)))
     title(cv, "ДЛИННЕЕ", t, w("ДЛИННЕЕ"), y=230, size=150, tint=CYAN, glow_c=CYAN, grad=("#ffffff", "#b8e8ff"))
 
@@ -584,7 +607,8 @@ def s_tip1b(cv, t, lt):
         cv.drawRoundRect(skia.Rect(xs, y, xs + (840 - 840 * st) * k * 0.7 + 40, y + 60), 30, 30, paint(c))
         text(cv, lab, x0, y - 36, "osw", 40, c, 1, "l", shadow=0.4)
     cv.drawLine(x0, 1120, x0 + 840, 1120, paint(WHITE, 0.6, stroke=3))
-    text(cv, "ВРЕМЯ →", x0 + 840, 1160, "osw", 32, WHITE, 0.7, "r", shadow=0)
+    text(cv, "ВРЕМЯ", x0 + 790, 1160, "osw", 32, WHITE, 0.7, "r", shadow=0)
+    cv.drawPath(path_poly([(x0 + 840, 1120), (x0 + 816, 1108), (x0 + 816, 1132)]), paint(WHITE, 0.6))
     title(cv, "РАНЬШЕ", t, w("РАНЬШЕ"), y=300, size=170, tint=GOLD, glow_c=GOLD, grad=("#ffffff", "#ffe3a0"))
     tips_badge(cv, t, 1, "СМОТРИ НА КОРПУС", RED, -10)
 
@@ -641,29 +665,31 @@ def s_tip3(cv, t, lt):
     """U: совет 3 — высыпайся: спит, над головой мозг «прокручивает» траектории."""
     bg_radial(cv, 540, 900, 1300, "#101a34", "#020308")
     # окно с луной
-    cv.drawRect(skia.Rect(620, 300, 960, 640), paint("#0a1430"))
-    G.moon(cv, 840, 400, 50, a=0.8)
-    cv.drawRect(skia.Rect(620, 300, 960, 640), paint("#2a3a60", 1, stroke=12))
-    # кровать и спящий
-    cv.drawRoundRect(skia.Rect(60, 1180, 1020, 1420), 30, 30, paint("#24305a"))
-    cv.drawRoundRect(skia.Rect(80, 1120, 360, 1240), 40, 40, paint("#dfe6f2"))
-    cv.save()
-    cv.translate(230, 1110)
-    cv.rotate(-90)
-    C.guy_head(cv, 0, 0, 0.9, t, eyes_closed=(True, True), mouth="flat", rim="#7fb8ff", blink=False)
-    cv.restore()
-    cv.drawRoundRect(skia.Rect(300, 1110, 1000, 1260), 50, 50, paint("#3a5a9a"))
-    cv.drawRoundRect(skia.Rect(300, 1110, 1000, 1260), 50, 50, paint(C.OUT, 1, stroke=6))
+    cv.drawRect(skia.Rect(720, 250, 1000, 540), paint("#0a1430"))
+    G.moon(cv, 880, 360, 46, a=0.8)
+    cv.drawRect(skia.Rect(720, 250, 1000, 540), paint("#2a3a60", 1, stroke=12))
+    cv.drawLine(860, 250, 860, 540, paint("#2a3a60", 1, stroke=8))
+    # кровать сверху: подушка, голова, одеяло до подбородка
+    cv.drawRoundRect(skia.Rect(180, 600, 900, 1230), 40, 40, paint("#1c2648"))
+    cv.drawRoundRect(skia.Rect(180, 600, 900, 1230), 40, 40, paint(C.OUT, 1, stroke=6))
+    cv.drawRoundRect(skia.Rect(300, 630, 780, 800), 60, 60, paint("#dfe6f2"))
+    cv.drawRoundRect(skia.Rect(300, 630, 780, 800), 60, 60, paint(C.OUT, 1, stroke=5))
+    C.guy_head(cv, 540, 930, 0.95, t, eyes_closed=(True, True), mouth="flat", rim="#7fb8ff", blink=False)
+    blanket = path_poly([(190, 900), (540, 870), (890, 900), (890, 1220), (190, 1220)], smooth=0.3)
+    cv.drawPath(blanket, paint("#3a5a9a"))
+    cv.drawPath(blanket, paint(C.OUT, 1, stroke=6))
+    for i in range(4):
+        cv.drawLine(230 + i * 180, 960, 300 + i * 180, 1200, paint("#2c477e", 1, stroke=5))
     for i in range(3):
         ph = (t * 0.6 + i * 0.33) % 1.0
-        text(cv, "Z", 300 + i * 50 + ph * 60, 1000 - ph * 220, "monti", 50 + i * 16, "#c8d6ff", 1 - ph, "c", shadow=0)
-    k = ease_out(lin(t, w("МОЗГ", 3) if False else cap(55), cap(55) + 0.3))
-    brain(cv, 420, 720, 0.8, glow_k=k, c=GREEN, a=max(0.35, k))
+        text(cv, "Z", 660 + i * 40 + ph * 60, 680 - ph * 180, "monti", 50 + i * 16, "#c8d6ff", 1 - ph, "c", shadow=0)
+    k = ease_out(lin(t, cap(55), cap(55) + 0.3))
+    brain(cv, 330, 400, 0.6, glow_k=k, c=GREEN, a=max(0.35, k))
     if k > 0:
         for i in range(3):
             q = (t * 0.8 + i / 3) % 1.0
-            x = 250 + 340 * q
-            y = 720 - 120 * math.sin(q * math.pi)
+            x = 180 + 300 * q
+            y = 400 - 100 * math.sin(q * math.pi)
             ball(cv, x, y - 40, r=16, a=k * (1 - abs(q - 0.5)))
     tips_badge(cv, t, 3, "ВЫСЫПАЙСЯ", GOLD, cap(54))
 
@@ -674,7 +700,7 @@ def s_tip3b(cv, t, lt):
     bokeh(cv, t, seed=19, n=14, colors=("#7cffb0", "#5ec8ff"), a=0.14)
     k = ease_io(lin(t, cap(56), cap(56) + 1.2))
     r_ = G.rnd(31)
-    nodes = [(r_.uniform(160, 920), r_.uniform(560, 1180)) for _ in range(16)]
+    nodes = [(170 + (i % 4) * 247 + r_.uniform(-70, 70), 560 + (i // 4) * 190 + r_.uniform(-50, 50)) for i in range(16)]
     for i in range(len(nodes)):
         for j in range(i + 1, len(nodes)):
             d = math.hypot(nodes[i][0] - nodes[j][0], nodes[i][1] - nodes[j][1])

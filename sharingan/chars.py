@@ -456,13 +456,14 @@ def leaf_plate(cv, x, y, s):
     cv.drawRRect(plate, paint(OUT, 1, stroke=4 * s ** 0.6))
     for dx in (-50, 50):
         cv.drawCircle(x + dx * s, y, 4 * s, paint("#6a7282"))
-    sw = skia.Path()
-    sw.moveTo(x - 20 * s, y + 14 * s)
-    sw.quadTo(x - 22 * s, y - 16 * s, x + 2 * s, y - 14 * s)
-    sw.quadTo(x + 18 * s, y - 10 * s, x + 6 * s, y + 2 * s)
-    sw.quadTo(x - 4 * s, y + 8 * s, x - 6 * s, y - 2 * s)
-    cv.drawPath(sw, paint("#3a4252", 1, stroke=3.4 * s ** 0.8))
-    cv.drawLine(x + 2 * s, y + 6 * s, x + 26 * s, y + 18 * s, paint("#3a4252", 1, stroke=3.4 * s ** 0.8))
+    # символ Листа: спираль + треугольный кончик слева снизу
+    pts = []
+    for i in range(40):
+        th = i / 39 * 2.6 * math.pi
+        r_ = (1.5 + 13.5 * i / 39) * s
+        pts.append((x + 2 * s + r_ * math.cos(th + 1.2), y - 2 * s + r_ * math.sin(th + 1.2)))
+    pts += [(x - 26 * s, y + 18 * s), (x + 4 * s, y + 14 * s)]
+    cv.drawPath(path_poly(pts, close=False, smooth=0.2), paint("#3a4252", 1, stroke=3.2 * s ** 0.8))
     cv.drawLine(x - 52 * s, y - 2 * s, x + 54 * s, y + 4 * s, paint("#2a303c", 1, stroke=3.2 * s ** 0.8))  # царапина
 
 

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Новый ролик из шаблона nightvision/:
+# Новый ролик из шаблона sharingan/ (самый свежий движок: точка чёрного, тайминги ElevenLabs, кандзи):
 #   bash .claude/skills/anime-power-short/scripts/new_project.sh <slug>
 # Создаёт папку <slug>/ с движком (gfx, chars, render, audio, align, art_assets, шрифты, build.sh)
 # и папку voice/<slug>/ для озвучки. script.py и scenes.py копируются как пример — их переписывают.
@@ -9,9 +9,10 @@ cd "$(git rev-parse --show-toplevel)"
 case "$SLUG" in *[!a-z0-9_]*|"") echo "имя: только a-z, 0-9, _"; exit 1;; esac
 [ -e "$SLUG" ] && { echo "папка $SLUG уже есть"; exit 1; }
 mkdir -p "$SLUG" "voice/$SLUG"
-cp -r nightvision/fonts "$SLUG/"
-cp nightvision/{gfx,chars,render,audio,align,art_assets,script,scenes}.py nightvision/build.sh \
-   nightvision/requirements.txt "$SLUG/"
+TPL="${TPL:-sharingan}"
+cp -r "$TPL/fonts" "$SLUG/"
+cp "$TPL"/{gfx,chars,render,audio,align,art_assets,script,scenes}.py "$TPL/build.sh" \
+   "$TPL/requirements.txt" "$SLUG/"
 chmod +x "$SLUG/build.sh"
 sed -i 's/^OUT=.*$/OUT="${OUT:-$NAME}"/' "$SLUG/build.sh"   # renders/<slug>.mp4
 # в шаблоне build.sh имя выхода = имя папки

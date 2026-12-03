@@ -5,7 +5,7 @@ description: Делает вертикальный ролик-шортс в ст
 
 # Шортс «Как на самом деле работает [сила из аниме]»
 
-Готовый образец: `nightvision/` → `renders/nightvision_alucard.mp4`. Эталон стиля: `style/STYLE_GUIDE.md`
+Готовые образцы: `nightvision/` → `renders/nightvision_alucard.mp4`, `gomugomu/` → `renders/gomugomu.mp4`, `sharingan/` → `renders/sharingan.mp4` (шаблон для новых — самый свежий движок). Эталон стиля: `style/STYLE_GUIDE.md`
 (разбор 5 референсов покадрово) и `style/style_profile.json`. Подробности движка, рецепты планов и грабли —
 в [reference.md](reference.md). Перед работой прочитай reference.md целиком.
 
@@ -52,6 +52,8 @@ pip install -r <slug>/requirements.txt && sudo apt-get install -y libegl1 ffmpeg
   сначала один с `estimate_only=true`. Повторно не вызывать для «ретрая» — это новое списание.
 - Поллинг `creative_get_flow_run_status`, затем скачать `content_url` напрямую:
   `curl -sS -o voice/<slug>/01.mp3 "<content_url>"` (01…06).
+- В том же ответе статуса есть `words` (старт каждого слова): сохрани их списком секунд в
+  `voice/<slug>/NN.words.json` как `{"starts": [0, 0.35, ...]}` (по слову субтитров; дефис-слово = одно) — `align.py` тогда ставит субтитры точно по ним (иначе DP по паузам).
 - Имена с ударением: `Алука́рда` (U+0301) — v3 читает правильно.
 
 ### 5. Тайминги

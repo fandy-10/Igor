@@ -34,6 +34,9 @@
 `align.py` (озвучка → тайминги слов) → `render.py` (кадры 60 fps) → `audio.py` (подложка + SFX) → `build.sh`.
 Новый ролик делается так же: свой `script.py`, свои планы в `scenes.py`.
 
+Ещё примеры на том же движке: `gomugomu/` (Луффи, «Гому-Гому») и `sharingan/` (Итачи, Шаринган;
+тайминги слов берутся прямо из ElevenLabs — `voice/sharingan/NN.words.json`).
+
 ## Скилл для новых роликов
 
 `.claude/skills/anime-power-short/` — пошаговый рецепт: тема → сценарий → озвучка ElevenLabs →
