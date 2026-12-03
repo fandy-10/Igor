@@ -65,10 +65,17 @@ def worker(k, frames, ep_name, path):
     p.wait()
 
 
+def ep_info(ep):
+    """Имя файлов, длительность и модуль субтитров серии (по умолчанию — часть 1)."""
+    import timeline
+    return (getattr(ep, "NAME", "lastlight_ep01"), getattr(ep, "DURATION", timeline.DURATION),
+            getattr(ep, "SUBS", "subs"))
+
+
 def video(ep_name, workers=4, start=0.0, end=None):
     import importlib
     ep = importlib.import_module(ep_name)
-    from timeline import DURATION
+    name, DURATION, _ = ep_info(ep)
     end = end or DURATION
     f0, f1 = int(start * FPS), int(end * FPS)
     frames = list(range(f0, f1))
@@ -84,7 +91,7 @@ def video(ep_name, workers=4, start=0.0, end=None):
         p.join()
     lst = OUT / "parts.txt"
     lst.write_text("".join(f"file '{p.name}'\n" for p in parts))
-    dst = OUT / "lastlight_ep01_video.mp4"
+    dst = OUT / f"{name}_video.mp4"
     subprocess.run(["ffmpeg", "-v", "error", "-y", "-f", "concat", "-safe", "0", "-i", str(lst), "-c", "copy", str(dst)],
                    check=True)
     for p in parts:
@@ -93,14 +100,17 @@ def video(ep_name, workers=4, start=0.0, end=None):
     print(f"видео: {dst}  ({time.time() - t0:.0f} с)")
 
 
-def mux(crf=20):
+def mux(crf=20, ep_name="ep01"):
     """Видео + звук -> чистая версия и версия с субтитрами."""
-    import subs
-    vid = OUT / "lastlight_ep01_video.mp4"
-    aud = OUT / "lastlight_ep01_audio.wav"
-    ass = subs.build_ass(OUT / "lastlight_ep01.ass")
-    clean = OUT / "lastlight_ep01_clean.mp4"
-    main_ = OUT / "lastlight_ep01.mp4"
+    import importlib
+    ep = importlib.import_module(ep_name)
+    name, _, subs_name = ep_info(ep)
+    subs = importlib.import_module(subs_name)
+    vid = OUT / f"{name}_video.mp4"
+    aud = OUT / f"{name}_audio.wav"
+    ass = subs.build_ass(OUT / f"{name}.ass")
+    clean = OUT / f"{name}_clean.mp4"
+    main_ = OUT / f"{name}.mp4"
     common = ["-c:v", "libx264", "-preset", "slow", "-crf", str(crf), "-tune", "animation", "-pix_fmt", "yuv420p",
               "-profile:v", "high", "-maxrate", "9M", "-bufsize", "18M",
               "-movflags", "+faststart", "-c:a", "aac", "-b:a", "192k", "-shortest"]
@@ -168,7 +178,7 @@ def main():
     if a.video:
         video(a.episode, a.workers, a.start, a.end)
     if a.mux:
-        mux(a.crf)
+        mux(a.crf, a.episode)
 
 
 if __name__ == "__main__":

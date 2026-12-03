@@ -34,7 +34,7 @@ class Adult:
             hat=None, hat_col=hexc("6a5a4a"), coat_style="long", beard=None, beard_col=hexc("6a5a50"),
             nose="round", eye_col=hexc("6a4a2a"), height=1.0, width=1.0, head=1.0, old=0.0, female=False,
             light=1.0, light_col=(1.0, 0.8, 0.45), pale=False, dead=False, shawl_col=hexc("8a2a2a"),
-            pattern=None, cane=False,
+            pattern=None, cane=False, eye_glow=None,
         )
         d.update(cfg)
         self.cfg = d
@@ -451,13 +451,23 @@ class Adult:
             op = f.open_l if side < 0 else f.open_r
             if cfg["pale"]:
                 gk = clamp(f.pupil)
-                eye(ctx, ectx, ex, eye_y, rx * 1.15, 0.19 * R, op, 0, 0, (0.85, 0.95, 1, 1), skin, side=side, pupil=0,
-                    lashes=0, seed=320 + side, iris_r=0.0, dead=True, hl=0.0,
-                    white=mix((0.45, 0.5, 0.6, 1), (0.92, 0.98, 1.0, 1), gk))
-                circle(ectx, ex, eye_y, rx * 2.4)
-                ectx.set_source(radial(ex, eye_y, rx * 2.4, [(0, (0.75, 0.92, 1.0, 0.75 * gk)), (0.4, (0.6, 0.8, 1.0, 0.25 * gk)),
-                                                             (1, (0.6, 0.8, 1.0, 0))]))
-                ectx.fill()
+                eg = cfg["eye_glow"]
+                if eg is None:
+                    eye(ctx, ectx, ex, eye_y, rx * 1.15, 0.19 * R, op, 0, 0, (0.85, 0.95, 1, 1), skin, side=side, pupil=0,
+                        lashes=0, seed=320 + side, iris_r=0.0, dead=True, hl=0.0,
+                        white=mix((0.45, 0.5, 0.6, 1), (0.92, 0.98, 1.0, 1), gk))
+                    circle(ectx, ex, eye_y, rx * 2.4)
+                    ectx.set_source(radial(ex, eye_y, rx * 2.4, [(0, (0.75, 0.92, 1.0, 0.75 * gk)), (0.4, (0.6, 0.8, 1.0, 0.25 * gk)),
+                                                                 (1, (0.6, 0.8, 1.0, 0))]))
+                    ectx.fill()
+                else:
+                    # живые янтарные глаза среди Погасших
+                    eye(ctx, ectx, ex, eye_y, rx * 1.15, 0.19 * R, op, f.gaze_x, f.gaze_y, eg, skin, side=side,
+                        pupil=0.7, lashes=1, seed=320 + side, iris_r=0.7, hl=1.0, white=(0.85, 0.9, 0.95, 1))
+                    circle(ectx, ex, eye_y, rx * 2.2)
+                    ectx.set_source(radial(ex, eye_y, rx * 2.2, [(0, (eg[0], eg[1], eg[2], 0.55 * gk)), (0.5, (eg[0], eg[1], eg[2], 0.18 * gk)),
+                                                                 (1, (eg[0], eg[1], eg[2], 0))]))
+                    ectx.fill()
             else:
                 eye(ctx, ectx, ex, eye_y, rx, 0.17 * R, op * (0.85 if cfg["old"] else 1), f.gaze_x, f.gaze_y,
                     cfg["eye_col"], skin, side=side, pupil=f.pupil, lashes=1 if cfg["female"] else 0,
@@ -1385,3 +1395,184 @@ def townsfolk(seed):
         mitt=[hexc("9a3b2e"), hexc("3a5a8a"), hexc("c8a040"), hexc("5a7a4a")][seed % 4],
         pattern="patches" if seed % 3 == 0 else None,
     )
+
+
+# =========================================================================== #
+# Мама Яси — Погасшая с живыми янтарными глазами
+# =========================================================================== #
+class Mother(Adult):
+    """Мирослава, мама Яси. Шесть лет за Стеной. Выцветшие медные волосы с сединой, коса с той же латунной
+    бусиной, что у дочери; на ней старая куртка цвета морской волны — Яся носит такую же «на вырост»."""
+
+    def __init__(self):
+        super().__init__(skin=hexc("b8c2cc"), hair=hexc("8a6a5a"), coat=hexc("3a5452"), coat2=hexc("4a6a66"),
+                         trim=hexc("7a8a88"), pants=hexc("33363e"), boot=hexc("3a3a40"), mitt=hexc("8a96a4"),
+                         pale=True, dead=True, coat_style="long", female=True, width=0.86, height=0.98,
+                         eye_glow=(1.0, 0.62, 0.22), pattern="patches")
+
+    def head(self, ctx, ectx, j, p):
+        """Своя голова: мягкое лицо, длинные выцветшие волосы с пробором, нос-кнопка как у дочери."""
+        if p.back:
+            return super().head(ctx, ectx, j, p)
+        from parts import nose_button
+        cfg = self.cfg
+        hx, hy = j.head
+        R = self.dims["head_r"]
+        th = p.head_turn
+        c, s = math.cos(th), math.sin(th)
+        f = p.face
+        look = clamp(p.head_look, -1, 1)
+        t = p.t
+        hair = cfg["hair"]
+        grey = hexc("b8b4b8")
+        for cc in (ctx, ectx):
+            cc.save()
+            cc.translate(hx, hy)
+            cc.rotate(p.head_tilt)
+        sw = 0.05 * R * math.sin(t * 0.7 + 1) + p.wind * 0.08 * R
+        # длинные волосы сзади — ниже плеч
+        back = [(-1.05, -0.2), (-1.0, -0.8), (-0.6, -1.12), (0.0, -1.18), (0.6, -1.12), (1.0, -0.8), (1.05, -0.2),
+                (1.12 + sw / R, 0.6), (1.2 + sw / R, 1.5), (1.0 + sw / R, 2.1), (0.6, 1.9), (0.3, 2.2), (-0.3, 2.2),
+                (-0.6, 1.9), (-1.0 + sw / R, 2.1), (-1.2 + sw / R, 1.5), (-1.12 + sw / R, 0.6)]
+        ctx.new_path()
+        spline(ctx, [((x - s * 0.12) * R, y * R) for x, y in back], closed=True, n=5)
+        ctx.set_source(linear(0, -R, 0, 2.2 * R, [(0, shade(hair, 0.85)), (1, shade(hair, 0.6))]))
+        ink(ctx, None, lw=0, wob=0.8, seed=620, keep=True)
+        ctx.fill_preserve()
+        stroke(ctx, lw=1.0, seed=620, wob=0)
+        src(ctx, alpha(grey, 0.3))
+        ctx.set_line_width(0.025 * R)
+        for q in range(7):
+            x0 = (-0.9 + q * 0.3) * R
+            ctx.move_to(x0, 0.2 * R)
+            ctx.curve_to(x0 + sw, 0.9 * R, x0 - sw, 1.5 * R, x0 + sw * 1.5, 2.0 * R)
+        ctx.stroke()
+        # лицо: мягкий овал
+        base = [(0, -1.0), (0.6, -0.9), (0.9, -0.48), (0.93, 0.02), (0.86, 0.45), (0.66, 0.8), (0.34, 1.02),
+                (0.0, 1.08), (-0.34, 1.02), (-0.66, 0.8), (-0.86, 0.45), (-0.93, 0.02), (-0.9, -0.48), (-0.6, -0.9)]
+        P = []
+        for x, y in base:
+            kx = 1 - 0.06 * abs(s) if x * s > 0 else 1 + 0.04 * abs(s)
+            P.append(((x * kx + s * 0.15 * max(0, y + 0.1)) * R, y * R))
+
+        def face(cc):
+            spline(cc, P, closed=True, n=6)
+
+        ctx.new_path()
+        face(ctx)
+        ctx.set_source(radial(s * 0.3 * R, 0.2 * R, 1.3 * R, [(0, shade(cfg["skin"], 1.08)), (1, shade(cfg["skin"], 0.9))]))
+        ctx.fill()
+        with clipped(ctx, face):
+            sd = -1 if s >= 0 else 1
+            ctx.new_path()
+            face(ctx)
+            ctx.translate(-sd * 0.16 * R, 0)
+            face(ctx)
+            ctx.translate(sd * 0.16 * R, 0)
+            ctx.set_fill_rule(cairo.FILL_RULE_EVEN_ODD)
+            src(ctx, alpha(hexc("7a8aa0"), 0.45))
+            ctx.fill()
+            ctx.set_fill_rule(cairo.FILL_RULE_WINDING)
+            for sx in (-1, 1):
+                bx = (sx * 0.36 * c + s * 0.72) * R
+                ctx.set_source(radial(bx, 0.12 * R, 0.3 * R, [(0, (0.3, 0.34, 0.48, 0.45)), (1, (0.3, 0.34, 0.48, 0))]))
+                ctx.paint()
+            # бледный румянец-иней и выцветшие веснушки
+            src(ctx, alpha(hexc("7a6a70"), 0.5))
+            for q in range(20):
+                sx = 1 if q % 2 else -1
+                ux = sx * (0.1 + 0.42 * rnd(q, 77))
+                uy = 0.26 + 0.24 * rnd(q, 78) + abs(ux) * 0.12
+                if ux * s > 0.4:
+                    continue
+                circle(ctx, (ux * c + s * 0.8 * math.sqrt(max(0, 1 - ux * ux))) * R, uy * R * 1.05, (0.8 + rnd(q, 79)) * R / 74)
+                ctx.fill()
+            ctx.new_path()
+            ellipse(ctx, s * 0.25 * R, -0.78 * R, 1.2 * R, 0.5 * R)
+            src(ctx, alpha(hexc("6a7488"), 0.5))
+            ctx.fill()
+        ctx.new_path()
+        face(ctx)
+        stroke(ctx, lw=1.05, seed=630)
+
+        def fx(x, d):
+            return (x * c + s * d) * R
+
+        eye_y = (0.12 - 0.06 * look) * R
+        gk = clamp(f.pupil)
+        eg = cfg["eye_glow"]
+        for side in (-1, 1):
+            far = side * s > 0
+            rx = 0.19 * R * (c * 0.7 + 0.3 if far else 1)
+            ex = fx(side * 0.36, 0.76)
+            op = f.open_l if side < 0 else f.open_r
+            iris = mix((0.72, 0.78, 0.84, 1), (eg[0], eg[1] * 0.9, eg[2] * 0.6, 1), gk)
+            eye(ctx, ectx, ex, eye_y, rx, 0.2 * R, op, f.gaze_x, f.gaze_y, iris, cfg["skin"], side=side, pupil=0.25 + 0.5 * gk,
+                lashes=2, seed=640 + side, iris_r=0.66, hl=gk, white=(0.86, 0.9, 0.96, 1))
+            circle(ectx, ex, eye_y, rx * 2.3)
+            ectx.set_source(radial(ex, eye_y, rx * 2.3, [(0, (eg[0], eg[1], eg[2], 0.5 * gk)), (0.5, (eg[0], eg[1], eg[2], 0.15 * gk)),
+                                                         (1, (eg[0], eg[1], eg[2], 0))]))
+            ectx.fill()
+            # иней на ресницах
+            for q in range(5):
+                circle(ctx, ex - 0.14 * R + q * 0.07 * R, eye_y - 0.2 * R - 0.02 * R * (q % 2), 0.02 * R)
+                src(ctx, (0.92, 0.96, 1.0, 0.9))
+                ctx.fill()
+            brow(ctx, fx(side * 0.36, 0.8), (-0.2 - 0.05 * look) * R, 0.32 * R * (c * 0.7 + 0.3 if far else 1),
+                 0.055 * R, f.brow_l if side < 0 else f.brow_r, f.worry, f.angry, side, col=shade(hair, 0.55), seed=650 + side)
+        nose_button(ctx, fx(0, 0.98), (0.42 - 0.04 * look) * R, 0.08 * R, s, cfg["skin"], tip=hexc("9aa0b4"), seed=660)
+        mouth(ctx, fx(0, 0.9), (0.7 - 0.04 * look) * R, 0.28 * R, f.mouth_open, f.mouth_wide, f.smile, f.tremble, t,
+              inner=hexc("2a2030"), seed=670)
+        # волосы спереди: прямой пробор, пряди обрамляют лицо
+        part = s * 0.35 * R
+        for side in (-1, 1):
+            if side * s > 0.6:
+                continue
+            ctx.new_path()
+            ctx.move_to(part, -1.08 * R)
+            ctx.curve_to(part + side * 0.6 * R, -1.1 * R, side * 1.0 * R + part * 0.3, -0.7 * R, side * 0.98 * R, -0.1 * R)
+            ctx.curve_to(side * 1.0 * R + sw, 0.5 * R, side * 0.92 * R + sw, 1.0 * R, side * 0.84 * R + sw, 1.5 * R)
+            ctx.line_to(side * 0.7 * R + sw, 1.3 * R)
+            ctx.curve_to(side * 0.76 * R, 0.6 * R, side * 0.8 * R, 0.0, side * 0.62 * R + part * 0.4, -0.55 * R)
+            ctx.curve_to(side * 0.4 * R + part * 0.6, -0.85 * R, side * 0.15 * R + part, -0.95 * R, part, -0.92 * R)
+            ctx.close_path()
+            ctx.set_source(linear(0, -1.1 * R, 0, 1.5 * R, [(0, hair), (1, shade(hair, 0.7))]))
+            ink(ctx, None, lw=0, wob=0.6, seed=680 + side, keep=True)
+            ctx.fill_preserve()
+            stroke(ctx, lw=0.95, seed=680 + side, wob=0)
+        src(ctx, alpha(grey, 0.6))
+        ctx.set_line_width(0.02 * R)
+        for q in range(4):
+            x0 = part + (q - 1.5) * 0.18 * R
+            ctx.move_to(x0, -1.0 * R)
+            ctx.curve_to(x0 + (q - 1.5) * 0.3 * R, -0.8 * R, (q - 1.5) * 0.6 * R, -0.4 * R, (q - 1.5) * 0.62 * R, 0.1 * R)
+        ctx.stroke()
+        # выбившаяся прядь через лицо
+        ctx.new_path()
+        ctx.move_to(part + 0.05 * R, -0.9 * R)
+        ctx.curve_to(part + 0.25 * R + sw, -0.3 * R, part + 0.1 * R + sw, 0.3 * R, part + 0.3 * R + sw * 1.4, 0.75 * R)
+        src(ctx, shade(hair, 0.75))
+        ctx.set_line_width(0.035 * R)
+        ctx.stroke()
+        for cc in (ctx, ectx):
+            cc.restore()
+        # коса с латунной бусиной (как у Яси)
+        with saved(ctx):
+            ctx.translate(hx, hy)
+            ctx.rotate(p.head_tilt)
+            bx = -(0.9 * c - 0.2 * s) * R
+            pts = tail_points(bx, 0.3 * R, 1.6 * R, 9, p.t, 0.05 + p.wind * 0.2, p.wind * 0.4, 0, p.seed + 5,
+                              stiff=0.7, wave=0.08, freq=0.6)
+            for k in range(len(pts) - 1):
+                (x0, y0), (x1, y1) = pts[k], pts[k + 1]
+                ctx.new_path()
+                ellipse(ctx, (x0 + x1) / 2, (y0 + y1) / 2, 0.08 * R, 0.11 * R,
+                        math.atan2(y1 - y0, x1 - x0) + math.pi / 2 + (0.4 if k % 2 else -0.4))
+                ink(ctx, shade(hair, 0.95 if k % 2 else 0.8), lw=0.6, seed=600 + k, wob=0.3)
+            ex_, ey_ = pts[-1]
+            ctx.new_path()
+            circle(ctx, ex_, ey_ + 0.06 * R, 0.09 * R)
+            ink(ctx, hexc("c9a04e"), lw=0.7, seed=610, wob=0.2)
+            circle(ctx, ex_ - 0.03 * R, ey_ + 0.03 * R, 0.025 * R)
+            src(ctx, (1, 1, 0.9, 0.85))
+            ctx.fill()

@@ -247,3 +247,37 @@ def tail_points(ax, ay, length, n, t, base_ang, wind, speed, seed, stiff=0.6, wa
         y += math.cos(ang) * seg
         pts.append((x, y))
     return pts
+
+
+def run(p: Pose, dist: float, stride: float = 165.0, lift: float = 46.0, dirn: float = 1.0, weight: float = 1.0):
+    """Бег: фаза полёта, сильный наклон вперёд, руки работают согнутыми в локтях."""
+    D = stride * 2.0
+    ph = (dist / D) % 1.0
+    stance = 0.36
+    reach = D * stance / 2
+
+    def foot(q):
+        q %= 1.0
+        if q < stance:
+            rel = reach - (q / stance) * 2 * reach
+            up = 0.0
+            toe = 0.6 * max(0.0, (q - stance * 0.6) / (stance * 0.4))
+        else:
+            s = (q - stance) / (1 - stance)
+            e = ease_io(s)
+            rel = -reach * 1.3 + e * (reach * 2.3)
+            up = lift * math.sin(math.pi * min(1.0, s * 1.1)) ** 0.9 + 18 * math.sin(math.pi * s) ** 4
+            toe = 0.7 * (1 - s) - 0.35 * math.sin(math.pi * s)
+        return rel * dirn, up, toe
+
+    fl = foot(ph)
+    fr = foot(ph + 0.5)
+    p.foot_l = (fl[0] - 6 * dirn, fl[1])
+    p.foot_r = (fr[0] + 6 * dirn, fr[1])
+    p.toe_l, p.toe_r = fl[2], fr[2]
+    p.bob = (-10 * abs(math.sin(TAU * ph)) + 6) * weight
+    sw = math.sin(TAU * ph)
+    p.arm_l = (0.75 * sw + 0.15, 1.35 - 0.3 * sw)
+    p.arm_r = (-0.75 * sw + 0.15, 1.35 + 0.3 * sw)
+    p.lean = 0.24 * weight
+    return ph

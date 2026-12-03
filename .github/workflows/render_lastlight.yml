@@ -1,10 +1,14 @@
 name: Render «Последний свет»
 
-# Полный рендер мультфильма «Последний свет» (часть 1): кадры, музыка/звуки, субтитры.
-# Озвучка уже лежит в voice/lastlight01 (ElevenLabs), ключи не нужны.
+# Полный рендер мультфильма «Последний свет» (часть 1 или 2): кадры, музыка/звуки, субтитры.
+# Озвучка уже лежит в voice/lastlight01 и voice/lastlight02 (ElevenLabs), ключи не нужны.
 on:
   workflow_dispatch:
     inputs:
+      episode:
+        description: "Часть: ep01 или ep02"
+        required: false
+        default: "ep02"
       crf:
         description: "Качество x264 (меньше = лучше, 18–23)"
         required: false
@@ -30,17 +34,18 @@ jobs:
         run: pip install -r lastlight/requirements.txt
 
       - name: Audio
-        run: python lastlight/audio.py
+        run: |
+          if [ "${{ inputs.episode }}" = "ep02" ]; then python lastlight/audio02.py; else python lastlight/audio.py; fi
 
       - name: Video
-        run: python lastlight/render.py --video --mux --crf "${{ inputs.crf }}" --workers 4
+        run: python lastlight/render.py --episode "${{ inputs.episode }}" --video --mux --crf "${{ inputs.crf }}" --workers 4
 
       - name: Upload
         uses: actions/upload-artifact@v4
         with:
-          name: lastlight-ep01-${{ github.run_number }}
+          name: lastlight-${{ inputs.episode }}-${{ github.run_number }}
           path: |
-            output/lastlight_ep01.mp4
-            output/lastlight_ep01_clean.mp4
+            output/lastlight_${{ inputs.episode }}.mp4
+            output/lastlight_${{ inputs.episode }}_clean.mp4
           if-no-files-found: error
           retention-days: 30

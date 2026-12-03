@@ -51,6 +51,8 @@ class Yasya:
     brow_th = 0.1      # толщина бровей
 
     def draw(self, fr, p: Pose, emit_light=True, detail=1.0):
+        if p.back:
+            return self.draw_back(fr, p, emit_light)
         j = solve(p, self.dims)
         ctxs = [fr.ctx, fr.lctx, fr.ectx]
         for c in ctxs:
@@ -79,6 +81,128 @@ class Yasya:
         st = math.sin(p.head_turn)
         breath_puffs(ctx, hx + st * R * 0.75, hy + R * 0.58, p.t, seed=p.seed + 3, dirn=1 if st >= 0 else -1,
                      size=1.0, wind=p.wind, offset=p.seed * 0.7)
+        for c in ctxs:
+            c.restore()
+        return j
+
+    # ------------------------------------------------------------------ #
+    def draw_back(self, fr, p: Pose, emit_light=True):
+        """Яся со спины: затылок с каре, косичка, хвосты шарфа, стёганая спина куртки."""
+        j = solve(p, self.dims)
+        ctxs = [fr.ctx, fr.lctx, fr.ectx]
+        for c in ctxs:
+            c.save()
+            c.translate(p.x, p.y)
+            c.scale(p.s, p.s)
+        ctx, ectx = fr.ctx, fr.ectx
+        from core import occlude_figure
+        occlude_figure(ectx, j, self.dims["head_r"], body_w=72, hem=56, limb_w=40)
+        if emit_light:
+            k = self.light_level(p)
+            hx_, hy_ = j.hip
+            # свет из груди падает вперёд — на снег перед ней
+            glow(fr.lctx, hx_, hy_ - 120, 1150, p.light_col, a=0.55 * k, falloff=1.5)
+            glow(fr.lctx, hx_, hy_ + 40, 520, p.light_col, a=0.3 * k, falloff=1.6)
+            glow(ectx, hx_, hy_ - 110, 260, p.light_col, a=0.18 * k, falloff=2.2)
+        self.leg(ctx, j, p, near=False)
+        self.leg(ctx, j, p, near=True)
+        self.arm(ctx, j, p, near=False)
+        self.arm(ctx, j, p, near=True)
+        hx, hy = j.hip
+        T = self.dims["torso"]
+        br = math.sin(TAU * p.breathe)
+        L = [(-30, -T + 4), (-62, -T + 20), (-72, -T + 48), (-68, -T + 86), (-62, -48), (-66, -8), (-78, 34), (-68, 50),
+             (0, 56), (68, 50), (78, 34), (66, -8), (62, -48), (68, -T + 86), (72, -T + 48), (62, -T + 20), (30, -T + 4)]
+        with saved(ctx):
+            ctx.translate(hx, hy)
+            ctx.rotate(-p.lean * 0.5)
+            ctx.new_path()
+            spline(ctx, L, closed=True, n=6)
+            src(ctx, shade(C["coat"], 0.9))
+            ctx.fill()
+            with clipped(ctx, lambda cc: spline(cc, L, closed=True, n=6)):
+                ctx.set_dash([5, 4])
+                ctx.set_line_width(1.4)
+                for yy in range(-T + 40, 50, 25):
+                    ctx.new_path()
+                    for k in range(13):
+                        fx = -80 + k * 160 / 12
+                        (ctx.move_to if k == 0 else ctx.line_to)(fx, yy + 5 * (1 - (fx / 80) ** 2))
+                    src(ctx, alpha(C["stitch"], 0.5))
+                    ctx.stroke()
+                ctx.set_dash([])
+                # центральный шов спины и тень
+                ctx.new_path()
+                ctx.move_to(0, -T + 10)
+                ctx.line_to(0, 56)
+                src(ctx, alpha(INK, 0.4))
+                ctx.set_line_width(2)
+                ctx.stroke()
+                ctx.rectangle(-200, -40 + 2 * br, 400, 16)
+                src(ctx, C["belt"])
+                ctx.fill()
+            ctx.new_path()
+            spline(ctx, L, closed=True, n=6)
+            stroke(ctx, lw=1.05, seed=60)
+        # шарф: узел сзади и два хвоста по ветру
+        nx, ny = j.neck
+        ctx.new_path()
+        ellipse(ctx, nx, ny - 4, 60, 24)
+        ink(ctx, C["scarf"], lw=1.0, seed=80)
+        wind_ = p.wind - p.speed * 0.003
+        for k, ax in enumerate((-18, 14)):
+            pts = tail_points(nx + ax, ny + 8, 150 - 30 * k, 7, p.t + k * 0.4, 0.15 * (1 if k else -1), wind_ * 0.8, p.speed,
+                              p.seed + 5 + k, stiff=0.35, wave=0.3, freq=1.0)
+            self._tail(ctx, pts, 28, 83 + k)
+        # затылок: каре, косичка, вихор
+        hx2, hy2 = j.head
+        R = self.dims["head_r"]
+        with saved(ctx):
+            ctx.translate(hx2, hy2)
+            ctx.rotate(p.head_tilt)
+            ctx.new_path()
+            pts = [(-1.06, 0.0), (-1.06, -0.55), (-0.74, -1.0), (0.0, -1.14), (0.74, -1.0), (1.06, -0.55), (1.08, 0.05),
+                   (1.04, 0.45), (0.92, 0.7), (0.8, 0.55), (0.62, 0.74), (0.4, 0.58), (0.18, 0.76), (-0.08, 0.6),
+                   (-0.3, 0.78), (-0.52, 0.6), (-0.74, 0.76), (-0.9, 0.56), (-1.04, 0.42)]
+            spline(ctx, [(x * R, y * R) for x, y in pts], closed=True, n=5)
+            ctx.set_source(linear(0, -R, 0, 0.8 * R, [(0, C["hair"]), (1, C["hair_sh"])]))
+            ink(ctx, None, lw=0, wob=0.8, seed=150, keep=True)
+            ctx.fill_preserve()
+            stroke(ctx, lw=1.0, seed=150, wob=0)
+            src(ctx, alpha(C["hair_sh"], 0.8))
+            ctx.set_line_width(0.02 * R)
+            for q in range(9):
+                x0 = -0.8 + q * 0.2
+                ctx.move_to(x0 * 0.2 * R, -1.05 * R)
+                ctx.curve_to(x0 * 0.7 * R, -0.6 * R, x0 * R, 0.1 * R, x0 * 1.05 * R, 0.6 * R)
+            ctx.stroke()
+            ctx.new_path()
+            ctx.arc(0.1 * R, -0.3 * R, 0.8 * R, math.pi * 1.2, math.pi * 1.6)
+            src(ctx, alpha(C["hair_hl"], 0.5))
+            ctx.set_line_width(0.08 * R)
+            ctx.stroke()
+            # косичка на правой стороне Яси (со спины — экранная правая)
+            pts = tail_points(0.95 * R, 0.1 * R, 0.85 * R, 7, p.t, -0.06 + p.wind * 0.3, p.wind * 0.5, p.speed,
+                              p.seed + 21, stiff=0.6, wave=0.12, freq=0.8)
+            for i in range(len(pts) - 1):
+                (x0, y0), (x1, y1) = pts[i], pts[i + 1]
+                ctx.new_path()
+                ellipse(ctx, (x0 + x1) / 2, (y0 + y1) / 2, 0.06 * R, 0.085 * R,
+                        math.atan2(y1 - y0, x1 - x0) + math.pi / 2 + (0.4 if i % 2 else -0.4))
+                ink(ctx, C["hair"] if i % 2 else shade(C["hair"], 0.85), lw=0.6, seed=180 + i, wob=0.3)
+            ex, ey = pts[-1]
+            ctx.new_path()
+            circle(ctx, ex, ey + 0.05 * R, 0.075 * R)
+            ink(ctx, C["brass"], lw=0.7, seed=190, wob=0.2)
+            wob = 0.18 * math.sin(p.t * 2.2) + p.wind * 0.3
+            cx, cy = 0.05 * R, -1.08 * R
+            tip = (cx + math.sin(0.4 + wob) * 0.34 * R, cy - math.cos(0.4 + wob) * 0.34 * R)
+            ctx.new_path()
+            ctx.move_to(cx - 0.07 * R, cy + 0.06 * R)
+            ctx.curve_to(cx - 0.02 * R, cy - 0.2 * R, tip[0] - 0.08 * R, tip[1] + 0.05 * R, tip[0], tip[1])
+            ctx.curve_to(tip[0] - 0.01 * R, tip[1] + 0.12 * R, cx + 0.06 * R, cy - 0.12 * R, cx + 0.07 * R, cy + 0.07 * R)
+            ctx.close_path()
+            ink(ctx, C["hair"], lw=0.8, seed=195, wob=0.4)
         for c in ctxs:
             c.restore()
         return j

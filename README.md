@@ -73,14 +73,19 @@ python make_video.py --help                     # все параметры
 
 Мрачное фэнтези, 9:16, 1080×1920, 30 fps. Солнце умерло 300 лет назад; свет остался только в людях —
 искра в груди. Часть 1 «Погасшая» (~1,5 мин): у девочки Яси искра гаснет, а она остаётся жива.
+Часть 2 «Те, кто за Стеной» (~1,5 мин): отца уводят Гасители, Яся бежит за Стену к Погасшим и слышит мамин голос.
 Мир, персонажи и план на 6 частей — в [`lastlight/LORE.md`](lastlight/LORE.md).
 
 Готовые ролики лежат в `renders/`:
 - `renders/lastlight_ep01.mp4` — с субтитрами (для Shorts/Reels/TikTok);
 - `renders/lastlight_ep01_clean.mp4` — без субтитров;
-- `renders/lastlight_ep01_cover.png` — обложка.
+- `renders/lastlight_ep01_cover.png` — обложка;
+- `renders/lastlight_ep02.mp4`, `renders/lastlight_ep02_clean.mp4`, `renders/lastlight_ep02_cover.png` — то же для части 2
+  (субтитры одного цвета, светлое золото, как титр «ЛАМПАДА»);
+- `renders/channel_avatar.png` — аватар канала.
 
-Озвучка — ElevenLabs (`voice/lastlight01/01..14.mp3`, голоса Dasha / Deniel / Mr. Mystery, модель eleven_v4).
+Озвучка — ElevenLabs (`voice/lastlight01/`, `voice/lastlight02/`, голоса Dasha / Deniel / Mr. Mystery, в части 2 ещё
+Marina (мама); модель eleven_v4).
 Всё остальное сделано кодом: рисовка (pycairo), скелетная анимация с ИК ног, мимика и липсинк по громкости
 голоса, освещение «картой света» (люди — источники света), блум, погода (пепельный снег, туман, пар изо рта),
 вся музыка и шумы синтезированы (numpy/scipy).
@@ -90,10 +95,12 @@ python make_video.py --help                     # все параметры
 | `lastlight/core.py` | контур «от руки», шум, слои кадра, свет, блум, зерно, цветокоррекция |
 | `lastlight/rig.py` | поза, повороты 3/4, ИК, цикл ходьбы, моргание, вторичная анимация (шарф, косичка, вихор) |
 | `lastlight/yasya.py`, `people.py`, `parts.py` | Яся, отец-стеклодув, Гаситель, горожане, Погасшие |
-| `lastlight/bg.py`, `bg2.py`, `fx.py` | мёртвое солнце, панорама Лампады, улица, мастерская, Стена, колокольня, ворота, погода |
+| `lastlight/bg.py`, `bg2.py`, `bg3.py`, `fx.py` | мёртвое солнце, панорама Лампады, улица, мастерская, Стена, колокольня, ворота, дверь, подпол, водосток, равнина за Стеной, погода |
 | `lastlight/ep01.py`, `timeline.py` | раскадровка части 1 (22 плана) и тайминг реплик |
-| `lastlight/audio.py`, `subs.py` | музыка, звуки, сведение; субтитры |
-| `lastlight/render.py`, `cover.py` | рендер (кадры в 4 потока), сборка mp4, обложка |
+| `lastlight/ep02.py`, `timeline02.py` | раскадровка части 2 (24 плана) и тайминг реплик |
+| `lastlight/audio.py`, `subs.py` | музыка, звуки, сведение; субтитры части 1 |
+| `lastlight/audio02.py`, `subs02.py` | звук части 2; золотые субтитры части 2 |
+| `lastlight/render.py`, `cover.py`, `cover02.py`, `avatar.py` | рендер (кадры в 4 потока), сборка mp4, обложки, аватар |
 
 Локальный рендер (нужны Python 3.10+, ffmpeg, шрифты Inter и Liberation):
 
@@ -103,6 +110,11 @@ python lastlight/audio.py                          # звук -> output/lastligh
 python lastlight/render.py --video --mux           # кадры + сборка -> output/lastlight_ep01*.mp4
 python lastlight/render.py --stills 2,20,47,86     # контрольные кадры -> output/stills/
 python lastlight/cover.py                          # обложка
+
+# часть 2
+python lastlight/audio02.py
+python lastlight/render.py --episode ep02 --video --mux
+python lastlight/cover02.py
 ```
 
-Или в GitHub: **Actions → Render «Последний свет» → Run workflow** (около часа).
+Или в GitHub: **Actions → Render «Последний свет» → Run workflow** (около часа; поле `episode`: ep01 или ep02).
