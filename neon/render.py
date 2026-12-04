@@ -16,6 +16,7 @@ import json
 import math
 import multiprocessing as mp
 import os
+import resource
 import re
 import shutil
 import subprocess
@@ -276,8 +277,8 @@ def render_frame(i: int) -> np.ndarray:
 def worker(args):
     k, a, b, seg, stills = args
     cmd = ["ffmpeg", "-v", "error", "-y", "-f", "rawvideo", "-pix_fmt", "rgb24", "-s", f"{W}x{H}", "-r", str(FPS),
-           "-i", "-", "-c:v", "libx264", "-preset", "medium", "-crf", "18", "-pix_fmt", "yuv420p",
-           "-threads", "2", str(seg)] if seg else None
+           "-i", "-", "-c:v", "libx264", "-preset", "fast", "-crf", "18", "-pix_fmt", "yuv420p",
+           "-threads", "1", "-x264-params", "rc-lookahead=20", str(seg)] if seg else None
     proc = subprocess.Popen(cmd, stdin=subprocess.PIPE) if cmd else None
     t0 = time.time()
     for i in range(a, b):
@@ -287,7 +288,8 @@ def worker(args):
         if i in stills:
             Image.fromarray(fr).save(OUT / "stills" / f"{i / FPS:06.2f}s.png")
         if (i - a) % 150 == 0:
-            log(f"воркер {k}: кадр {i - a}/{b - a} ({(time.time() - t0):.0f} с)")
+            rss = resource.getrusage(resource.RUSAGE_SELF).ru_maxrss / 1024
+            log(f"воркер {k}: кадр {i - a}/{b - a} ({(time.time() - t0):.0f} с, память {rss:.0f} МБ)")
     if proc:
         proc.stdin.close()
         if proc.wait() != 0:
@@ -368,7 +370,8 @@ def main():
          "words": [[w.w, round(w.s, 2), round(w.e, 2)] for w in words]}, ensure_ascii=False, indent=1), encoding="utf-8")
 
     stills = sorted({int(((sh.start + sh.end) / 2) * FPS) for sh in shots} | {0, nfr - 1})
-    nw = args.workers or max(1, (os.cpu_count() or 2))
+    # одно ядро оставляем раннеру GitHub: при полной загрузке он теряет связь с сервером
+    nw = args.workers or max(1, (os.cpu_count() or 2) - 1)
     t0 = time.time()
     if args.stills:
         for i in stills:

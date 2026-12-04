@@ -317,7 +317,7 @@ class Sprite:
         mk = Image.fromarray(np.clip(a * alpha * 255, 0, 255).astype(np.uint8), "L")
         gim = Image.fromarray(gl, "RGB") if gl is not None else None
         out = (im, mk, gim)
-        if len(self._cache) > 24:
+        if len(self._cache) > 8:
             self._cache.clear()
         self._cache[key] = out
         return out
