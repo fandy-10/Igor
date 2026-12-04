@@ -10,7 +10,7 @@ import math
 import numpy as np
 from PIL import Image, ImageDraw
 
-from gfx import (GREY, H, W, WHITE, Layers, Theme, add_region, clamp, ease_out, ease_out_back, flicker, font,
+from gfx import (ADraw, GREY, H, W, WHITE, Layers, Theme, add_region, clamp, ease_out, ease_out_back, flicker, font,
                  lerp, text_size)
 
 PANEL = (6, 4, 10, 200)
@@ -21,8 +21,8 @@ def ui_layers(frame: Image.Image) -> Layers:
     L.w, L.h = W, H
     L.base = frame
     L.glow = Image.new("RGB", (W, H), (0, 0, 0))
-    L.d = ImageDraw.Draw(L.base, "RGBA")
-    L.g = ImageDraw.Draw(L.glow, "RGBA")
+    L.d = ADraw(L.base, "RGBA")
+    L.g = ADraw(L.glow, "RGBA")
     return L
 
 
@@ -45,7 +45,7 @@ class Window:
         self.img = Image.new("RGBA", (w + self.pad * 2, h + self.pad * 2), (0, 0, 0, 0))
         self.gl = Image.new("RGB", self.img.size, (0, 0, 0))
         self.d = ImageDraw.Draw(self.img)
-        self.g = ImageDraw.Draw(self.gl, "RGBA")
+        self.g = ADraw(self.gl, "RGBA")
         self.critical = critical
         self.x0, self.y0 = self.pad, self.pad
         self.body_y = self.pad + 56 + 26
@@ -334,7 +334,7 @@ def caption(L: Layers, theme: Theme, words, t_in: float, y=244, max_w=960, alpha
     img = Image.new("RGBA", (tile_w, tile_h), (0, 0, 0, 0))
     gl = Image.new("RGB", (tile_w, tile_h), (0, 0, 0))
     d = ImageDraw.Draw(img)
-    g = ImageDraw.Draw(gl, "RGBA")
+    g = ADraw(gl, "RGBA")
     x = 30
     for i, ((w, key), ww) in enumerate(zip(words, ws)):
         s = w.upper()

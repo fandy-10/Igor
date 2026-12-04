@@ -12,10 +12,10 @@ from functools import lru_cache
 
 import cv2
 import numpy as np
-from PIL import Image, ImageDraw
+from PIL import Image
 
 import art
-from gfx import (GREY, H, W, WHITE, Layers, Theme, catmull, ease_io, ease_out, ease_out_back, flicker, font,
+from gfx import (ADraw, GREY, H, W, WHITE, Layers, Theme, catmull, ease_io, ease_out, ease_out_back, flicker, font,
                  hash01, lerp, noise1, pulse, ramp, text_size)
 
 
@@ -47,8 +47,8 @@ def _void(theme: Theme, heat_q: int, room: bool) -> tuple:
         base = base + (6 * n)[..., None]
     img = Image.fromarray(np.clip(base, 0, 255).astype(np.uint8))
     gl = Image.new("RGB", (W, H), (0, 0, 0))
-    d = ImageDraw.Draw(img, "RGBA")
-    gd = ImageDraw.Draw(gl, "RGBA")
+    d = ADraw(img, "RGBA")
+    gd = ADraw(gl, "RGBA")
     horizon = 1330 if room else 1250
     # перспективная сетка пола
     vx = W / 2
@@ -155,7 +155,7 @@ def window(L: Layers, c, x0, y0, x1, y1, moon=1.0, swell=0.0):
     mr = 46 * (1 + swell)
     for k in range(6, 0, -1):
         L.g.ellipse((mx - mr - k * 14, my - mr - k * 14, mx + mr + k * 14, my + mr + k * 14),
-                    fill=(190, 200, 255, int(18 * moon)))
+                    fill=(190, 200, 255, int(18 * moon / (1 + 3 * swell))))
     L.d.ellipse((mx - mr, my - mr, mx + mr, my + mr), fill=(225, 228, 240, int(255 * moon)))
     L.d.ellipse((mx - mr * 0.5, my - mr * 0.3, mx - mr * 0.15, my + mr * 0.05), fill=(190, 192, 210, int(200 * moon)))
     L.d.ellipse((mx + mr * 0.1, my + mr * 0.25, mx + mr * 0.4, my + mr * 0.5), fill=(195, 196, 214, int(200 * moon)))
@@ -333,7 +333,7 @@ def eyes_on_face(L, c, sx, sy, scale, mood_open=1.0, wide=0.5, pupil=0.38, veins
 def s_hook(L: Layers, c):
     """Сверхкрупно лицо в темноте, глаза распахнуты. Полосы лунного света от жалюзи."""
     background(L, c)
-    sx, sy = W / 2, 960
+    sx, sy = W / 2, 960 + (art.FACE_H - 1200) / 2
     spr = art.face_sprite(c.theme, "tired", True)
     spr.paste_into(L, sx, sy, 1.0)
     eyes_on_face(L, c, sx, sy, 1.0, wide=0.7, pupil=0.36, blink_at=c.p.get("blinks", (1.4,)))
@@ -355,7 +355,7 @@ def s_bedroom(L: Layers, c):
     awake_t = c.since(p["awake"]) if p.get("awake") else (999 if p.get("eyes_open") else -1)
     awake = awake_t >= 0
     hallu = p.get("hallu", 0.0)
-    window(L, c, 110, 470, 430, 900, swell=0.25 * hallu * (1 + math.sin(c.T * 2)))
+    window(L, c, 110, 470, 430, 900, moon=1 - 0.4 * hallu, swell=0.25 * hallu * (1 + math.sin(c.T * 2)))
     light_cone(L, [(110, 470), (430, 470)], (300, 1380), (900, 1380), a=26 if not hallu else 40)
     spin = 0.0
     if awake:
@@ -543,20 +543,30 @@ def s_fold(L: Layers, c):
 
 
 def _mini_protein(L, c, x, y, inf, s=1.0, ang=0.0):
+    """Здоровый белок — мягкое кольцо-спираль (альфа-спирали); прион — колючий слипшийся «ёж»."""
     th = c.theme
-    pts = []
-    for i in range(9):
-        if inf < 0.5:
-            a = i * 0.9 + ang
-            pts.append((x + math.cos(a) * 14 * s, y - 32 * s + i * 8 * s))
-        else:
-            pts.append((x - 26 * s + (i % 3) * 26 * s * (1 if (i // 3) % 2 == 0 else -1) * 0 + (i % 3) * 0,
-                        y - 30 * s + i * 7.5 * s))
-    if inf >= 0.5:
-        pts = [(x + (-24 + 24 * (i % 3)) * s * (1 if (i // 3) % 2 == 0 else -1), y + (-30 + (i // 3) * 30) * s)
-               for i in range(9)]
-    col = th.neon if inf >= 0.5 else (170, 170, 190)
-    L.line(pts, WHITE if inf < 0.5 else th.cap, 3, glow=col, gw=10, ga=255 if inf >= 0.5 else 70)
+    if inf < 0.5:
+        pts = []
+        for k in range(73):
+            a = k / 72 * 2 * math.pi
+            r = (24 + 6 * math.sin(8 * a + ang)) * s
+            pts.append((x + math.cos(a) * r, y + math.sin(a) * r))
+        L.line(pts, (215, 215, 230), 3, glow=(170, 170, 200), gw=9, ga=60)
+        for k in range(3):
+            a = ang * 0.3 + k * 2.1
+            L.d.ellipse((x + math.cos(a) * 24 * s - 4, y + math.sin(a) * 24 * s - 4,
+                         x + math.cos(a) * 24 * s + 4, y + math.sin(a) * 24 * s + 4), fill=(235, 235, 245, 255))
+        return
+    rot = ang * 0.15
+    star = []
+    for k in range(12):
+        a = rot + k / 12 * 2 * math.pi
+        r = (36 if k % 2 == 0 else 13) * s * (1 + 0.12 * math.sin(k * 3.7))
+        star.append((x + math.cos(a) * r, y + math.sin(a) * r))
+    L.poly(star, fill=(38, 8, 46, 255), outline=th.cap, width=3, glow=th.neon, gw=12, ga=230)
+    # «бета-листы» внутри: плоская гармошка
+    zz = [(x - 14 * s + k * 7 * s, y + (5 if k % 2 else -5) * s) for k in range(5)]
+    L.line(zz, th.elec, 2)
 
 
 def s_chain(L: Layers, c):
@@ -743,10 +753,11 @@ def s_panic(L: Layers, c):
     for i in range(10):
         r = ((c.t * 380 + i * 120) % 1200) + 60
         a = int(90 * (1 - r / 1260))
-        L.g.ellipse((W / 2 - r, 900 - r * 1.3, W / 2 + r, 900 + r * 1.3), outline=th.neon + (a,), width=4)
-        L.d.ellipse((W / 2 - r, 900 - r * 1.3, W / 2 + r, 900 + r * 1.3), outline=(255, 255, 255, a // 3), width=2)
+        box = (W / 2 - r, 900 - r * 1.3, W / 2 + r, 900 + r * 1.3)
+        L.d.ellipse(box, outline=th.neon + (int(a * 0.8),), width=5)
+        L.d.ellipse(box, outline=(255, 255, 255, a // 4), width=2)
     spr = art.face_sprite(th, "tired", True)
-    sx, sy = W / 2, 960
+    sx, sy = W / 2, 960 + (art.FACE_H - 1200) / 2
     tremor = noise1(c.T, 40, 18) * 4
     spr.paste_into(L, sx + tremor, sy, 1.0)
     eyes_on_face(L, c, sx + tremor, sy, 1.0, wide=1.0, pupil=0.62 + 0.08 * math.sin(c.T * 22), look_amp=3.0)
@@ -838,7 +849,7 @@ def s_gaunt(L: Layers, c):
     background(L, c)
     th = c.theme
     spr = art.face_sprite(th, "gaunt", True)
-    sx, sy = W / 2, 960
+    sx, sy = W / 2, 960 + (art.FACE_H - 1200) / 2
     spr.paste_into(L, sx, sy, 1.0)
     eyes_on_face(L, c, sx, sy, 1.0, wide=0.5, pupil=0.22, look_amp=0.05, veins_k=1.0, stare=True)
     speed = 1.5 + 3 * c.u

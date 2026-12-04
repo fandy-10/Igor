@@ -14,18 +14,18 @@ import cv2
 import numpy as np
 from PIL import Image, ImageDraw
 
-from gfx import (Canvas2x, Layers, Sprite, Theme, catmull, clamp, compose_parts, hash01, lerp, scale_pts,
+from gfx import (ADraw, Canvas2x, Layers, Sprite, Theme, catmull, clamp, compose_parts, hash01, lerp, scale_pts,
                  shade, sprite_from, tex_noise)
 
-SKIN = np.array([190, 150, 136], np.float32)       # бледная кожа (бессонница), без «пластика»
+SKIN = np.array([206, 160, 140], np.float32)       # бледная, но живая кожа (бессонница)
 SHIRT = (46, 44, 58)                                # тёмная пижама
 HAIR = (30, 25, 26)
 
 
 def skin_color(theme: Theme, k=1.0):
     g = SKIN.mean()
-    s = SKIN * 0.72 + g * 0.28                        # десатурация ~30 %
-    s = s * 0.9 + np.array(theme.neon, np.float32) * 0.06
+    s = SKIN * 0.84 + g * 0.16                        # лёгкая десатурация, тёплая основа
+    s = s * 0.95 + np.array(theme.neon, np.float32) * 0.035
     return tuple(float(c * k) for c in s)
 
 
@@ -55,9 +55,9 @@ def ell(cx, cy, rx, ry):
 # =========================================================================== #
 # Лицо крупным планом (анфас)
 # =========================================================================== #
-FACE_W, FACE_H = 900, 1200
-HEAD = [(450, 108), (592, 138), (690, 248), (722, 395), (708, 540), (672, 652), (612, 752), (532, 822),
-        (450, 842), (368, 822), (288, 752), (228, 652), (192, 540), (178, 395), (210, 248), (308, 138)]
+FACE_W, FACE_H = 900, 1600   # высокий холст: плечи уходят за нижний край кадра
+HEAD = [(450, 108), (592, 138), (690, 248), (722, 395), (706, 540), (664, 652), (600, 756), (526, 826),
+        (450, 846), (374, 826), (300, 756), (236, 652), (194, 540), (178, 395), (210, 248), (308, 138)]
 EYE_L, EYE_R = (345, 452), (555, 452)
 EYE_W = 120
 
@@ -80,21 +80,27 @@ def face_sprite(theme: Theme, mood: str = "tired", shoulders: bool = True) -> Sp
     neck = cv.mask(lambda d, s: d.polygon(scale_pts(
         catmull([(450 - neck_w, 700), (450 + neck_w, 700), (450 + neck_w + 20, 900), (450 + neck_w + 60, 1010),
                  (450 - neck_w - 60, 1010), (450 - neck_w - 20, 900)], 6), s), fill=255))
-    hair_pts = catmull([(176, 440), (162, 300), (196, 168), (296, 78), (450, 48), (612, 82), (712, 176),
-                        (742, 300), (730, 438), (708, 350), (672, 250), (600, 212), (520, 236), (452, 212),
-                        (380, 238), (300, 214), (236, 262), (206, 350)], 8)
+    # неровный силуэт: пучки сверху, рваная чёлка, волосы плотно облегают череп
+    hair_pts = catmull([(186, 436), (174, 330), (190, 246), (224, 182), (252, 150), (246, 118), (292, 126),
+                        (338, 96), (380, 88), (404, 62), (446, 80), (498, 70), (520, 52), (552, 84), (612, 98),
+                        (650, 92), (664, 128), (704, 174), (726, 246), (734, 330), (718, 436), (704, 352),
+                        (684, 290), (650, 252), (612, 270), (588, 232), (548, 268), (514, 236), (478, 284),
+                        (446, 240), (408, 276), (378, 236), (342, 270), (300, 244), (258, 272), (226, 318),
+                        (204, 380)], 5)
     hair = cv.mask(lambda d, s: d.polygon(scale_pts(hair_pts, s), fill=255))
 
     skin = skin_color(theme)
-    head_c = shade(head, skin, rim=theme.neon, rim_side=1, ambient=0.30, key=0.95, rim_k=0.85, spec=0.18,
-                   tex=0.14, seed=11)
-    ears_c = shade(ears, tuple(c * 0.85 for c in skin), rim=theme.neon, rim_side=1, ambient=0.25, tex=0.1)
-    neck_c = shade(neck, tuple(c * 0.78 for c in skin), rim=theme.neon, rim_side=1, ambient=0.25, key=0.7,
-                   tex=0.12, seed=5)
+    warm = (236, 230, 238)
+    head_c = shade(head, skin, rim=theme.neon, rim_side=1, ambient=0.36, key=0.92, rim_k=0.75, spec=0.12,
+                   tex=0.12, seed=11, cool=warm)
+    ears_c = shade(ears, tuple(c * 0.85 for c in skin), rim=theme.neon, rim_side=1, ambient=0.3, tex=0.1,
+                   cool=warm)
+    neck_c = shade(neck, tuple(c * 0.8 for c in skin), rim=theme.neon, rim_side=1, ambient=0.3, key=0.7,
+                   tex=0.12, seed=5, cool=warm)
     # тень от подбородка на шее
     chin_sh = blur(cv.mask(lambda d, s: d.ellipse([v * s for v in ell(450, 760, 150, 70)], fill=255)), 22)
     darken(neck_c, chin_sh, 0.6)
-    hair_c = shade(hair, HAIR, rim=theme.neon, rim_side=1, ambient=0.5, key=0.6, rim_k=1.2, tex=0.35, seed=21)
+    hair_c = shade(hair, HAIR, rim=theme.neon, rim_side=1, ambient=0.55, key=0.7, rim_k=0.7, tex=0.45, seed=21)
 
     # ---- черты лица ----
     for ex, ey in (EYE_L, EYE_R):
@@ -144,19 +150,19 @@ def face_sprite(theme: Theme, mood: str = "tired", shoulders: bool = True) -> Sp
     lo = catmull([(382, 692), (450, 696), (518, 692), (488, 716), (450, 722), (412, 716)], 6)
     lip_u = cv.mask(lambda d, s: d.polygon(scale_pts(up, s), fill=255))
     lip_l = cv.mask(lambda d, s: d.polygon(scale_pts(lo, s), fill=255))
-    paint(head_c, blur(lip_u, 1.0), (118, 80, 84), 0.75)
-    paint(head_c, blur(lip_l, 1.0), (140, 98, 100), 0.65)
+    paint(head_c, blur(lip_u, 1.2), (124, 78, 80), 0.55)
+    paint(head_c, blur(lip_l, 1.5), (150, 98, 96), 0.40)
     mline = blur(cv.mask(lambda d, s: d.line(scale_pts(catmull([(380, 691), (420, 694), (450, 697), (480, 694),
                                                                 (520, 691)], 4, closed=False), s), fill=255,
                                              width=int(4 * s))), 1)
     paint(head_c, mline, (40, 22, 26), 0.9)
     lip_hl = blur(cv.mask(lambda d, s: d.ellipse([v * s for v in ell(440, 706, 22, 5)], fill=255)), 2.5)
-    lighten(head_c, lip_hl, 0.35)
+    lighten(head_c, lip_hl, 0.10)
     # трещинки на губах
     for i in range(7):
         x = 400 + i * 16
-        cr = cv.mask(lambda d, s, x=x: d.line(scale_pts([(x, 699), (x + 2, 712)], s), fill=255, width=int(1 * s)))
-        darken(head_c, cr, 0.3)
+        cr = cv.mask(lambda d, s, x=x: d.line(scale_pts([(x, 701), (x + 2, 710)], s), fill=255, width=int(1 * s)))
+        darken(head_c, cr, 0.15)
     # щетина
     stub = cv.mask(lambda d, s: d.polygon(scale_pts(catmull(
         [(300, 640), (380, 660), (450, 650), (520, 660), (600, 640), (610, 740), (530, 818), (450, 838),
@@ -185,37 +191,42 @@ def face_sprite(theme: Theme, mood: str = "tired", shoulders: bool = True) -> Sp
     parts = [(ears, ears_c), (neck, neck_c)]
     if shoulders:
         sh = cv.mask(lambda d, s: d.polygon(scale_pts(catmull(
-            [(-40, 1240), (-40, 1090), (120, 1000), (300, 950), (450, 990), (600, 950), (780, 1000),
-             (940, 1090), (940, 1240)], 8), s), fill=255))
+            [(-40, 1660), (-40, 1150), (40, 1060), (160, 1000), (300, 955), (450, 992), (600, 955), (740, 1000),
+             (860, 1060), (940, 1150), (940, 1660)], 8), s), fill=255))
         sh_c = shade(sh, SHIRT, rim=theme.neon, rim_side=1, ambient=0.45, key=0.6, tex=0.25, seed=41)
         parts.append((sh, sh_c))
     parts += [(head, head_c), (hair, hair_c)]
 
     def details(d, ad):
-        # пряди волос
+        # пряди волос: тёмные и светлые (блик от холодного ключа слева сверху)
         r = np.random.default_rng(9)
-        for _ in range(140):
-            x0 = r.uniform(200, 700)
-            y0 = r.uniform(70, 200)
-            ln = r.uniform(60, 190)
-            ang = math.pi / 2 + (x0 - 450) / 420 + r.uniform(-0.25, 0.25)
+        for i in range(220):
+            x0 = r.uniform(210, 690)
+            y0 = r.uniform(80, 190)
+            ln = r.uniform(50, 150)
+            ang = math.pi / 2 + (x0 - 450) / 380 + r.uniform(-0.3, 0.3)
             pts = [(x0, y0)]
             for k in range(1, 6):
-                pts.append((pts[-1][0] + math.cos(ang) * ln / 5 + r.uniform(-4, 4),
-                            pts[-1][1] + math.sin(ang) * ln / 5 * 0.6))
-            c = int(r.uniform(18, 70))
-            d.line(pts, fill=(c, c - 6, c - 4, 150), width=int(r.uniform(1, 3)))
-        # пряди, прилипшие ко лбу
-        for x0 in (330, 372, 520):
-            pts = catmull([(x0, 215), (x0 + 12, 262), (x0 + 4, 312), (x0 + 16, 338)], 5, closed=False)
-            d.line(pts, fill=(24, 20, 20, 235), width=5)
-            ad.line(pts, fill=255, width=5)
+                pts.append((pts[-1][0] + math.cos(ang) * ln / 5 + r.uniform(-3, 3),
+                            pts[-1][1] + math.sin(ang) * ln / 5 * 0.7))
+            if i % 3 == 0 and x0 < 520:
+                c = int(r.uniform(86, 132))
+                d.line(pts, fill=(c, c - 8, c - 2, 70), width=int(r.uniform(1, 3)))
+            else:
+                c = int(r.uniform(10, 46))
+                d.line(pts, fill=(c, c - 4, c - 2, 130), width=int(r.uniform(1, 3)))
+        # пара тонких влажных прядей на лбу
+        for x0, x1 in ((372, 360), (512, 528)):
+            pts = catmull([(x0, 250), (x0 + 6, 286), ((x0 + x1) / 2, 316), (x1, 334)], 5, closed=False)
+            d.line(pts, fill=(26, 20, 22, 200), width=3)
         if shoulders:
             # ворот пижамы и складки
             d.line(catmull([(300, 958), (390, 1050), (450, 1120)], 6, closed=False), fill=(18, 16, 22, 255), width=6)
             d.line(catmull([(600, 958), (510, 1050), (450, 1120)], 6, closed=False), fill=(18, 16, 22, 255), width=6)
             for x0, x1 in ((160, 230), (700, 650), (250, 300), (760, 700)):
-                d.line([(x0, 1060), (x1, 1200)], fill=(20, 18, 26, 160), width=4)
+                d.line([(x0, 1070), (x1, 1300)], fill=(20, 18, 26, 150), width=4)
+            for k in range(5):   # пуговицы пижамы
+                d.ellipse(ell(452, 1170 + k * 110, 9, 9), fill=(70, 66, 82, 255), outline=(16, 14, 20, 255), width=2)
 
     def gdet(g):
         # вены на висках «просвечивают»
@@ -280,7 +291,7 @@ def draw_eye(L: Layers, theme: Theme, cx, cy, s=1.0, t=0.0, pupil=0.42, open_=1.
     x1, y1 = int(cx + ew / 2) + pad, int(max(p[1] for p in almond)) + pad
     tw, th = max(4, x1 - x0), max(4, y1 - y0)
     tile = Image.new("RGB", (tw, th), (205, 192, 192))
-    td = ImageDraw.Draw(tile, "RGBA")
+    td = ADraw(tile, "RGBA")
     mk = Image.new("L", (tw, th), 0)
     ImageDraw.Draw(mk).polygon([(x - x0, y - y0) for x, y in almond], fill=255)
     lx, ly = cx - x0, cy - y0
@@ -483,6 +494,11 @@ def torso_sprite(theme: Theme, gaunt: bool = False) -> Sprite:
         [(420, 118), (500, 150), (580, 118), (548, 330), (500, 470), (452, 330)], 6), s), fill=255))
     skin = skin_color(theme)
     body_c = shade(body, SHIRT, rim=theme.neon, rim_side=1, ambient=0.42, key=0.7, tex=0.3, seed=12)
+    # тонкая полоска пижамы (чуть изгибается по объёму)
+    yy, xx = np.mgrid[0:h, 0:w].astype(np.float32)
+    bend = 18 * np.sin((yy / h) * math.pi) * ((xx - 500) / 500)
+    stripe = (((xx + bend) % 46) < 3.5).astype(np.float32)
+    lighten(body_c, blur(stripe, 0.8), 0.13, col=(130, 120, 160))
     chest_c = shade(vneck, tuple(c * 0.9 for c in skin), rim=theme.neon, ambient=0.3, key=0.85, tex=0.14,
                     spec=0.12, bulge=0.5)
     if gaunt:  # ключицы и грудина
@@ -513,7 +529,15 @@ def torso_sprite(theme: Theme, gaunt: bool = False) -> Sprite:
 
     anchors = {"neck": (500, 120), "chest": (500, 330), "heart": (560, 380), "lungL": (380, 360),
                "lungR": (620, 360)}
-    return sprite_from(w, h, parts, theme, details=details, anchors=anchors, outline_w=3, glow_w=8)
+    # контур без горизонтали на шее: колонна шеи доходит до верхнего края спрайта
+    neck_col = np.zeros((h, w), np.float32)
+    neck_col[0:150, 440:561] = 1.0
+    om = np.maximum.reduce([body, vneck, collar, neck_col])
+    spr = sprite_from(w, h, parts, theme, details=details, anchors=anchors, outline_w=3, glow_w=6,
+                      glow_alpha=0.6, outline_mask=om)
+    spr.alpha[:108] = 0          # боковины колонны шеи не видны: шея лица ложится сверху
+    spr.glow[:108] = 0
+    return spr
 
 
 def _finger(d, s, base, ang, lens, curls, width):
@@ -609,8 +633,8 @@ def brain_sprite(theme: Theme) -> Sprite:
     rgb, alpha, glow, _ = compose_parts(w, h, [(head, head_c)], theme, outline_w=3, glow_w=9)
     im = Image.fromarray(rgb.astype(np.uint8))
     gim = Image.fromarray(np.clip(glow, 0, 255).astype(np.uint8))
-    d = ImageDraw.Draw(im, "RGBA")
-    g = ImageDraw.Draw(gim, "RGBA")
+    d = ADraw(im, "RGBA")
+    g = ADraw(gim, "RGBA")
     # мозг
     brain = catmull([(300, 300), (420, 220), (580, 220), (700, 290), (760, 400), (740, 520), (650, 600),
                      (560, 640), (420, 660), (300, 620), (220, 520), (225, 390)], 10)
@@ -642,8 +666,8 @@ def brain_sprite(theme: Theme) -> Sprite:
     garr = np.asarray(gim, np.float32) + np.array(theme.neon, np.float32) * gl_a * 0.55
     im = Image.fromarray(np.clip(arr, 0, 255).astype(np.uint8))
     gim = Image.fromarray(np.clip(garr, 0, 255).astype(np.uint8))
-    d = ImageDraw.Draw(im, "RGBA")
-    g = ImageDraw.Draw(gim, "RGBA")
+    d = ADraw(im, "RGBA")
+    g = ADraw(gim, "RGBA")
     d.line(brain + [brain[0]], fill=(255, 255, 255, 230), width=3)
     g.line(brain + [brain[0]], fill=theme.neon + (255,), width=8)
     for k in range(5):

@@ -182,7 +182,7 @@ def overlay(U, g):
     d0, d1 = tl.at("Первые месяцы"), tl.at("В среднем") + 2.0
     if d0 <= T < d1 and g.shot.scene != "cold":
         days, speed = _days(g)
-        big = g.shot.scene in ("sleepring", "bedroom", "eeg", "trapped")
+        big = g.shot.scene in ("sleepring", "eeg", "trapped")
         ui.hud_counter(U, th, T, "ДЕНЬ БОЛЕЗНИ", days, "из ~540", shake=min(1.0, speed / 80), compact=not big)
     if g.shot.scene == "globe":
         k = clamp((T - g.shot.start) / max(0.1, (g.shot.end - g.shot.start) * 0.85))
@@ -190,7 +190,7 @@ def overlay(U, g):
 
     # ---- жизненные показатели ----
     vit = {9: (88, 37.4, 2.0, 0), 10: (132, 38.1, 2.0, 1), 11: (128, 38.3, 1.5, 1), 12: (151, 38.6, 1.0, 1),
-           16: (104, 38.4, 0.0, 1), 17: (99, 38.0, 0.0, 1)}
+           16: (104, 38.4, 0.0, 1)}
     if idx in vit:
         p, tc, s_h, al = vit[idx]
         jitter = math.sin(T * 13) * (3 if al else 1)
@@ -212,7 +212,7 @@ def overlay(U, g):
         w.line(y + 104, "СТАТУС ..... " + ("ЗДОРОВ?" if bad and int(T * 4) % 2 else "ЗДОРОВ"),
                th.cap if bad else WHITE)
         slept = 7.5 if T < tl.at("уснуть.") else 0.0
-        w.line(y + 156, f"СОН ........ {slept:.1f} Ч".replace(".", ","), th.cap if slept == 0 else WHITE,
+        w.line(y + 156, "СОН ........ " + f"{slept:.1f}".replace(".", ",") + " Ч", th.cap if slept == 0 else WHITE,
                glow=slept == 0)
         win_place(w, W / 2, 690, a, b)
 

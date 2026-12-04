@@ -177,6 +177,53 @@ def text_size(text: str, f) -> tuple[int, int]:
 # --------------------------------------------------------------------------- #
 # Слои кадра
 # --------------------------------------------------------------------------- #
+class ADraw(ImageDraw.ImageDraw):
+    """ImageDraw, у которого текст на RGB-холсте честно учитывает альфу заливки.
+
+    PIL при mode="RGBA" смешивает фигуры, но текст рисует непрозрачным: буквы с alpha=0
+    оставались видны. Здесь текст рендерится в маску L и вклеивается с нужной прозрачностью."""
+
+    def __init__(self, im, mode=None):
+        super().__init__(im, mode)
+        self._target = im
+
+    def text(self, xy, text, fill=None, font=None, anchor=None, spacing=4, align="left", stroke_width=0,
+             stroke_fill=None, **kw):
+        fa = fill[3] if isinstance(fill, tuple) and len(fill) == 4 else 255
+        sa = stroke_fill[3] if isinstance(stroke_fill, tuple) and len(stroke_fill) == 4 else fa
+        if self._target.mode != "RGB" or (fa >= 255 and (stroke_width <= 0 or sa >= 255)):
+            return super().text(xy, text, fill=fill, font=font, anchor=anchor, spacing=spacing, align=align,
+                                stroke_width=stroke_width, stroke_fill=stroke_fill, **kw)
+        if max(fa, sa if stroke_width > 0 else 0) < 4 or not text:
+            return None
+        x0, y0, x1, y1 = self.textbbox(xy, text, font=font, anchor=anchor, spacing=spacing, align=align,
+                                       stroke_width=stroke_width)
+        x0, y0 = int(math.floor(x0)) - 2, int(math.floor(y0)) - 2
+        x1, y1 = int(math.ceil(x1)) + 2, int(math.ceil(y1)) + 2
+        if x1 <= 0 or y1 <= 0 or x0 >= self._target.width or y0 >= self._target.height:
+            return None
+        loc = (xy[0] - x0, xy[1] - y0)
+        size = (x1 - x0, y1 - y0)
+
+        def mask(sw):
+            m = Image.new("L", size, 0)
+            ImageDraw.Draw(m).text(loc, text, fill=255, font=font, anchor=anchor, spacing=spacing, align=align,
+                                   stroke_width=sw, stroke_fill=255)
+            return m
+
+        inner = mask(0)
+        if stroke_width > 0 and sa >= 4:
+            sc = stroke_fill[:3] if stroke_fill is not None else (0, 0, 0)
+            outer = mask(stroke_width)
+            self._target.paste(Image.new("RGB", size, tuple(int(c) for c in sc)), (x0, y0),
+                               outer.point(lambda v: v * sa // 255))
+        if fa >= 4:
+            fc = fill[:3] if fill is not None else (255, 255, 255)
+            self._target.paste(Image.new("RGB", size, tuple(int(c) for c in fc)), (x0, y0),
+                               inner.point(lambda v: v * fa // 255))
+        return None
+
+
 class Layers:
     """base + glow. d / g — ImageDraw со смешиванием прозрачности."""
 
@@ -184,8 +231,8 @@ class Layers:
         self.w, self.h = w, h
         self.base = base.copy() if base is not None else Image.new("RGB", (w, h), (0, 0, 0))
         self.glow = Image.new("RGB", (w, h), (0, 0, 0))
-        self.d = ImageDraw.Draw(self.base, "RGBA")
-        self.g = ImageDraw.Draw(self.glow, "RGBA")
+        self.d = ADraw(self.base, "RGBA")
+        self.g = ADraw(self.glow, "RGBA")
 
     # ---- неоновые примитивы: белый контур + свечение акцента ----
     def line(self, pts, col=WHITE, width=4, glow=None, gw=None, ga=255, alpha=255):
@@ -493,7 +540,7 @@ def camera(img: np.ndarray, zoom=1.0, cx=W / 2, cy=H / 2, dx=0.0, dy=0.0, rot=0.
     m = cv2.getRotationMatrix2D((cx, cy), rot, zoom)
     m[0, 2] += W / 2 - cx + dx
     m[1, 2] += H / 2 - cy + dy
-    return cv2.warpAffine(img, m, (W, H), flags=cv2.INTER_LINEAR, borderMode=cv2.BORDER_CONSTANT)
+    return cv2.warpAffine(img, m, (W, H), flags=cv2.INTER_LINEAR, borderMode=cv2.BORDER_REFLECT)
 
 
 @lru_cache(maxsize=1)

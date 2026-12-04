@@ -238,8 +238,12 @@ def render_frame(i: int) -> np.ndarray:
     dx = camd.get("dx", 0) + sk * 14 * math.sin(T * 97)
     dy = camd.get("dy", 0) + sk * 10 * math.cos(T * 83)
     zoom = camd.get("zoom", 1.0) * (1 + 0.03 * sk)
-    img = gfx.camera(np.clip(img, 0, 255), zoom, camd.get("cx", W / 2), camd.get("cy", H / 2), dx, dy,
-                     camd.get("rot", 0.0))
+    ccx, ccy, rot = camd.get("cx", W / 2), camd.get("cy", H / 2), camd.get("rot", 0.0)
+    # кадр не должен открывать чёрные края: минимальный зум под сдвиг, тряску и наклон
+    need = max((W / 2 + abs(dx)) / max(1.0, min(ccx, W - ccx)),
+               (H / 2 + abs(dy)) / max(1.0, min(ccy, H - ccy))) * (1 + 1.8 * abs(math.radians(rot)))
+    zoom = max(zoom, min(need, 1.6))
+    img = gfx.camera(np.clip(img, 0, 255), zoom, ccx, ccy, dx, dy, rot)
     t_in = T - sh.start
     flash = camd.get("flash", 0.0)
     if sh.trans == "flash" and t_in < 2 / FPS + 1e-6:
