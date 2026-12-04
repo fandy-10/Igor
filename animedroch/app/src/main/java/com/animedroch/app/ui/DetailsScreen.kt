@@ -236,7 +236,7 @@ fun DetailsScreen(
                     InfoRow("Студия", anime.studios.joinToString(", ").ifBlank { null })
                     InfoRow("Длительность", anime.duration?.replace("min per ep", "мин/эп")?.replace(" min", " мин")?.replace(" hr", " ч"))
                     InfoRow("Возраст", anime.rating?.substringBefore(" - "))
-                    InfoRow("Зрителей на MAL", anime.members?.let { formatMembers(it) }, last = true)
+                    InfoRow("В списках у зрителей", anime.members?.let { formatMembers(it) }, last = true)
                 }
             }
 
