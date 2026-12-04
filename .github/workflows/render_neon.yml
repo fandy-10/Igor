@@ -29,6 +29,10 @@ on:
         description: "Ссылка на пословную расшифровку этой озвучки (JSON с start/end)"
         required: false
         default: ""
+      fetch_only:
+        description: "Только скачать озвучку в кэш, без рендера"
+        type: boolean
+        default: false
 
 concurrency:
   group: neon-${{ github.ref }}
@@ -78,8 +82,17 @@ jobs:
           curl -fsSL --retry 3 -o ".tts_cache/manual/$EPISODE.words.json" "$WORDS_URL"
           ls -l .tts_cache/manual
 
+      # сразу в кэш: ссылки ElevenLabs живут несколько часов, а файл нужен и следующим сборкам
+      - name: Save voiceover to cache
+        if: ${{ inputs.voice_url != '' && inputs.words_url != '' }}
+        uses: actions/cache/save@v4
+        with:
+          path: .tts_cache
+          key: tts-neon-voice-${{ github.run_id }}
+
       # Сначала быстрые кадры-превью (середины планов): они сохраняются, даже если полный рендер упадёт
       - name: Preview stills
+        if: ${{ !inputs.fetch_only }}
         env:
           ELEVENLABS_API_KEY: ${{ secrets.ELEVENLABS_API_KEY }}
           EPISODE: ${{ inputs.episode || 'insomnia' }}
@@ -92,6 +105,7 @@ jobs:
           nice -n 10 python neon/render.py "${args[@]}"
 
       - name: Upload stills
+        if: ${{ !inputs.fetch_only }}
         uses: actions/upload-artifact@v4
         with:
           name: neon-stills-${{ inputs.episode || 'insomnia' }}-${{ github.run_number }}
@@ -99,6 +113,7 @@ jobs:
           retention-days: 3
 
       - name: Render
+        if: ${{ !inputs.fetch_only }}
         env:
           ELEVENLABS_API_KEY: ${{ secrets.ELEVENLABS_API_KEY }}
           EPISODE: ${{ inputs.episode || 'insomnia' }}
@@ -111,7 +126,7 @@ jobs:
           nice -n 10 python neon/render.py "${args[@]}"
 
       - name: Upload result
-        if: always()
+        if: ${{ always() && !inputs.fetch_only }}
         uses: actions/upload-artifact@v4
         with:
           name: neon-${{ inputs.episode || 'insomnia' }}-${{ github.run_number }}
