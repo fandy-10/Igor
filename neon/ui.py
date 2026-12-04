@@ -88,8 +88,9 @@ class Window:
         x0, x1 = p + 30, p + self.w - 30
         self.d.rectangle((x0, y + 40, x1, y + 52), outline=(255, 255, 255, 120), width=2)
         xf = x0 + (x1 - x0) * clamp(frac)
-        self.d.rectangle((x0 + 2, y + 42, xf, y + 50), fill=col + (255,))
-        self.g.rectangle((x0, y + 40, xf, y + 52), fill=col + (200,))
+        if xf > x0 + 3:
+            self.d.rectangle((x0 + 2, y + 42, xf, y + 50), fill=col + (255,))
+            self.g.rectangle((x0, y + 40, xf, y + 52), fill=col + (200,))
 
     def button(self, x1, y, text, hover=0.0):
         th = self.theme
