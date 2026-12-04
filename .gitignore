@@ -39,6 +39,8 @@ animedroch/.kotlin/
 animedroch/build/
 animedroch/app/build/
 animedroch/local.properties
+animedroch/app/src/main/assets/posters/
+animedroch/app/src/main/assets/catalog_meta.json
 *.apk
 
 # Логи

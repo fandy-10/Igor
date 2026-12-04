@@ -1,3 +1,5 @@
+@file:OptIn(ExperimentalFoundationApi::class)
+
 package com.animedroch.app.ui
 
 import android.widget.Toast
@@ -13,10 +15,12 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -29,13 +33,18 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Favorite
+import androidx.compose.material.icons.filled.CollectionsBookmark
 import androidx.compose.material.icons.filled.Home
+import androidx.compose.material.icons.filled.KeyboardArrowDown
+import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.filled.VideoLibrary
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -56,30 +65,37 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.window.Dialog
 import com.animedroch.app.R
 import com.animedroch.app.data.Anime
-import com.animedroch.app.data.Favorites
+import com.animedroch.app.data.AppTab
+import com.animedroch.app.data.Catalog
+import com.animedroch.app.data.Library
+import com.animedroch.app.data.Settings
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
-enum class Tab(val title: String, val icon: ImageVector) {
-    Home("Главная", Icons.Filled.Home),
-    Search("Поиск", Icons.Filled.Search),
-    Favorites("Избранное", Icons.Filled.Favorite),
-    Profile("Профиль", Icons.Filled.Person),
+fun AppTab.icon(): ImageVector = when (this) {
+    AppTab.Home -> Icons.Filled.Home
+    AppTab.Catalog -> Icons.Filled.VideoLibrary
+    AppTab.Search -> Icons.Filled.Search
+    AppTab.Lists -> Icons.Filled.CollectionsBookmark
+    AppTab.Profile -> Icons.Filled.Person
 }
 
 @Composable
-fun AnimedrochApp(favorites: Favorites) {
+fun AnimedrochApp(library: Library, settings: Settings) {
     var showSplash by rememberSaveable { mutableStateOf(true) }
-
     Box(Modifier.fillMaxSize().background(C.Bg)) {
-        MainContent(favorites)
+        AuroraBackground()
+        MainContent(library, settings)
         AnimatedVisibility(visible = showSplash, enter = fadeIn(), exit = fadeOut(tween(450))) {
             Splash(onDone = { showSplash = false })
         }
@@ -87,20 +103,30 @@ fun AnimedrochApp(favorites: Favorites) {
 }
 
 @Composable
-private fun MainContent(favorites: Favorites) {
+private fun MainContent(library: Library, settings: Settings) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    val home = remember { HomeState(scope) }
+    val online = remember { OnlineState(scope) }
     val search = remember { SearchState(scope) }
     val homeList = rememberLazyListState()
-    var tab by rememberSaveable { mutableStateOf(Tab.Home) }
+    var tab by rememberSaveable { mutableStateOf(AppTab.Home) }
     val stack = remember { mutableStateListOf<Anime>() }
+    var sheetFor by remember { mutableStateOf<Anime?>(null) }
+    var editTabs by remember { mutableStateOf(false) }
 
-    BackHandler(enabled = stack.isNotEmpty() || tab != Tab.Home) {
-        if (stack.isNotEmpty()) stack.removeAt(stack.lastIndex) else tab = Tab.Home
+    var catalogSection by rememberSaveable { mutableStateOf<String?>(null) }
+    var catalogGenre by rememberSaveable { mutableStateOf<String?>(null) }
+    var catalogSort by rememberSaveable { mutableStateOf(CatalogSort.Score) }
+    var listFilter by rememberSaveable { mutableStateOf("all") }
+
+    val homeTab = settings.tabOrder.firstOrNull() ?: AppTab.Home
+    BackHandler(enabled = stack.isNotEmpty() || tab != homeTab) {
+        if (stack.isNotEmpty()) stack.removeAt(stack.lastIndex) else tab = homeTab
     }
 
-    val open: (Anime) -> Unit = { stack.add(it) }
+    val open: (Anime) -> Unit = { stack.add(Catalog.localize(it)) }
+    val addToList: (Anime) -> Unit = { sheetFor = Catalog.localize(it) }
+    val openStatus: (String) -> Unit = { listFilter = it; tab = AppTab.Lists }
 
     Box(Modifier.fillMaxSize()) {
         AnimatedContent(
@@ -109,34 +135,53 @@ private fun MainContent(favorites: Favorites) {
             label = "tabs",
         ) { current ->
             when (current) {
-                Tab.Home -> HomeScreen(
-                    state = home,
+                AppTab.Home -> HomeScreen(
+                    online = online,
+                    library = library,
+                    nickname = settings.nickname,
                     listState = homeList,
                     onOpen = open,
-                    onGenre = { id ->
-                        search.query = ""
-                        search.genre = null
-                        search.selectGenre(id)
-                        tab = Tab.Search
-                    },
+                    onAddToList = addToList,
+                    onGenre = { g -> catalogGenre = g; catalogSection = null; tab = AppTab.Catalog },
+                    onSection = { s -> catalogSection = s; catalogGenre = null; tab = AppTab.Catalog },
+                    onStatus = openStatus,
+                    onSearch = { tab = AppTab.Search },
                     onNotifications = {
-                        Toast.makeText(context, "Новых уведомлений нет", Toast.LENGTH_SHORT).show()
+                        Toast.makeText(context, "Новых уведомлений нет 💤", Toast.LENGTH_SHORT).show()
                     },
                 )
-                Tab.Search -> SearchScreen(search, onOpen = open)
-                Tab.Favorites -> FavoritesScreen(
-                    favorites.items,
+                AppTab.Catalog -> CatalogScreen(
+                    section = catalogSection,
+                    genre = catalogGenre,
+                    sort = catalogSort,
+                    library = library,
+                    onSection = { catalogSection = it },
+                    onGenre = { catalogGenre = it },
+                    onSort = { catalogSort = it },
                     onOpen = open,
-                    onExplore = { tab = Tab.Search },
                 )
-                Tab.Profile -> ProfileScreen(favorites.items, onFavorites = { tab = Tab.Favorites })
+                AppTab.Search -> SearchScreen(search, library, onOpen = open)
+                AppTab.Lists -> ListsScreen(
+                    library = library,
+                    filter = listFilter,
+                    onFilter = { listFilter = it },
+                    onOpen = open,
+                    onExplore = { tab = AppTab.Catalog },
+                )
+                AppTab.Profile -> ProfileScreen(
+                    settings = settings,
+                    library = library,
+                    onStatus = openStatus,
+                    onEditTabs = { editTabs = true },
+                )
             }
         }
 
         BottomBar(
+            tabs = settings.tabOrder,
             current = tab,
-            favCount = favorites.items.size,
             onSelect = { tab = it },
+            onLongPress = { editTabs = true },
             modifier = Modifier.align(Alignment.BottomCenter),
         )
 
@@ -151,8 +196,9 @@ private fun MainContent(favorites: Favorites) {
             if (anime != null) {
                 DetailsScreen(
                     initial = anime,
-                    isFavorite = favorites.items.any { it.id == anime.id },
-                    onToggleFavorite = { favorites.toggle(it) },
+                    library = library,
+                    onOpen = open,
+                    onAddToList = addToList,
                     onBack = { if (stack.isNotEmpty()) stack.removeAt(stack.lastIndex) },
                 )
             } else {
@@ -160,69 +206,80 @@ private fun MainContent(favorites: Favorites) {
             }
         }
     }
+
+    sheetFor?.let { a -> StatusSheet(a, library, onDismiss = { sheetFor = null }) }
+
+    if (editTabs) {
+        TabOrderDialog(settings, onDismiss = { editTabs = false })
+    }
 }
 
 @Composable
-private fun BottomBar(current: Tab, favCount: Int, onSelect: (Tab) -> Unit, modifier: Modifier = Modifier) {
+private fun BottomBar(
+    tabs: List<AppTab>,
+    current: AppTab,
+    onSelect: (AppTab) -> Unit,
+    onLongPress: () -> Unit,
+    modifier: Modifier = Modifier,
+    preview: Boolean = false,
+) {
     Box(
         modifier
             .fillMaxWidth()
-            .background(Brush.verticalGradient(listOf(Color.Transparent, C.Bg.copy(alpha = 0.9f), C.Bg)))
-            .navigationBarsPadding()
-            .padding(start = 16.dp, end = 16.dp, top = 18.dp, bottom = 12.dp),
+            .then(
+                if (preview) Modifier
+                else Modifier
+                    .background(Brush.verticalGradient(listOf(Color.Transparent, C.Bg.copy(alpha = 0.85f), C.Bg)))
+                    .navigationBarsPadding()
+                    .padding(start = 12.dp, end = 12.dp, top = 18.dp, bottom = 10.dp),
+            ),
     ) {
         Row(
             Modifier
                 .fillMaxWidth()
-                .height(68.dp)
-                .shadow(24.dp, RoundedCornerShape(26.dp), ambientColor = C.Pink, spotColor = C.Pink)
-                .clip(RoundedCornerShape(26.dp))
+                .height(70.dp)
+                .shadow(24.dp, RoundedCornerShape(28.dp), ambientColor = C.Pink, spotColor = C.Magenta)
+                .clip(RoundedCornerShape(28.dp))
                 .background(C.Surface)
-                .border(1.dp, C.Stroke, RoundedCornerShape(26.dp))
-                .padding(horizontal = 6.dp),
+                .border(1.5.dp, BrandBrush, RoundedCornerShape(28.dp))
+                .padding(horizontal = 4.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.SpaceAround,
         ) {
-            Tab.entries.forEach { t ->
+            tabs.forEach { t ->
                 val selected = t == current
-                val scale by animateFloatAsState(if (selected) 1f else 0.92f, label = "tabScale")
+                val accent = tabAccent(t)
+                val scale by animateFloatAsState(if (selected) 1f else 0.9f, label = "tabScale")
                 Column(
                     Modifier
                         .weight(1f)
                         .clip(RoundedCornerShape(18.dp))
-                        .clickable(
+                        .combinedClickable(
                             interactionSource = remember { MutableInteractionSource() },
                             indication = null,
-                        ) { onSelect(t) }
+                            onLongClick = onLongPress,
+                            onClick = { onSelect(t) },
+                        )
                         .padding(vertical = 6.dp),
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
                     Box(
                         Modifier
                             .scale(scale)
-                            .size(width = 52.dp, height = 32.dp)
+                            .size(width = 48.dp, height = 32.dp)
                             .clip(RoundedCornerShape(50))
-                            .then(if (selected) Modifier.background(PinkPurpleBrush) else Modifier),
+                            .then(if (selected) Modifier.background(accent.brush) else Modifier),
                         contentAlignment = Alignment.Center,
                     ) {
-                        Icon(t.icon, t.title, tint = if (selected) Color.White else C.TextMuted, modifier = Modifier.size(22.dp))
-                        if (t == Tab.Favorites && favCount > 0 && !selected) {
-                            Box(
-                                Modifier
-                                    .align(Alignment.TopEnd)
-                                    .padding(top = 2.dp, end = 8.dp)
-                                    .size(8.dp)
-                                    .clip(RoundedCornerShape(50))
-                                    .background(C.Pink),
-                            )
-                        }
+                        Icon(t.icon(), t.title, tint = if (selected) Color.White else accent.a.copy(alpha = 0.75f), modifier = Modifier.size(22.dp))
                     }
                     Spacer(Modifier.height(3.dp))
                     Text(
                         t.title,
                         color = if (selected) C.Text else C.TextMuted,
-                        fontSize = 11.sp,
-                        fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                        fontSize = 10.sp,
+                        fontWeight = if (selected) FontWeight.Black else FontWeight.Medium,
+                        maxLines = 1,
                     )
                 }
             }
@@ -230,9 +287,72 @@ private fun BottomBar(current: Tab, favCount: Int, onSelect: (Tab) -> Unit, modi
     }
 }
 
+/** Окно «Порядок кнопок»: стрелками двигаем вкладки, сверху — живой предпросмотр меню. */
+@Composable
+private fun TabOrderDialog(settings: Settings, onDismiss: () -> Unit) {
+    Dialog(onDismissRequest = onDismiss) {
+        Column(
+            Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(28.dp))
+                .background(C.Surface)
+                .border(1.5.dp, BrandBrush, RoundedCornerShape(28.dp))
+                .padding(18.dp),
+        ) {
+            GradientText("Порядок кнопок", size = 22.sp)
+            Text("Двигай кнопки стрелками. Первая кнопка открывается кнопкой «Назад».", color = C.TextDim, fontSize = 12.sp)
+            Spacer(Modifier.height(14.dp))
+            BottomBar(settings.tabOrder, settings.tabOrder.firstOrNull() ?: AppTab.Home, {}, {}, preview = true)
+            Spacer(Modifier.height(14.dp))
+            settings.tabOrder.forEachIndexed { i, t ->
+                val accent = tabAccent(t)
+                Row(
+                    Modifier
+                        .padding(vertical = 4.dp)
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(16.dp))
+                        .background(accent.soft)
+                        .padding(horizontal = 10.dp, vertical = 6.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text("${i + 1}", color = accent.a, fontSize = 15.sp, fontWeight = FontWeight.Black, modifier = Modifier.width(20.dp))
+                    Box(
+                        Modifier.size(34.dp).clip(RoundedCornerShape(11.dp)).background(accent.brush),
+                        contentAlignment = Alignment.Center,
+                    ) { Icon(t.icon(), null, tint = Color.White, modifier = Modifier.size(19.dp)) }
+                    Spacer(Modifier.width(10.dp))
+                    Text(t.title, color = C.Text, fontSize = 15.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+                    ArrowButton(Icons.Filled.KeyboardArrowUp, enabled = i > 0) { settings.move(t, -1) }
+                    Spacer(Modifier.width(6.dp))
+                    ArrowButton(Icons.Filled.KeyboardArrowDown, enabled = i < settings.tabOrder.lastIndex) { settings.move(t, 1) }
+                }
+            }
+            Spacer(Modifier.height(14.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                OutlineButton("Сбросить", null, onClick = { settings.resetOrder() }, modifier = Modifier.weight(1f))
+                GradientButton("Готово", null, onClick = onDismiss, modifier = Modifier.weight(1f))
+            }
+        }
+    }
+}
+
+@Composable
+private fun ArrowButton(icon: ImageVector, enabled: Boolean, onClick: () -> Unit) {
+    Box(
+        Modifier
+            .size(34.dp)
+            .clip(CircleShape)
+            .background(if (enabled) C.SurfaceHigh else Color.Transparent)
+            .clickable(enabled = enabled, onClick = onClick),
+        contentAlignment = Alignment.Center,
+    ) {
+        Icon(icon, null, tint = if (enabled) C.Text else C.Stroke)
+    }
+}
+
 @Composable
 private fun Splash(onDone: () -> Unit) {
-    val scale = remember { Animatable(0.7f) }
+    val scale = remember { Animatable(0.6f) }
     val alpha = remember { Animatable(0f) }
     LaunchedEffect(Unit) {
         launch { alpha.animateTo(1f, tween(500)) }
@@ -244,10 +364,11 @@ private fun Splash(onDone: () -> Unit) {
     Box(
         Modifier
             .fillMaxSize()
-            .background(Brush.radialGradient(listOf(Color(0xFF2A1046), C.Bg)))
+            .background(C.Bg)
             .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) {},
         contentAlignment = Alignment.Center,
     ) {
+        AuroraBackground()
         Column(
             horizontalAlignment = Alignment.CenterHorizontally,
             modifier = Modifier.graphicsLayer {
@@ -258,24 +379,31 @@ private fun Splash(onDone: () -> Unit) {
         ) {
             Box(
                 Modifier
-                    .size(236.dp)
-                    .shadow(40.dp, RoundedCornerShape(40.dp), ambientColor = C.Pink, spotColor = C.Magenta)
-                    .clip(RoundedCornerShape(40.dp))
-                    .background(BrandBrush)
-                    .padding(3.dp),
+                    .size(220.dp)
+                    .shadow(40.dp, RoundedCornerShape(48.dp), ambientColor = C.Pink, spotColor = C.Magenta)
+                    .clip(RoundedCornerShape(48.dp))
+                    .background(RainbowBrush)
+                    .padding(4.dp),
             ) {
                 Image(
-                    painterResource(R.drawable.logo_full),
+                    painterResource(R.drawable.ic_launcher_face),
                     contentDescription = "Animedroch",
+                    contentScale = ContentScale.Crop,
                     modifier = Modifier
                         .fillMaxSize()
-                        .clip(RoundedCornerShape(37.dp)),
+                        .clip(RoundedCornerShape(44.dp)),
                 )
             }
-            Spacer(Modifier.height(26.dp))
-            GradientText("ANIMEDROCH", size = 32.sp, letterSpacing = 4.sp)
-            Spacer(Modifier.height(4.dp))
-            Text("твой аниме-портал", color = C.TextDim, fontSize = 14.sp, letterSpacing = 2.sp)
+            Spacer(Modifier.height(28.dp))
+            AppLogo(emblem = 46.dp, textSize = 28.sp, tagline = false)
+            Spacer(Modifier.height(8.dp))
+            Text(
+                "твой яркий аниме-портал",
+                color = C.TextDim,
+                fontSize = 14.sp,
+                letterSpacing = 1.sp,
+                textAlign = TextAlign.Center,
+            )
         }
     }
 }

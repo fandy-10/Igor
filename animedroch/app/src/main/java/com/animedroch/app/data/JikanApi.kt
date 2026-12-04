@@ -28,12 +28,8 @@ object JikanApi {
     suspend fun upcoming() = list("/seasons/upcoming?limit=20&sfw=true")
     suspend fun popular() = list("/top/anime?filter=bypopularity&limit=20&sfw=true")
 
-    suspend fun search(query: String, genreId: Int?): List<Anime> {
-        val sb = StringBuilder("/anime?limit=24&sfw=true&order_by=members&sort=desc")
-        if (query.isNotBlank()) sb.append("&q=").append(URLEncoder.encode(query.trim(), "UTF-8"))
-        if (genreId != null) sb.append("&genres=").append(genreId)
-        return list(sb.toString())
-    }
+    suspend fun search(query: String): List<Anime> =
+        list("/anime?limit=24&sfw=true&order_by=members&sort=desc&q=" + URLEncoder.encode(query.trim(), "UTF-8"))
 
     suspend fun details(id: Int): Anime {
         detailsCache[id]?.let { return it }
@@ -98,20 +94,17 @@ object JikanApi {
         val image = webp?.optStringOrNull("large_image_url")
             ?: jpg?.optStringOrNull("large_image_url")
             ?: jpg?.optStringOrNull("image_url")
-        val trailerImages = o.optJSONObject("trailer")?.optJSONObject("images")
-        val banner = trailerImages?.optStringOrNull("maximum_image_url")
-            ?: trailerImages?.optStringOrNull("large_image_url")
-
-        val title = o.optStringOrNull("title_english") ?: o.optStringOrNull("title") ?: "Без названия"
+        val english = o.optStringOrNull("title_english")
+        val romaji = o.optStringOrNull("title")
+        val title = english ?: romaji ?: "Без названия"
         val year = o.optIntOrNull("year")
             ?: o.optJSONObject("aired")?.optJSONObject("prop")?.optJSONObject("from")?.optIntOrNull("year")
 
         return Anime(
             id = o.optInt("mal_id"),
             title = title,
-            titleJapanese = o.optStringOrNull("title_japanese"),
+            altTitle = romaji?.takeIf { it != title },
             imageUrl = image,
-            bannerUrl = banner,
             score = if (o.isNull("score")) null else o.optDouble("score").takeIf { !it.isNaN() && it > 0 },
             episodes = o.optIntOrNull("episodes"),
             type = o.optStringOrNull("type"),

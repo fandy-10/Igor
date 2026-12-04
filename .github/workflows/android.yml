@@ -30,6 +30,13 @@ jobs:
         with:
           gradle-version: "8.14.3"
 
+      # Постеры каталога скачиваются при сборке и упаковываются в APK (в git не хранятся).
+      - name: Fetch catalog posters
+        continue-on-error: true
+        run: |
+          python3 -m pip install --quiet pillow
+          python3 animedroch/tools/fetch_posters.py
+
       # Android SDK уже установлен на раннерах ubuntu-latest (ANDROID_HOME).
       - name: Build release APK
         working-directory: animedroch
