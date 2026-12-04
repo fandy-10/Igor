@@ -51,3 +51,6 @@ Thumbs.db
 !assets/*.mp4
 !assets/*.mov
 !assets/*.webm
+
+# Кэш скачанной озвучки (хранится в кэше GitHub Actions)
+.voice_cache/

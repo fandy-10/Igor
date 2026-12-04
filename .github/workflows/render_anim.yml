@@ -1,0 +1,135 @@
+name: Render 2D animation
+
+# Мультсериал «После Солнца» (папка anim/). Собирается автоматически при пуше изменений
+# в anim/ (в любую ветку) или вручную. Готовое видео — в Artifacts запуска (3 дня).
+#   job «stills»: скачивает озвучку в кэш и рендерит контрольные кадры (быстро);
+#   job «render»: полный ролик 1080x1920, 30 fps, со звуком.
+# В сообщении коммита можно написать [stills] — тогда соберутся только кадры.
+on:
+  push:
+    paths:
+      - "anim/**"
+      - ".github/workflows/render_anim.yml"
+  workflow_dispatch:
+    inputs:
+      episode:
+        description: "Эпизод (файл anim/episodes/<episode>.py)"
+        required: false
+        default: "ep01"
+      only_stills:
+        description: "Только контрольные кадры, без полного ролика"
+        type: boolean
+        default: false
+
+concurrency:
+  group: anim-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  EPISODE: ${{ inputs.episode || 'ep01' }}
+
+jobs:
+  stills:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: anim/requirements.txt
+
+      - name: System packages
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends ffmpeg libegl1 libgl1
+
+      - name: Python packages
+        run: pip install -r anim/requirements.txt
+
+      # Озвучка ElevenLabs: ссылки живут несколько часов, поэтому файлы держим в кэше Actions
+      - name: Voice cache
+        uses: actions/cache@v4
+        with:
+          path: .voice_cache
+          key: voice-${{ hashFiles('anim/episodes/*_voice.json') }}
+          restore-keys: |
+            voice-
+
+      - name: Fetch voice-over
+        run: python anim/fetch_voice.py --episode "$EPISODE"
+
+      - name: Render stills
+        run: |
+          if [ -f anim/render.py ]; then
+            python anim/render.py --episode "$EPISODE" --stills
+          else
+            echo "anim/render.py ещё нет"
+          fi
+
+      - name: Upload stills
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: anim-stills-${{ github.run_number }}
+          path: output/stills/*
+          if-no-files-found: ignore
+          retention-days: 3
+
+  render:
+    needs: stills
+    if: ${{ !inputs.only_stills && !contains(github.event.head_commit.message, '[stills]') }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 150
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: anim/requirements.txt
+
+      - name: System packages
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends ffmpeg libegl1 libgl1
+
+      - name: Python packages
+        run: pip install -r anim/requirements.txt
+
+      - name: Voice cache
+        uses: actions/cache@v4
+        with:
+          path: .voice_cache
+          key: voice-${{ hashFiles('anim/episodes/*_voice.json') }}
+          restore-keys: |
+            voice-
+
+      - name: Fetch voice-over
+        run: python anim/fetch_voice.py --episode "$EPISODE"
+
+      - name: Render video
+        run: |
+          if [ -f anim/render.py ]; then
+            nice -n 5 python anim/render.py --episode "$EPISODE"
+          else
+            echo "anim/render.py ещё нет"
+          fi
+
+      - name: Upload video
+        uses: actions/upload-artifact@v4
+        with:
+          name: anim-${{ inputs.episode || 'ep01' }}-${{ github.run_number }}
+          path: |
+            output/*.mp4
+            output/*.srt
+          if-no-files-found: ignore
+          retention-days: 3
+
+      - name: Clean up
+        if: always()
+        run: |
+          rm -rf output temp anim/__pycache__ anim/episodes/__pycache__

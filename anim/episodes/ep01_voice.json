@@ -1,0 +1,898 @@
+{
+ "model": "eleven_v4",
+ "voices": {
+  "sych": "ZleKRMCJL4E5Uc5viWNH (Omin - Simple guy)",
+  "captain": "d1YGmoZ35cLrWzsQ4MUR (Mr. Mystery - Dark & Tense)",
+  "shadow": "5vojJLIWK7eVoz7adG2A (Joker - Sarcastic & Insidious)",
+  "spark": "dJLURfd0OIfcFXn6H1Hq (Elena Tymanova)"
+ },
+ "flow": "https://elevenlabs.io/app/flows/9ZkF0viToqmNlTYG0g9t",
+ "lines": [
+  {
+   "id": "01",
+   "role": "sych",
+   "duration": 8.4,
+   "url": "https://elevenlabsusercontent.com/database/workspace/1ae5305be6994b6688a82d3643fbf58d/content_generation/YOWYEprGplM5E3cmaIvz/F8XzjVTBFSnwMeb3Z8k2/content.mp3?Expires=1796403600&KeyName=assets-cdn-key-1&Signature=78QKXGMLcS3p1_QzwkX-NJ-20Tk=",
+   "text": "Солнце погасло двенадцать лет назад. А я только что спёр последний его кусок. И да... за мной гонятся.",
+   "words": [
+    [
+     "Солнце",
+     0.32,
+     0.72
+    ],
+    [
+     "погасло",
+     0.76,
+     1.2
+    ],
+    [
+     "двенадцать",
+     1.28,
+     1.76
+    ],
+    [
+     "лет",
+     1.84,
+     2.0
+    ],
+    [
+     "назад.",
+     2.08,
+     2.72
+    ],
+    [
+     "А",
+     2.96,
+     3.04
+    ],
+    [
+     "я",
+     3.12,
+     3.2
+    ],
+    [
+     "только",
+     3.28,
+     3.52
+    ],
+    [
+     "что",
+     3.6,
+     3.68
+    ],
+    [
+     "спёр",
+     3.76,
+     4.0
+    ],
+    [
+     "последний",
+     4.08,
+     4.56
+    ],
+    [
+     "его",
+     4.64,
+     4.8
+    ],
+    [
+     "кусок.",
+     4.88,
+     5.48
+    ],
+    [
+     "И",
+     6.32,
+     6.4
+    ],
+    [
+     "да...",
+     6.48,
+     7.0
+    ],
+    [
+     "за",
+     7.28,
+     7.36
+    ],
+    [
+     "мной",
+     7.4,
+     7.6
+    ],
+    [
+     "гонятся.",
+     7.72,
+     8.48
+    ]
+   ]
+  },
+  {
+   "id": "02",
+   "role": "sych",
+   "duration": 10.96,
+   "url": "https://elevenlabsusercontent.com/database/workspace/1ae5305be6994b6688a82d3643fbf58d/content_generation/wLEx3twwalMQezoSalBB/HsA8vZFgKGwsktmmRzk2/content.mp3?Expires=1796403600&KeyName=assets-cdn-key-1&Signature=7FOupYOQwHbHxHVwQLd79Kgdv5U=",
+   "text": "Это Лампада — последний город, где ещё горит огонь. Свет здесь вместо денег. Богатые греются у Маяка... а мы, в Копоти, получаем час света в день.",
+   "words": [
+    [
+     "Это",
+     0.16,
+     0.4
+    ],
+    [
+     "Лампада",
+     0.48,
+     1.12
+    ],
+    [
+     "—",
+     1.52,
+     1.547
+    ],
+    [
+     "последний",
+     1.573,
+     2.16
+    ],
+    [
+     "город,",
+     2.24,
+     2.52
+    ],
+    [
+     "где",
+     2.56,
+     2.72
+    ],
+    [
+     "ещё",
+     2.8,
+     2.96
+    ],
+    [
+     "горит",
+     3.04,
+     3.28
+    ],
+    [
+     "огонь.",
+     3.4,
+     3.96
+    ],
+    [
+     "Свет",
+     4.24,
+     4.56
+    ],
+    [
+     "здесь",
+     4.6,
+     4.8
+    ],
+    [
+     "вместо",
+     4.88,
+     5.2
+    ],
+    [
+     "денег.",
+     5.28,
+     5.84
+    ],
+    [
+     "Богатые",
+     6.0,
+     6.48
+    ],
+    [
+     "греются",
+     6.56,
+     6.88
+    ],
+    [
+     "у",
+     6.92,
+     6.96
+    ],
+    [
+     "Маяка...",
+     7.04,
+     7.72
+    ],
+    [
+     "а",
+     8.0,
+     8.08
+    ],
+    [
+     "мы,",
+     8.16,
+     8.347
+    ],
+    [
+     "в",
+     8.373,
+     8.4
+    ],
+    [
+     "Копоти,",
+     8.48,
+     8.96
+    ],
+    [
+     "получаем",
+     9.2,
+     9.68
+    ],
+    [
+     "час",
+     9.76,
+     10.0
+    ],
+    [
+     "света",
+     10.04,
+     10.4
+    ],
+    [
+     "в",
+     10.44,
+     10.48
+    ],
+    [
+     "день.",
+     10.56,
+     11.04
+    ]
+   ]
+  },
+  {
+   "id": "03",
+   "role": "sych",
+   "duration": 8.4,
+   "url": "https://elevenlabsusercontent.com/database/workspace/1ae5305be6994b6688a82d3643fbf58d/content_generation/e4kpkVXeyUBXtCoucQz2/G1qTu7dk80i3k5QaHfig/content.mp3?Expires=1796403600&KeyName=assets-cdn-key-1&Signature=Pfo23sSW1p4coMU-Uc9w5-KvZA0=",
+   "text": "Почему все так боятся темноты? Потому что в темноте твоя тень отрывается от тебя. И она всегда голодная.",
+   "words": [
+    [
+     "Почему",
+     0.08,
+     0.52
+    ],
+    [
+     "все",
+     0.56,
+     0.72
+    ],
+    [
+     "так",
+     0.8,
+     0.96
+    ],
+    [
+     "боятся",
+     1.0,
+     1.36
+    ],
+    [
+     "темноты?",
+     1.44,
+     2.48
+    ],
+    [
+     "Потому",
+     3.024,
+     3.28
+    ],
+    [
+     "что",
+     3.36,
+     3.44
+    ],
+    [
+     "в",
+     3.48,
+     3.52
+    ],
+    [
+     "темноте",
+     3.6,
+     4.0
+    ],
+    [
+     "твоя",
+     4.08,
+     4.32
+    ],
+    [
+     "тень",
+     4.48,
+     4.72
+    ],
+    [
+     "отрывается",
+     4.8,
+     5.44
+    ],
+    [
+     "от",
+     5.52,
+     5.6
+    ],
+    [
+     "тебя.",
+     5.64,
+     6.0
+    ],
+    [
+     "И",
+     6.56,
+     6.64
+    ],
+    [
+     "она",
+     6.76,
+     6.88
+    ],
+    [
+     "всегда",
+     6.92,
+     7.36
+    ],
+    [
+     "голодная.",
+     7.44,
+     8.48
+    ]
+   ]
+  },
+  {
+   "id": "04",
+   "role": "captain",
+   "duration": 6.16,
+   "url": "https://elevenlabsusercontent.com/database/workspace/1ae5305be6994b6688a82d3643fbf58d/content_generation/liPwDc1WkLFgWmOQSciG/fBN4orfjwF3iOjQL0zJG/content.mp3?Expires=1796403600&KeyName=assets-cdn-key-1&Signature=u_xOwrF36bKfjxsYWyGkKXOqt30=",
+   "text": "Конец пути, крысёныш. Верни Искру — и, может быть, мы оставим тебе глаза.",
+   "words": [
+    [
+     "Конец",
+     0.16,
+     0.56
+    ],
+    [
+     "пути,",
+     0.64,
+     1.0
+    ],
+    [
+     "крысёныш.",
+     1.04,
+     2.04
+    ],
+    [
+     "Верни",
+     2.24,
+     2.64
+    ],
+    [
+     "Искру",
+     2.72,
+     3.2
+    ],
+    [
+     "—",
+     3.44,
+     3.493
+    ],
+    [
+     "и,",
+     3.547,
+     3.653
+    ],
+    [
+     "может",
+     3.707,
+     3.92
+    ],
+    [
+     "быть,",
+     4.0,
+     4.32
+    ],
+    [
+     "мы",
+     4.4,
+     4.48
+    ],
+    [
+     "оставим",
+     4.64,
+     5.04
+    ],
+    [
+     "тебе",
+     5.08,
+     5.28
+    ],
+    [
+     "глаза.",
+     5.36,
+     6.16
+    ]
+   ]
+  },
+  {
+   "id": "05",
+   "role": "sych",
+   "duration": 6.16,
+   "url": "https://elevenlabsusercontent.com/database/workspace/1ae5305be6994b6688a82d3643fbf58d/content_generation/RxDcgiaCq4QFg8Fo9PXS/kxSiu47cQ7AydhmLtVHu/content.mp3?Expires=1796403600&KeyName=assets-cdn-key-1&Signature=wo402RDH0_Ne-yrfn900NZOoeTg=",
+   "text": "Глаза? Да вы мне двенадцать лет света должны. Солнце было общим, умник.",
+   "words": [
+    [
+     "Глаза?",
+     0.227,
+     1.0
+    ],
+    [
+     "Да",
+     1.2,
+     1.36
+    ],
+    [
+     "вы",
+     1.44,
+     1.52
+    ],
+    [
+     "мне",
+     1.56,
+     1.68
+    ],
+    [
+     "двенадцать",
+     1.76,
+     2.24
+    ],
+    [
+     "лет",
+     2.32,
+     2.48
+    ],
+    [
+     "света",
+     2.56,
+     2.96
+    ],
+    [
+     "должны.",
+     3.0,
+     3.64
+    ],
+    [
+     "Солнце",
+     3.989,
+     4.32
+    ],
+    [
+     "было",
+     4.4,
+     4.64
+    ],
+    [
+     "общим,",
+     4.8,
+     5.4
+    ],
+    [
+     "умник.",
+     5.52,
+     6.24
+    ]
+   ]
+  },
+  {
+   "id": "06",
+   "role": "captain",
+   "duration": 3.2,
+   "url": "https://elevenlabsusercontent.com/database/workspace/1ae5305be6994b6688a82d3643fbf58d/content_generation/DKTx1bRWfHLxUOYeQp9a/v1YyXHwWAdp2I8ZQa5IX/content.mp3?Expires=1796403600&KeyName=assets-cdn-key-1&Signature=yksfpUf1Gzv0oPYniTNwfj5wp_0=",
+   "text": "Он прыгнул во тьму?! Псих...",
+   "words": [
+    [
+     "Он",
+     0.08,
+     0.32
+    ],
+    [
+     "прыгнул",
+     0.36,
+     0.72
+    ],
+    [
+     "во",
+     0.8,
+     0.88
+    ],
+    [
+     "тьму?!",
+     0.96,
+     1.32
+    ],
+    [
+     "Псих...",
+     2.24,
+     3.2
+    ]
+   ]
+  },
+  {
+   "id": "07",
+   "role": "sych",
+   "duration": 8.64,
+   "url": "https://elevenlabsusercontent.com/database/workspace/1ae5305be6994b6688a82d3643fbf58d/content_generation/s2XPbS3rc74u2V7YaGT5/675NZVxRNh3GGC63qNwu/content.mp3?Expires=1796403600&KeyName=assets-cdn-key-1&Signature=X7M5sFVnfPMejH0Rw2dZG2ckO4A=",
+   "text": "Да. Моя тень тоже оторвалась. Четыре года назад. Только вместо того, чтобы сожрать меня... она предложила сделку.",
+   "words": [
+    [
+     "Да.",
+     0.16,
+     0.64
+    ],
+    [
+     "Моя",
+     0.88,
+     1.12
+    ],
+    [
+     "тень",
+     1.2,
+     1.44
+    ],
+    [
+     "тоже",
+     1.48,
+     1.76
+    ],
+    [
+     "оторвалась.",
+     1.84,
+     2.4
+    ],
+    [
+     "Четыре",
+     2.8,
+     3.04
+    ],
+    [
+     "года",
+     3.2,
+     3.36
+    ],
+    [
+     "назад.",
+     3.44,
+     4.16
+    ],
+    [
+     "Только",
+     4.48,
+     4.72
+    ],
+    [
+     "вместо",
+     4.76,
+     5.12
+    ],
+    [
+     "того,",
+     5.16,
+     5.36
+    ],
+    [
+     "чтобы",
+     5.4,
+     5.6
+    ],
+    [
+     "сожрать",
+     5.68,
+     6.08
+    ],
+    [
+     "меня...",
+     6.16,
+     6.88
+    ],
+    [
+     "она",
+     6.96,
+     7.2
+    ],
+    [
+     "предложила",
+     7.28,
+     7.84
+    ],
+    [
+     "сделку.",
+     7.92,
+     8.72
+    ]
+   ]
+  },
+  {
+   "id": "08",
+   "role": "shadow",
+   "duration": 3.12,
+   "url": "https://elevenlabsusercontent.com/database/workspace/1ae5305be6994b6688a82d3643fbf58d/content_generation/PCBwzXtHrrFQiBULRwXa/x8NVDlb2fIRLUlnLYZ3n/content.mp3?Expires=1796403600&KeyName=assets-cdn-key-1&Signature=l0lnLK4-NQWx5DR70XhHbeUjtEA=",
+   "text": "Опаздываешь, партнёр. Покажи добычу.",
+   "words": [
+    [
+     "Опаздываешь,",
+     0.08,
+     0.92
+    ],
+    [
+     "партнёр.",
+     0.96,
+     1.68
+    ],
+    [
+     "Покажи",
+     2.0,
+     2.36
+    ],
+    [
+     "добычу.",
+     2.4,
+     3.2
+    ]
+   ]
+  },
+  {
+   "id": "09",
+   "role": "sych",
+   "duration": 3.52,
+   "url": "https://elevenlabsusercontent.com/database/workspace/1ae5305be6994b6688a82d3643fbf58d/content_generation/MMG6o5luU2jY6KEPaZdo/1LyQGdTvf2T663oChNMG/content.mp3?Expires=1796403600&KeyName=assets-cdn-key-1&Signature=dgHuHQPtpqsorAJpyPEQQcWmabw=",
+   "text": "Я думал, Искра — это просто очень дорогая лампочка.",
+   "words": [
+    [
+     "Я",
+     0.24,
+     0.32
+    ],
+    [
+     "думал,",
+     0.4,
+     0.88
+    ],
+    [
+     "Искра",
+     0.96,
+     1.28
+    ],
+    [
+     "—",
+     1.307,
+     1.333
+    ],
+    [
+     "это",
+     1.36,
+     1.6
+    ],
+    [
+     "просто",
+     1.68,
+     2.0
+    ],
+    [
+     "очень",
+     2.08,
+     2.32
+    ],
+    [
+     "дорогая",
+     2.36,
+     2.72
+    ],
+    [
+     "лампочка.",
+     2.8,
+     3.6
+    ]
+   ]
+  },
+  {
+   "id": "10",
+   "role": "spark",
+   "duration": 7.36,
+   "url": "https://elevenlabsusercontent.com/database/workspace/1ae5305be6994b6688a82d3643fbf58d/content_generation/mW50L0H6FKd6rnG9nSOL/RxkHis7MGtAcUseAvVWi/content.mp3?Expires=1796403600&KeyName=assets-cdn-key-1&Signature=Hj_DNsfd_fS5hpK94rNmOcGdans=",
+   "text": "Вы... не Фонарщики? Пожалуйста, не отдавайте меня им. Они сжигают таких, как я.",
+   "words": [
+    [
+     "Вы...",
+     0.754,
+     1.28
+    ],
+    [
+     "не",
+     1.36,
+     1.52
+    ],
+    [
+     "Фонарщики?",
+     1.56,
+     2.4
+    ],
+    [
+     "Пожалуйста,",
+     2.96,
+     3.84
+    ],
+    [
+     "не",
+     3.88,
+     3.92
+    ],
+    [
+     "отдавайте",
+     4.0,
+     4.48
+    ],
+    [
+     "меня",
+     4.56,
+     4.8
+    ],
+    [
+     "им.",
+     4.92,
+     5.12
+    ],
+    [
+     "Они",
+     5.44,
+     5.6
+    ],
+    [
+     "сжигают",
+     5.68,
+     6.16
+    ],
+    [
+     "таких,",
+     6.2,
+     6.56
+    ],
+    [
+     "как",
+     6.613,
+     6.72
+    ],
+    [
+     "я.",
+     6.8,
+     7.36
+    ]
+   ]
+  },
+  {
+   "id": "11",
+   "role": "shadow",
+   "duration": 2.8,
+   "url": "https://elevenlabsusercontent.com/database/workspace/1ae5305be6994b6688a82d3643fbf58d/content_generation/KdGw8gRgajPHHOfpHuN6/jsqYCbbzRtrz5mNEqaVW/content.mp3?Expires=1796403600&KeyName=assets-cdn-key-1&Signature=Z3a8ZK_qEQsdb0GHwXHy7qNBjss=",
+   "text": "Сыч... посмотри на небо.",
+   "words": [
+    [
+     "Сыч...",
+     0.32,
+     1.36
+    ],
+    [
+     "посмотри",
+     1.52,
+     1.92
+    ],
+    [
+     "на",
+     2.0,
+     2.08
+    ],
+    [
+     "небо.",
+     2.12,
+     2.8
+    ]
+   ]
+  },
+  {
+   "id": "12",
+   "role": "sych",
+   "duration": 4.48,
+   "url": "https://elevenlabsusercontent.com/database/workspace/1ae5305be6994b6688a82d3643fbf58d/content_generation/PURGCMPQPmEqQ5rONyUE/Pr5Oa9eJB6Y6zJFfQQXR/content.mp3?Expires=1796403600&KeyName=assets-cdn-key-1&Signature=2fAG3wUPADUAkGJhHbhpECZcGxM=",
+   "text": "И тогда мёртвое солнце впервые за двенадцать лет... моргнуло.",
+   "words": [
+    [
+     "И",
+     0.16,
+     0.24
+    ],
+    [
+     "тогда",
+     0.32,
+     0.64
+    ],
+    [
+     "мёртвое",
+     0.72,
+     1.2
+    ],
+    [
+     "солнце",
+     1.28,
+     1.6
+    ],
+    [
+     "впервые",
+     1.68,
+     2.08
+    ],
+    [
+     "за",
+     2.16,
+     2.24
+    ],
+    [
+     "двенадцать",
+     2.28,
+     2.8
+    ],
+    [
+     "лет...",
+     2.88,
+     3.4
+    ],
+    [
+     "моргнуло.",
+     3.68,
+     4.56
+    ]
+   ]
+  },
+  {
+   "id": "13",
+   "role": "spark",
+   "duration": 2.08,
+   "url": "https://elevenlabsusercontent.com/database/workspace/1ae5305be6994b6688a82d3643fbf58d/content_generation/xsWEDrTau2LIOPi4SQwh/NTZWxnoobuSpwKV6uKK0/content.mp3?Expires=1796403600&KeyName=assets-cdn-key-1&Signature=ddbiZu0RgC1-mGK59p1YZ--L_FM=",
+   "text": "Мама проснулась.",
+   "words": [
+    [
+     "Мама",
+     0.48,
+     0.8
+    ],
+    [
+     "проснулась.",
+     0.88,
+     2.08
+    ]
+   ]
+  },
+  {
+   "id": "14",
+   "role": "sych",
+   "duration": 2.88,
+   "url": "https://elevenlabsusercontent.com/database/workspace/1ae5305be6994b6688a82d3643fbf58d/content_generation/MVMx4tqtodLXRDhGtVCJ/2UVR2AwQitOsV13V9Jon/content.mp3?Expires=1796403600&KeyName=assets-cdn-key-1&Signature=Ia5PLurDBAd_Rp3hY-y-Zb3Yghs=",
+   "text": "Ох... чёрт.",
+   "words": [
+    [
+     "Ох...",
+     1.28,
+     1.76
+    ],
+    [
+     "чёрт.",
+     2.0,
+     2.88
+    ]
+   ]
+  }
+ ]
+}
