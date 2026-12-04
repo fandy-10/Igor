@@ -155,7 +155,11 @@ def overlay(U, g):
     if idx == 0:
         t_in = T - 0.15
         fade = 1 - clamp((T - (g.shots[1].start - 0.25)) / 0.25)
-        U.d.rectangle((0, 700, W, 1420), fill=(0, 0, 0, int(140 * fade)))
+        band = fade * clamp(t_in / 0.4)
+        for k in range(40):   # мягкая тёмная подложка под титром (без жёстких краёв)
+            y0 = 560 + k * 24
+            prof = math.sin(math.pi * (k + 0.5) / 40) ** 1.5
+            U.d.rectangle((0, y0, W, y0 + 24), fill=(0, 0, 0, int(150 * band * prof)))
         ui.title_card(U, th, ["ФАТАЛЬНАЯ", "СЕМЕЙНАЯ", "БЕССОННИЦА"], t_in, cy=900,
                       sub="КАКОВО ЭТО?", sub_t=T - tl.at("Каково"), alpha=fade)
 
@@ -182,7 +186,7 @@ def overlay(U, g):
     d0, d1 = tl.at("Первые месяцы"), tl.at("В среднем") + 2.0
     if d0 <= T < d1 and g.shot.scene != "cold":
         days, speed = _days(g)
-        big = g.shot.scene in ("sleepring", "eeg", "trapped")
+        big = g.shot.scene in ("sleepring", "trapped")
         ui.hud_counter(U, th, T, "ДЕНЬ БОЛЕЗНИ", days, "из ~540", shake=min(1.0, speed / 80), compact=not big)
     if g.shot.scene == "globe":
         k = clamp((T - g.shot.start) / max(0.1, (g.shot.end - g.shot.start) * 0.85))
@@ -247,7 +251,7 @@ def overlay(U, g):
     # 5. Тосты симптомов
     for ph, txt, dur in (("Сердце колотится", "ПУЛЬС 132  ▲", 1.4), ("тебя бросает", "ПОТЛИВОСТЬ  ▲▲", 1.2),
                          ("Ты видишь сны", "СОН НАЯВУ: ДА", 1.6), ("Ни минуты", "СОН: 0 МИН", 1.5)):
-        ui.toast(U, th, T - tl.at(ph), dur, txt, y=620)
+        ui.toast(U, th, T - tl.at(ph), dur, txt, y=740 if "ПОТ" in txt else 620)
 
     # 6. Прицел на зрачке
     if g.shot.scene == "eye":

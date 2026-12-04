@@ -215,10 +215,6 @@ def face_sprite(theme: Theme, mood: str = "tired", shoulders: bool = True) -> Sp
             else:
                 c = int(r.uniform(10, 46))
                 d.line(pts, fill=(c, c - 4, c - 2, 130), width=int(r.uniform(1, 3)))
-        # пара тонких влажных прядей на лбу
-        for x0, x1 in ((372, 360), (512, 528)):
-            pts = catmull([(x0, 250), (x0 + 6, 286), ((x0 + x1) / 2, 316), (x1, 334)], 5, closed=False)
-            d.line(pts, fill=(26, 20, 22, 200), width=3)
         if shoulders:
             # ворот пижамы и складки
             d.line(catmull([(300, 958), (390, 1050), (450, 1120)], 6, closed=False), fill=(18, 16, 22, 255), width=6)
@@ -688,27 +684,29 @@ def brain_sprite(theme: Theme) -> Sprite:
 # =========================================================================== #
 @lru_cache(maxsize=2)
 def eye_ecu_skin(theme: Theme) -> Sprite:
-    w, h = 1080, 1000
+    """Кожа вокруг глаза на весь кадр (холст выше экрана, чтобы при наезде не было краёв)."""
+    w, h, oy = 1080, 2000, 500
     cv = Canvas2x(w, h)
     full = np.ones((h, w), np.float32)
     skin = skin_color(theme)
-    col = shade(cv.mask(lambda d, s: d.ellipse((-400 * s, -300 * s, 1480 * s, 1300 * s), fill=255)), skin,
-                rim=theme.neon, ambient=0.32, key=0.9, tex=0.22, seed=44, spec=0.2)
+    col = shade(cv.mask(lambda d, s: d.ellipse((-400 * s, -300 * s, 1480 * s, 2300 * s), fill=255)), skin,
+                rim=theme.neon, ambient=0.36, key=0.9, tex=0.22, seed=44, spec=0.2, cool=(236, 230, 238))
     # бровь
-    brow = cv.mask(lambda d, s: d.line(scale_pts(catmull([(140, 230), (420, 150), (760, 160), (980, 250)], 8,
-                                                          closed=False), s), fill=255, width=int(70 * s),
-                                       joint="curve"))
+    brow = cv.mask(lambda d, s: d.line(scale_pts(catmull([(140, 230 + oy), (420, 150 + oy), (760, 160 + oy),
+                                                          (980, 250 + oy)], 8, closed=False), s), fill=255,
+                                       width=int(70 * s), joint="curve"))
     noise = tex_noise(h, w, 61, 0.3)
     paint(col, blur(brow, 3) * (0.5 + 0.5 * (noise > 0.45)), (40, 30, 30), 0.92)
     # глазница, синяк, мешок
-    darken(col, blur(cv.mask(lambda d, s: d.ellipse([v * s for v in ell(540, 520, 420, 230)], fill=255)), 50), 0.35)
-    paint(col, blur(cv.mask(lambda d, s: d.ellipse([v * s for v in ell(560, 760, 380, 90)], fill=255)), 36),
+    darken(col, blur(cv.mask(lambda d, s: d.ellipse([v * s for v in ell(540, 520 + oy, 420, 230)], fill=255)), 50),
+           0.35)
+    paint(col, blur(cv.mask(lambda d, s: d.ellipse([v * s for v in ell(560, 760 + oy, 380, 90)], fill=255)), 36),
           (80, 52, 96), 0.55)
-    darken(col, blur(cv.mask(lambda d, s: d.arc([v * s for v in ell(560, 700, 360, 160)], 20, 160, fill=255,
+    darken(col, blur(cv.mask(lambda d, s: d.arc([v * s for v in ell(560, 700 + oy, 360, 160)], 20, 160, fill=255,
                                                  width=int(10 * s))), 6), 0.4)
     # поры
     rng = np.random.default_rng(8)
     pores = (rng.random((h, w)) > 0.985).astype(np.float32)
     darken(col, blur(pores, 0.8), 0.5)
     rgb, alpha, glow, _ = compose_parts(w, h, [(full, col)], theme, outline_w=0)
-    return Sprite(rgb, alpha, glow, anchors={"eye": (540, 520)})
+    return Sprite(rgb, alpha, glow, anchors={"eye": (540, 520 + oy)})

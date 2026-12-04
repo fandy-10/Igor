@@ -97,6 +97,8 @@ def bokeh(L: Layers, c, n=14, seed=5, k=1.0):
     for i in range(n):
         x = (hash01(i, seed) * W + c.T * (6 + 10 * hash01(i, seed + 1))) % (W + 200) - 100
         y = 300 + hash01(i, seed + 2) * 1300 + math.sin(c.T * 0.3 + i) * 30
+        if abs(x - W / 2) < 260 and 600 < y < 1300:   # не на лице в центре кадра
+            x += 520 if x > W / 2 else -520
         r = 18 + 40 * hash01(i, seed + 3)
         a = int((25 + 40 * hash01(i, seed + 4)) * k * flicker(c.T, i, 2, 0.6))
         L.g.ellipse((x - r, y - r * 1.25, x + r, y + r * 1.25), fill=c.theme.neon + (a,))
@@ -975,7 +977,7 @@ SARDINIA = [(8.2, 40.9), (9.2, 41.3), (9.8, 40.9), (9.6, 39.2), (9.0, 39.0), (8.
 
 
 def _geo(lon, lat):
-    return 540 + (lon - 12.3) * 80, 1000 - (lat - 41.8) * 80 * 1.32
+    return 500 + (lon - 12.3) * 70, 1000 - (lat - 41.8) * 70 * 1.32
 
 
 def s_italy(L: Layers, c):
@@ -1068,9 +1070,9 @@ def s_nocure(L: Layers, c):
     k = ease_out_back(ramp(c.t, 0.6, 0.9))
     if k > 0:
         s = 360 * k
-        L.line([(W / 2 - s, 960 - s), (W / 2 + s, 960 + s)], th.cap, 18, glow=th.neon, gw=50)
-        L.line([(W / 2 + s, 960 - s), (W / 2 - s, 960 + s)], th.cap, 18, glow=th.neon, gw=50)
-    return cam(c, 1.0, 1.05, cy=960, flash=0.4 * pulse(c.t, 0.62, 0.02, 0.12))
+        L.line([(W / 2 - s, 960 - s), (W / 2 + s, 960 + s)], th.cap, 18, glow=th.neon, gw=34, ga=170)
+        L.line([(W / 2 + s, 960 - s), (W / 2 - s, 960 + s)], th.cap, 18, glow=th.neon, gw=34, ga=170)
+    return cam(c, 1.0, 1.05, cy=960, glow=0.7, flash=0.22 * pulse(c.t, 0.62, 0.02, 0.12))
 
 
 SCENES = {name[2:]: fn for name, fn in list(globals().items()) if name.startswith("s_") and callable(fn)}

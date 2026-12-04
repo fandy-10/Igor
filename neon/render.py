@@ -277,7 +277,8 @@ def render_frame(i: int) -> np.ndarray:
 def worker(args):
     k, a, b, seg, stills = args
     cmd = ["ffmpeg", "-v", "error", "-y", "-f", "rawvideo", "-pix_fmt", "rgb24", "-s", f"{W}x{H}", "-r", str(FPS),
-           "-i", "-", "-c:v", "libx264", "-preset", "fast", "-crf", "18", "-pix_fmt", "yuv420p",
+           "-i", "-", "-c:v", "libx264", "-preset", "fast", "-crf", "19", "-maxrate", "16M", "-bufsize", "32M",
+           "-pix_fmt", "yuv420p",
            "-threads", "1", "-x264-params", "rc-lookahead=20", str(seg)] if seg else None
     proc = subprocess.Popen(cmd, stdin=subprocess.PIPE) if cmd else None
     t0 = time.time()
