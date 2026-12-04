@@ -169,12 +169,29 @@ def stage_bar(U, th, T, tl):
         U.d.ellipse((cx - 5, y - 5, cx + 5, y + 5), fill=(th.cap if i <= cur else GREY) + (255,))
 
 
+def big_number(U, th, T, label, value, unit, y=430):
+    """Счётчик на миллионы: как ui.hud_counter, но шире и мельче, чтобы «8 000 000» влезло в рамку."""
+    x1 = W - 64
+    box = (x1 - 420, y - 14, x1 + 10, y + 150)
+    U.d.rounded_rectangle(box, 8, fill=(0, 0, 0, 150), outline=(255, 255, 255, 90), width=2)
+    ui.brackets(U.d, box, th.neon + (255,), ln=22, wd=4)
+    txt = f"{value:,.0f}".replace(",", " ")
+    U.d.text((x1 - 10, y + 4), label, font=font("mono", 24), fill=GREY + (255,), anchor="ra")
+    U.d.text((x1 - 10, y + 46), txt, font=font("mono", 58), fill=WHITE + (255,), anchor="ra")
+    U.g.text((x1 - 10, y + 46), txt, font=font("mono", 58), fill=th.neon + (220,), anchor="ra",
+             stroke_width=4, stroke_fill=th.neon + (220,))
+    U.d.text((x1 - 10, y + 118), unit, font=font("mono", 24), fill=th.cap + (255,), anchor="ra")
+
+
 # --------------------------------------------------------------------------- #
 def overlay(U, g):
     th, tl, T = g.theme, g.tl, g.T
     idx = shot_index(g)
     n = len(g.shots)
     sh = g.shake
+
+    def wy(win):   # окна — под вкладками HUD (y≈1452), чтобы не перекрывать их
+        return 1500 + win.h / 2
 
     def win_place(win, cx, cy, start, end):
         win.place(U, cx, cy, T - start, end - T, shake=sh)
@@ -185,7 +202,7 @@ def overlay(U, g):
         k = ramp(T - g.shot.start, 0.25, 0.55)
         if idx == 6:
             k *= clamp((tl.at("исчезает") + 1.0 - T) / 0.4)
-        ui.reticle(U, th, T, sx, sy, 190, "БОЛЬ", "0 %", side=1, alpha=k)
+        ui.reticle(U, th, T, sx, sy, 190, "БОЛЬ: 0 %", "", side=1, alpha=k)
 
     # ---- титул: название, потом «Каково это?» ----
     if idx == 2:
@@ -211,7 +228,7 @@ def overlay(U, g):
         ui.hud_counter(U, th, T, label, v, unit, shake=min(1.0, abs(speed) / 15), compact=not big)
     if g.shot.scene == "worldwide":
         k = clamp((T - g.shot.start) / max(0.1, (g.shot.end - g.shot.start) * 0.8))
-        ui.hud_counter(U, th, T, "НОВЫХ СЛУЧАЕВ / ГОД", 8_000_000 * (1 - (1 - k) ** 3), "по данным ВОЗ")
+        big_number(U, th, T, "НОВЫХ СЛУЧАЕВ / ГОД", 8_000_000 * (1 - (1 - k) ** 3), "по данным ВОЗ")
 
     # 1. Возбудитель
     a, b = tl.at("бактерия-штопор"), tl.at("Она ввинчивается") - 0.05
@@ -221,7 +238,7 @@ def overlay(U, g):
         lines = typed(["TREPONEMA PALLIDUM", "ФОРМА ...... СПИРАЛЬ", "ДЛИНА ...... 6–15 МКМ"], T - a)
         for k, s in enumerate(lines):
             w.line(w.body_y + k * 52, s, th.cap if k == 0 else WHITE)
-        win_place(w, W / 2, 1600, a, b)
+        win_place(w, W / 2, wy(w), a, b)
 
     # 2. Тосты симптомов
     for ph, txt, dur, y in (("безболезненная.", "БОЛЕВЫХ ОЩУЩЕНИЙ: НЕТ", 1.3, 620), ("исчезает", "ЯЗВА: ЗАЖИЛА", 1.3, 620),
@@ -237,7 +254,7 @@ def overlay(U, g):
         w = ui.Window(th, 660, 200, "СТАТУС // ПАЦИЕНТ", "!" if bad else "i", critical=bad)
         w.frame(T)
         w.line(w.body_y, "ЗДОРОВ?" if not bad else "СТАДИЯ 1 ИЗ 4", th.cap if bad else WHITE, 40, glow=bad)
-        win_place(w, W / 2, 1380, a, b)
+        win_place(w, W / 2, wy(w), a, b)
 
     # 4. Скрытая стадия
     a, b = tl.at("Ты выглядишь"), tl.at("Через десять") - 0.05
@@ -246,7 +263,7 @@ def overlay(U, g):
         w.frame(T)
         for k, s in enumerate(typed(["СИМПТОМЫ ...... НЕТ", "ТРЕПОНЕМЫ ..... ЕСТЬ"], T - a, 30)):
             w.line(w.body_y + k * 56, s, th.cap if k == 1 else WHITE, glow=k == 1)
-        win_place(w, W / 2, 1640, a, b)
+        win_place(w, W / 2, wy(w), a, b)
 
     # 5. Прогноз без лечения
     a, b = tl.at("у каждого третьего") + 0.3, tl.at("Стенка аорты") - 0.05
@@ -255,7 +272,7 @@ def overlay(U, g):
         w.frame(T)
         w.line(w.body_y, "ТРЕТИЧНЫЙ СИФИЛИС", WHITE, 34)
         w.line(w.body_y + 54, "1 ИЗ 3", th.cap, 44, glow=True)
-        win_place(w, W / 2, 1420, a, b)
+        win_place(w, W / 2, wy(w), a, b)
 
     # 6. Аорта
     a, b = tl.at("истончается") , tl.at("Зрачки перестают") - 0.05
@@ -265,13 +282,13 @@ def overlay(U, g):
         k = clamp((T - a) / 1.6)
         w.bar(w.body_y, 1 - 0.8 * k, "ТОЛЩИНА СТЕНКИ", f"{int(lerp(100, 20, k))} %")
         w.line(w.body_y + 90, "АНЕВРИЗМА", th.cap, 36, glow=True)
-        win_place(w, W / 2, 1600, a, b)
+        win_place(w, W / 2, wy(w), a, b)
 
     # 7. Зрачок
     if g.shot.scene == "pupil":
         sx, sy = to_screen(g, W / 2, 1020)
         ok = T >= tl.at("свет")
-        ui.reticle(U, th, T, sx, sy, 120, "РЕАКЦИЯ НА СВЕТ", "НЕТ" if ok else "...", side=-1,
+        ui.reticle(U, th, T, sx, sy, 120, "НА СВЕТ: НЕТ" if ok else "НА СВЕТ: ...", "", side=-1,
                    alpha=ramp(T - g.shot.start, 0.2, 0.5))
 
     # 8. Нейросифилис
@@ -288,7 +305,7 @@ def overlay(U, g):
         w.frame(T)
         for k, s in enumerate(typed(["ДИАГНОЗ .... ПРОГР. ПАРАЛИЧ", "ПАЦИЕНТОВ .. ДО 20 %"], T - a, 32)):
             w.line(w.body_y + k * 56, s, th.cap if k == 1 else WHITE)
-        win_place(w, W / 2, 1620, a, b)
+        win_place(w, W / 2, wy(w), a, b)
 
     # 10. Имена болезни
     a, b = tl.at("Итальянцы звали"), tl.at("Лечили ртутью") - 0.05
@@ -299,7 +316,7 @@ def overlay(U, g):
         t2 = T - a if T >= tl.at("французы") else min(T - a, len(src[0]) / 30)
         for k, s in enumerate(typed(src, t2, 30)):
             w.line(w.body_y + k * 56, s)
-        win_place(w, W / 2, 1600, a, b)
+        win_place(w, W / 2, wy(w), a, b)
 
     # 11. Ртуть
     a, b = tl.at("Лечили ртутью") + 0.2, tl.at("Сегодня ранний") - 0.05
@@ -308,7 +325,7 @@ def overlay(U, g):
         w.frame(T)
         w.line(w.body_y, "ПРЕПАРАТ .... РТУТЬ (Hg)")
         w.line(w.body_y + 56, "ЭФФЕКТ ...... ОТРАВЛЕНИЕ", th.cap, glow=True)
-        win_place(w, W / 2, 1600, a, b)
+        win_place(w, W / 2, wy(w), a, b)
 
     # 12. Пенициллин
     a, b = tl.at("укол") + 0.1, tl.at("Но за год") - 0.05
@@ -317,7 +334,7 @@ def overlay(U, g):
         w.frame(T)
         w.line(w.body_y, "ПЕНИЦИЛЛИН ... 1 УКОЛ")
         w.line(w.body_y + 56, "РАННЯЯ СТАДИЯ . ИЗЛЕЧИМА", th.cap, glow=True)
-        win_place(w, W / 2, 1640, a, b)
+        win_place(w, W / 2, wy(w), a, b)
 
     # 13. Опрос + курсор (финал, петля к хуку)
     a, b = tl.at("А ты бы") + 0.25, g.total - 0.45

@@ -299,7 +299,7 @@ def s_latent(L: Layers, c):
         a = r.uniform(0, math.pi)
         tw = 0.5 + 0.5 * math.sin(c.T * 1.5 + i)
         spirochete(L, c, x, y, a, 46, c.T * 3 + i, 0.7, col=(255, 200, 200), alpha=int(200 * xr * tw))
-    return cam(c, 1.0, 1.05, cy=1150, breath=0.004)
+    return cam(c, 1.0, 1.05, cy=1000, breath=0.004)
 
 
 def s_third(L: Layers, c):
@@ -423,7 +423,7 @@ def s_paresis(L: Layers, c):
     background(L, c, room=True)
     th = c.theme
     notes = [(190, 560, "ОНИ СЛЕДЯТ"), (870, 520, "ВРАЧИ ЛГУТ"), (160, 1360, "ЗАГОВОР"), (900, 1330, "Я ИЗБРАН"),
-             (540, 430, "ПРОВОДА?")]
+             (880, 780, "ПРОВОДА?")]
     k = ease_out(ramp(c.since(c.p.get("board", "видишь")), 0, 1.0)) if c.p.get("board") else 0
     for i, (x, y, s) in enumerate(notes):
         if hash01(i, 51) > k * 1.2:
@@ -441,7 +441,7 @@ def s_paresis(L: Layers, c):
         L.circle((x, y - 44), 9, fill=(220, 30, 40), outline=WHITE, width=2)
     kc = ease_out_back(clamp(c.since(c.p.get("crown", "королём")) / 0.5)) if c.p.get("crown") else 0
     if kc > 0:
-        cx, cy = 540, 170 + (1 - kc) * -200
+        cx, cy = 540, 330 + (1 - kc) * -260
         pts = [(cx - 190, cy + 90), (cx - 210, cy - 60), (cx - 110, cy + 10), (cx, cy - 100), (cx + 110, cy + 10),
                (cx + 210, cy - 60), (cx + 190, cy + 90)]
         L.poly(pts, fill=(250, 200, 60, 235), outline=WHITE, width=5, glow=(255, 200, 60), gw=40)
@@ -473,7 +473,9 @@ def s_ward(L: Layers, c):
     L.line([(vx - 600, 1900), (vx, vy), (vx + 600, 1900)], WHITE, 2, glow=th.neon, gw=8, ga=120)
     for k in range(4):
         x = vx + (k - 1.5) * 220
-        L.g.ellipse((x - 60, 300, x + 60, 360), fill=(255, 220, 200, 60))
+        L.d.line((x, 300, x, 470), fill=(120, 110, 120, 200), width=3)
+        L.d.ellipse((x - 26, 470, x + 26, 500), fill=(255, 235, 215, 230))
+        L.g.ellipse((x - 60, 450, x + 60, 520), fill=(255, 220, 200, 70))
     dust(L, c, 40, seed=29)
     return cam(c, 1.0, 1.12, cy=lerp(1100, 900, c.u), desat=0.4)
 
