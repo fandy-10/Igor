@@ -190,7 +190,7 @@ def tf(name):
     files = {"mont": "Montserrat_900Black.ttf", "mont8": "Montserrat_800ExtraBold.ttf",
              "monti": "Montserrat_900Black_Italic.ttf", "osw": "Oswald_700Bold.ttf",
              "osw6": "Oswald_600SemiBold.ttf", "cav": "Caveat_700Bold.ttf", "russo": "RussoOne_400Regular.ttf",
-             "jp": "IPAGothic_yome.ttf", "jps": "IPAGothic_sharingan.ttf"}
+             "jp": "IPAGothic_tanjiro.ttf", "jps": "IPAGothic_tanjiro.ttf"}
     return skia.Typeface.MakeFromFile(str(FONTS / files[name]))
 
 
