@@ -35,9 +35,12 @@ from PIL import Image  # noqa: E402
 
 import gfx  # noqa: E402
 import scenes  # noqa: E402
+import scenes2  # noqa: E402
 import sfx  # noqa: E402
 import tts  # noqa: E402
 import ui  # noqa: E402
+
+ALL_SCENES = {**scenes.SCENES, **scenes2.SCENES2}
 from gfx import FPS, H, W, Theme, clamp, lerp  # noqa: E402
 
 TEMP = ROOT / "temp"
@@ -224,7 +227,7 @@ def render_frame(i: int) -> np.ndarray:
     heat = S.ep.heat(T, S.tl, S.total) if hasattr(S.ep, "heat") else 0.4
     c = Ctx(T, i, sh, S.tl, S.theme, heat, S.total)
     L = gfx.Layers()
-    camd = scenes.SCENES[sh.scene](L, c) or {}
+    camd = ALL_SCENES[sh.scene](L, c) or {}
     img = gfx.compose(L, camd.get("glow", 1.0))
     if camd.get("blur", 0) > 0.3:
         img = gfx.blur_img(img, camd["blur"])
@@ -361,11 +364,14 @@ def main():
         a.end = b.start
     shots[-1].end = S.total
     for sh in shots:
-        if sh.scene not in scenes.SCENES:
-            raise SystemExit(f"Нет сцены «{sh.scene}». Есть: {', '.join(sorted(scenes.SCENES))}")
+        if sh.scene not in ALL_SCENES:
+            raise SystemExit(f"Нет сцены «{sh.scene}». Есть: {', '.join(sorted(ALL_SCENES))}")
     S.shots = shots
     S.hits = ep.hits(S.tl, shots) if hasattr(ep, "hits") else [(sh.start, 0.6) for sh in shots[1:]]
     S.cues = build_cues(words, S.tl.at(ep.CAPTIONS_FROM) if getattr(ep, "CAPTIONS_FROM", None) else 0.0)
+    for a_, b_ in getattr(ep, "CAPTIONS_HIDE", ()):   # участки без верхних субтитров (титульная карточка)
+        t0, t1 = S.tl.at(a_), S.tl.at(b_)
+        S.cues = [q for q in S.cues if not (t0 - 0.05 <= q.s < t1)]
     srt(S.cues, OUT / f"{name}.srt")
     nfr = int(S.total * FPS)
     log(f"длительность {S.total:.2f} с, кадров {nfr}, планов {len(shots)}, субтитров {len(S.cues)}")

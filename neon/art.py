@@ -710,3 +710,78 @@ def eye_ecu_skin(theme: Theme) -> Sprite:
     darken(col, blur(pores, 0.8), 0.5)
     rgb, alpha, glow, _ = compose_parts(w, h, [(full, col)], theme, outline_w=0)
     return Sprite(rgb, alpha, glow, anchors={"eye": (540, 520 + oy)})
+
+
+# =========================================================================== #
+# Кожа крупно (без глаза) и раскрытая ладонь — для эпизодов про кожные симптомы
+# =========================================================================== #
+@lru_cache(maxsize=2)
+def skin_closeup(theme: Theme) -> Sprite:
+    """Участок кожи на весь кадр: объём, поры, мелкие складки и пушковые волоски."""
+    w, h = 1080, 2000
+    cv = Canvas2x(w, h)
+    full = np.ones((h, w), np.float32)
+    skin = skin_color(theme)
+    col = shade(cv.mask(lambda d, s: d.ellipse((-500 * s, -400 * s, 1580 * s, 2400 * s), fill=255)), skin,
+                rim=theme.neon, ambient=0.40, key=0.85, tex=0.28, seed=71, spec=0.08, cool=(236, 230, 238))
+    rng = np.random.default_rng(3)
+    for _ in range(26):   # кожный рисунок: пологие складки
+        x, y = rng.uniform(-100, w + 100), rng.uniform(0, h)
+        a = rng.uniform(-0.5, 0.5)
+        pts = [(x + math.cos(a) * k * 90, y + math.sin(a) * k * 90 + rng.uniform(-6, 6)) for k in range(-4, 5)]
+        fold = blur(cv.mask(lambda d, s, pts=pts: d.line(scale_pts(catmull(pts, 4, closed=False), s), fill=255,
+                                                          width=int(3 * s))), 2.5)
+        darken(col, fold, 0.10)
+    pores = (rng.random((h, w)) > 0.982).astype(np.float32)
+    darken(col, blur(pores, 0.9), 0.45)
+    rgb, alpha, glow, _ = compose_parts(w, h, [(full, col)], theme, outline_w=0)
+    im = Image.fromarray(rgb.astype(np.uint8))
+    d = ImageDraw.Draw(im, "RGBA")
+    for _ in range(160):  # пушковые волоски
+        x, y = rng.uniform(0, w), rng.uniform(0, h)
+        a = rng.uniform(0.3, 1.2)
+        ln = rng.uniform(14, 34)
+        d.line([(x, y), (x + math.cos(a) * ln, y + math.sin(a) * ln)], fill=(70, 50, 44, 90), width=1)
+    return Sprite(np.asarray(im, np.float32), alpha, glow, anchors={"c": (540, 1000)})
+
+
+@lru_cache(maxsize=4)
+def palm_sprite(theme: Theme, side: int = 1) -> Sprite:
+    """Раскрытая ладонь (вид на ладонь), side=-1 — зеркальная (левая)."""
+    w, h = 900, 1300
+    cv = Canvas2x(w, h)
+    fingers = [((372, 640), (332, 300), 84), ((462, 612), (452, 232), 88), ((552, 626), (574, 276), 82),
+               ((630, 668), (690, 420), 70)]
+
+    def shape(d, s):
+        d.polygon(scale_pts(catmull([(360, 1300), (330, 1060), (300, 860), (318, 680), (420, 610), (560, 614),
+                                     (660, 660), (690, 820), (660, 1020), (610, 1300)], 8), s), fill=255)
+        for (x0, y0), (x1, y1), wd in fingers:
+            d.line(scale_pts([(x0, y0), (x1, y1)], s), fill=255, width=int(wd * s))
+            d.ellipse([v * s for v in ell(x1, y1, wd / 2, wd / 2)], fill=255)
+        d.line(scale_pts([(360, 930), (238, 790), (180, 660)], s), fill=255, width=int(96 * s), joint="curve")
+        d.ellipse([v * s for v in ell(180, 660, 48, 48)], fill=255)
+
+    m = cv.mask(shape)
+    skin = skin_color(theme, 1.05)
+    col = shade(m, skin, rim=theme.neon, rim_side=1, ambient=0.38, key=0.85, tex=0.16, seed=81, spec=0.06,
+                cool=(236, 230, 238))
+    # ладонные линии и сгибы пальцев
+    lines = [[(300, 820), (420, 790), (560, 800), (690, 840)], [(318, 890), (430, 900), (540, 940)],
+             [(330, 880), (380, 980), (420, 1100), (440, 1220)]]
+    for pts in lines:
+        ln = blur(cv.mask(lambda d, s, pts=pts: d.line(scale_pts(catmull(pts, 6, closed=False), s), fill=255,
+                                                         width=int(5 * s))), 2)
+        darken(col, ln, 0.35)
+    for (x0, y0), (x1, y1), wd in fingers:
+        for k in (0.35, 0.65):
+            cx_, cy_ = lerp(x0, x1, k), lerp(y0, y1, k)
+            cr = blur(cv.mask(lambda d, s, cx_=cx_, cy_=cy_, wd=wd: d.line(
+                scale_pts([(cx_ - wd * 0.35, cy_), (cx_ + wd * 0.35, cy_)], s), fill=255, width=int(3 * s))), 1.5)
+            darken(col, cr, 0.3)
+    spr = sprite_from(w, h, [(m, col)], theme, anchors={"palm": (490, 860), "thumb": (190, 680)},
+                      outline_w=3, glow_w=7)
+    if side < 0:
+        spr = Sprite(spr.rgb[:, ::-1].astype(np.float32), spr.alpha[:, ::-1], spr.glow[:, ::-1].astype(np.float32),
+                     anchors={k: (w - x, y) for k, (x, y) in spr.anchors.items()})
+    return spr
