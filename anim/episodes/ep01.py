@@ -204,7 +204,7 @@ def sound(mx, tl):
     fa = S["fall"]
     mx.add("fx", fa.start + 0.6, sfx.whoosh(0.5, 800, 2500, 0.15))
     mx.add("fx", fa.start + 0.9, sfx.whoosh(1.6, 2500, 200, 0.45))
-    mx.span("amb", fa.start + 1.1, fa.end, lambda d: sfx.wind(d, 0.35, gust_rate=0.6, bright=1500), fade=0.3)
+    mx.span("amb", fa.start + 1.1, fa.end, lambda d: sfx.wind(d, 0.18, gust_rate=0.6, bright=1500), fade=0.3)
     mx.span("music", fa.start + 1.5, fa.end, lambda d: sfx.choir([N("D3"), N("G#3")], d, 0.07), verb=0.7, fade=0.4)
     mx.add("music", fa.start + 1.55, sfx.boom(2.5, 60, 30, 0.4))
 

@@ -60,7 +60,7 @@ def _stand_wide(cv, c, t):
     st.put_sych(cv, T, 860, 1558, 1.55, -1, p, f, st.L_LANTERN, wind=(-0.5, 0), hold=st.jar_hold(T, 1.0, off=18))
     st.ash_layers(cv, T, wind=-40, fall=55)
     cv.restore()
-    return dict(bloom=1.0, contrast=1.1)
+    return dict(bloom=0.75, bloom_thr=0.7, contrast=1.1)
 
 
 def _stand_captain(cv, c, t, dur):
@@ -78,10 +78,11 @@ def _stand_captain(cv, c, t, dur):
     cast.lamplighter(cv, 520, 760 + 360 * 5.2, 5.2, T, Light(key=(0.8, -0.2), key_col="#ffc47a", amb="#1d1428",
                                                               rim="#ffd9a8", rim_dir=(-0.7, -0.7), shade=0.55,
                                                               rim_amt=0.9, key_amt=0.6),
-                     facing=1, captain=True, talk=tk, tilt=-0.05 + 0.04 * math.sin(T * 0.8), seed=9.0)
+                     facing=1, captain=True, talk=tk, tilt=-0.05 + 0.04 * math.sin(T * 0.8), seed=9.0,
+                     tint=(0.82, 0.8, 0.8))
     st.ash_layers(cv, T, wind=-40, fall=55, k=0.7)
     cv.restore()
-    return dict(bloom=1.0, contrast=1.12, sat=0.95)
+    return dict(bloom=0.55, bloom_thr=0.78, contrast=1.1, sat=0.95)
 
 
 def _stand_sych(cv, c, t, dur):
@@ -332,7 +333,7 @@ def partner(cv, c):
     sp.update(un=lerp(0.95, 1.3, show), en=lerp(1.95, 0.25, show), hand_n="open" if show > 0.5 else "relax",
               uf=0.9, ef=1.95, hand_f="relax")
     sxx = lerp(260, 360, step)
-    st.put_shadow(cv, T, sxx, 1650, 2.25, 1, sp, talk=c.talk("shadow"), grin=1.0, eyes=1.0, look=(0.4, 0.1),
+    st.put_shadow(cv, T, sxx, 1660, 2.5, 1, sp, talk=c.talk("shadow"), grin=1.0, eyes=1.0, look=(0.4, 0.1),
                   aura=1.0)
     # Сыч
     p = rig.idle(T, seed=1.5)
@@ -370,7 +371,7 @@ def jar_shot(cv, c):
                                                            jar_c[1] - 44))
     p.update(hand_n="grip", hand_f="grip", hn=-0.9, hf=-2.2)
     j = rig.Joints(rig.clamp_pose(rig.Pose(p)))
-    pl = st.Place(470, 1700, s, 1, 0.0)
+    pl = st.Place(390, 1480, s, 1, 0.0)
     jw = pl(jar_c)
     _alley_dark(cv, T, light=jw, power=min(1.6, power))
     f = st.sface(c, "smirk", look=(0.35, 0.75))
@@ -387,7 +388,7 @@ def jar_shot(cv, c):
         # дальняя рука на крышке — поверх банки
         if pop < 0.5:
             sych.draw_hand(cv2, j.Wf[0], j.Wf[1], j.hand_f_ang, "grip", pal, jL, far=True)
-    st.put_sych(cv, T, 470, 1700, s, 1, p, f, jL, wind=(-0.1, 0), ground=False,
+    st.put_sych(cv, T, 390, 1480, s, 1, p, f, jL, wind=(-0.1, 0), ground=False,
                 hold=dict(fn=hold_fn, behind=True))
     glow(cv, jw[0], jw[1], 500, "#ffc070", 0.25 * power)
     if pop > 0:
@@ -590,7 +591,7 @@ def damn(cv, c):
     if t > t_damn - 0.05:
         f.update(teeth=1.0, smile=0.4, sad=0.7, bn=0.9, bf=0.7)
     st.put_sych(cv, T, 470, 1560, 5.0, 1, p, f, st.L_EYE, wind=(-0.2, -0.1), ground=False,
-                hold=st.jar_hold(T, 0.6, lid=1.0))
+                hold=st.jar_hold(T, 0.6, lid=0.0))
     st.ash_layers(cv, T, wind=-15, fall=35, k=0.5, color="#c8c0c8")
     cv.restore()
     return dict(bloom=1.15, contrast=1.1)

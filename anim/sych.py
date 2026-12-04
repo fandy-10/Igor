@@ -14,7 +14,7 @@ import math
 
 import skia
 
-from core import (P, Light, add, capsule, circle, clamp, cmix, cmul, col, diff, ellipse, glow, lerp, mixp, moved,
+from core import (P, Light, add, inter, capsule, circle, clamp, cmix, cmul, col, diff, ellipse, glow, lerp, mixp, moved,
                   norm, path_spec, perp, poly, rad, rot, shaded, spline, sub, taper, length, vnoise, fbm, TAU)
 from rig import Joints
 
@@ -451,6 +451,28 @@ def draw_head(cv, j: Joints, f, pal, L: Light, t, wind=(-1, 0), detail=True):
         glow(cv, ear_c[0] - 3, ear_c[1] + 9.5, 4, "#ffffff", 0.25)
     if shadow:
         cv.drawPath(skull, P(pal["skin"]))
+
+    # --- шапка волос поверх макушки (линия роста волос, висок, затылок) ---
+    big = spline([(x * 1.07, y * 1.07 - 1.5) for x, y in out], k=1.0)
+    cap_pts = [(-48, -70), (50, -70), (48, -12), (lerp(24, 33, tq), -13), (lerp(14, 24, tq), -20),
+               (lerp(2, 12, tq), -23), (lerp(-8, 2, tq), -20), (lerp(-16, -6, tq), -13), (lerp(-24, -14, tq), -6),
+               (lerp(-27, -22, tq), 3), (lerp(-31, -30, tq), 18), (-48, 22)]
+    cap = inter(big, spline(cap_pts, k=0.6))
+    if shadow:
+        cv.drawPath(cap, P(pal["hair"]))
+    else:
+        shaded(cv, cap, pal["hair"], L, depth=8, rim_w=3, soft=3)
+        cv.save()
+        cv.clipPath(cap, skia.ClipOp.kIntersect, True)
+        for k in range(7):
+            a0 = math.radians(-150 + k * 26)
+            p0 = (math.sin(a0) * 10, -math.cos(a0) * 10 - 14)
+            p1 = (math.sin(a0) * 40, -math.cos(a0) * 40 - 6)
+            cv.drawPath(spline([p0, mixp(p0, p1, 0.5), p1], closed=False), P(pal["hair_hi"], 0.4, stroke=1.6))
+        # белая прядь — от макушки ко лбу
+        cv.drawPath(taper([(lerp(-6, 4, tq), -36), (lerp(2, 12, tq), -28), (lerp(6, 16, tq), -21)], [9, 8, 7]),
+                    P(pal["streak"], 0.95))
+        cv.restore()
 
     if not shadow and detail:
         # --- черты лица ---

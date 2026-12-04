@@ -205,11 +205,20 @@ def shadow_body(cv, j: Joints, t, L, wind=(0.0, 0.0), aura=1.0, alpha=1.0):
     if alpha <= 0.01:
         return
     # мягкая дымная аура
+    # холодный ореол — чтобы тьма читалась на тёмном фоне
+    halo = {k: "#3c4f9a" for k in SHADOW_PAL} | {"_shadow": True}
     pa = skia.Paint()
-    pa.setImageFilter(skia.ImageFilters.Blur(14.0, 14.0))
-    pa.setAlphaf(0.85 * aura * alpha)
+    pa.setImageFilter(skia.ImageFilters.Blur(16.0, 16.0))
+    pa.setAlphaf(clamp(0.75 * aura * alpha))
     cv.saveLayer(None, pa)
-    sych.draw(cv, j, sych.face(), L, t, pal=SHADOW_PAL, wind=wind, detail=False)
+    sych.draw(cv, j, sych.face(), L, t, pal=halo, wind=wind, detail=False)
+    cv.restore()
+    pa = skia.Paint()
+    pa.setImageFilter(skia.ImageFilters.Blur(5.0, 5.0))
+    pa.setAlphaf(clamp(0.6 * alpha))
+    cv.saveLayer(None, pa)
+    sych.draw(cv, j, sych.face(), L, t, pal={k: "#7d90d8" for k in SHADOW_PAL} | {"_shadow": True}, wind=wind,
+              detail=False)
     cv.restore()
     pa2 = skia.Paint()
     pa2.setAlphaf(alpha)

@@ -316,8 +316,8 @@ def _city_rich(cv, c, t, dur):
         y = 1180 - r * 0.2
         dome = path_spec([(x - r, y + r * 0.6, "s"), (x - r * 0.95, y), (x - r * 0.5, y - r * 0.75), (x, y - r * 0.95, "s"),
                           (x + r * 0.5, y - r * 0.75), (x + r * 0.95, y), (x + r, y + r * 0.6, "s")])
-        cv.drawPath(dome, P(shader=lin((x - r, y - r), (x + r, y + r), [(0, "#ffe7a0", 1), (0.45, "#d99a3c", 1),
-                                                                         (1, "#5a3010", 1)])))
+        cv.drawPath(dome, P(shader=lin((x - r, y - r), (x + r, y + r), [(0, "#f3cf7e", 1), (0.45, "#b07a2a", 1),
+                                                                         (1, "#3a1e0a", 1)])))
         cv.drawPath(poly([(x - 4, y - r * 0.95), (x, y - r * 1.5), (x + 4, y - r * 0.95)]), P("#e8b858"))
         glow(cv, x - r * 0.3, y - r * 0.5, r * 0.8, "#fff0c0", 0.25)
         cv.drawRect(skia.Rect.MakeLTRB(x - r, y + r * 0.6, x + r, 1500), P("#2a170e"))
@@ -362,7 +362,7 @@ def _city_rich(cv, c, t, dur):
     cast.lamplighter(cv, 60, 1720, 0.9, T, st.L_LANTERN, facing=1, seed=2.0)
     st.ash_layers(cv, T, wind=-20, fall=40, k=0.6, color="#d8b89a")
     cv.restore()
-    return dict(bloom=1.15, contrast=1.06, gain=(1.08, 0.98, 0.86), sat=1.12)
+    return dict(bloom=0.8, bloom_thr=0.72, contrast=1.06, gain=(1.05, 0.97, 0.88), sat=1.08)
 
 
 def _city_kopot(cv, c, t, dur):
@@ -390,7 +390,8 @@ def _city_kopot(cv, c, t, dur):
         x = 560 + math.cos(ang) * r.u(140, 300) + 60
         y = 1600 + math.sin(ang) * 50 + r.u(-10, 30)
         if 1540 < y:
-            world.crowd_figure(cv, x, y, r.u(1.0, 1.35), T, seed=i, lit=power, light_x=gx)
+            world.crowd_figure(cv, x, y, r.u(1.0, 1.35), T, seed=i, lit=min(1.0, power * 1.4), light_x=gx)
+    glow(cv, gx, gy, 900, "#ff9a3c", 0.18 * power)
     world.fog_band(cv, 1540, 220, T, color="#1c1b2a", alpha=0.6)
     st.ash_layers(cv, T, wind=-35, fall=55, color="#9a98aa")
     cv.restore()
@@ -438,7 +439,7 @@ def rule(cv, c):
     wl = lerp(0.18, 1.0, power)
     tint = (wl * 1.0, wl * 0.85, wl * 0.78)
     if power < 0.99:
-        tint = (lerp(0.2, tint[0], power), lerp(0.22, tint[1], power), lerp(0.34, tint[2], power))
+        tint = (lerp(0.3, tint[0], power), lerp(0.34, tint[1], power), lerp(0.52, tint[2], power))
     world.brick_wall(cv, -40, 0, 1120, 1480, tint=tint, seed=11)
     cv.drawRect(skia.Rect.MakeLTRB(-40, 1460, 1120, 1490), P("#0b0a10"))
     world.cobbles(cv, -40, 1480, 1120, H, tint=(tint[0] * 0.9, tint[1] * 0.9, tint[2]), seed=4, wet=0.5)
@@ -507,10 +508,11 @@ def rule(cv, c):
                       talk=smooth((t - t_hungry) / 0.2) * 0.8, grin=1.0, eyes=1.0, alpha=peel, look=(0.6, 0.2),
                       aura=1.2)
     # сам рабочий
-    st.put_worker(cv, T, wx, 1600, 2.1, facing, p, wf, WL if facing > 0 else WL)
+    wt = (lerp(0.5, 1.0, power), lerp(0.55, 1.0, power), lerp(0.75, 1.0, power))
+    st.put_worker(cv, T, wx, 1600, 2.1, facing, p, wf, WL, tint=wt)
     world.wall_lamp(cv, lamp[0], lamp[1], T, power=power, flicker=flick * (1 - dead))
     if dead > 0:
-        st.dark_overlay(cv, 0.35 * dead + 0.4 * lunge, "#02020a")
+        st.dark_overlay(cv, 0.15 * dead + 0.4 * lunge, "#02020a")
     st.ash_layers(cv, T, wind=-25, fall=45, k=0.5, color="#8a8696")
     cv.restore()
     _ = jw

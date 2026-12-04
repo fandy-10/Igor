@@ -334,6 +334,7 @@ def finish(mx: Mix, duck_env: np.ndarray | None = None, rate=100) -> np.ndarray:
         g = 1 - 0.55 * d
         mx.bus["music"] *= g[:, None]
         mx.bus["amb"] *= (1 - 0.35 * d)[:, None]
+    mx.bus["music"] *= 0.5
     dry = mx.bus["music"] + mx.bus["amb"] + mx.bus["fx"] + mx.bus["voice"]
     send = mx.bus["verb"] + mx.bus["music"] * 0.35 + mx.bus["fx"] * 0.12
     wet = np.zeros_like(dry)
