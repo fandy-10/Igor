@@ -440,7 +440,7 @@ def s_paresis(L: Layers, c):
         L.d.text((x, y), s, font=font("cap2", 40), fill=(30, 20, 20, 255), anchor="mm")
         L.circle((x, y - 44), 9, fill=(220, 30, 40), outline=WHITE, width=2)
     kc = ease_out_back(clamp(c.since(c.p.get("crown", "королём")) / 0.5)) if c.p.get("crown") else 0
-    if kc > 0:
+    if kc > 0.01:   # ease_out_back(0) даёт ~1e-16, без порога корона висела бы вверху всю сцену
         cx, cy = 540, 330 + (1 - kc) * -260
         pts = [(cx - 190, cy + 90), (cx - 210, cy - 60), (cx - 110, cy + 10), (cx, cy - 100), (cx + 110, cy + 10),
                (cx + 210, cy - 60), (cx + 190, cy + 90)]
@@ -473,9 +473,9 @@ def s_ward(L: Layers, c):
     L.line([(vx - 600, 1900), (vx, vy), (vx + 600, 1900)], WHITE, 2, glow=th.neon, gw=8, ga=120)
     for k in range(4):
         x = vx + (k - 1.5) * 220
-        L.d.line((x, 300, x, 470), fill=(120, 110, 120, 200), width=3)
-        L.d.ellipse((x - 26, 470, x + 26, 500), fill=(255, 235, 215, 230))
-        L.g.ellipse((x - 60, 450, x + 60, 520), fill=(255, 220, 200, 70))
+        L.d.line((x, 300, x, 600), fill=(120, 110, 120, 200), width=3)
+        L.d.ellipse((x - 26, 600, x + 26, 630), fill=(255, 235, 215, 230))
+        L.g.ellipse((x - 60, 580, x + 60, 650), fill=(255, 220, 200, 70))
     dust(L, c, 40, seed=29)
     return cam(c, 1.0, 1.12, cy=lerp(1100, 900, c.u), desat=0.4)
 
@@ -527,7 +527,7 @@ def s_mercury(L: Layers, c):
         L.circle((cx + (k - 1) * 14, y), 14, fill=(200, 204, 214), outline=WHITE, width=2)
     L.text((cx, 1000), "Hg", font("cap", 120), WHITE, anchor="mm", glow=th.neon, ga=200)
     sk = ease_out_back(ramp(c.t, 0.6, 1.0))
-    if sk > 0:
+    if sk > 0.01:
         x, y, s = 860, 560, 1.1 * sk
         L.circle((x, y - 10 * s), 70 * s, fill=(20, 10, 12), outline=WHITE, width=4, glow=th.neon, gw=20)
         for ex in (-26, 26):
