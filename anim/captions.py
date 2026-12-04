@@ -83,9 +83,15 @@ def _draw_cue(cv, c: Cue, T):
     st = ROLE_STYLE.get(c.role, ROLE_STYLE["sych"])
     f = font("Montserrat_900Black.ttf", SIZE)
     words = [w.upper() for w, _ in c.words]
-    space = SIZE * 0.28
+    space = SIZE * 0.3
     widths = [f.measureText(w) for w in words]
-    total = sum(widths) + space * (len(words) - 1)
+    active = 0
+    for k, (_, s) in enumerate(c.words):
+        if T >= s - 0.02:
+            active = k
+    POP = 0.1
+    slots = [w * (1 + POP) if k == active else w for k, w in enumerate(widths)]
+    total = sum(slots) + space * (len(words) - 1)
     scale = min(1.0, (W - 120) / max(1.0, total))
     age = T - c.s
     a_in = smooth(age / 0.12)
@@ -95,22 +101,18 @@ def _draw_cue(cv, c: Cue, T):
     cv.translate(W / 2, Y + (1 - a_in) * 18)
     cv.scale(scale, scale)
     xx = -total / 2
-    active = 0
-    for k, (_, s) in enumerate(c.words):
-        if T >= s - 0.02:
-            active = k
     for k, w in enumerate(words):
         is_act = k == active
         pop = back_out(clamp((T - c.words[k][1]) / 0.16)) if is_act else 1.0
-        sc = 1.0 + (0.12 * (1 - abs(pop - 1)) if is_act else 0.0)
-        cx = xx + widths[k] / 2
+        sc = 1.0 + (POP * clamp(pop, 0, 1.15) if is_act else 0.0)
+        cx = xx + slots[k] / 2
         cv.save()
         cv.translate(cx, 0)
         cv.scale(sc, sc)
         col = st["hi"] if is_act else st["base"]
         draw_text(cv, w, 0, 0, f, c=col, a=alpha, stroke=SIZE * 0.16, stroke_c="#07060a", shadow=10)
         cv.restore()
-        xx += widths[k] + space
+        xx += slots[k] + space
     cv.restore()
 
 

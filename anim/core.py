@@ -290,7 +290,9 @@ def circle(x, y, r) -> skia.Path:
 def ellipse(x, y, rx, ry, a=0.0) -> skia.Path:
     p = skia.Path.Oval(skia.Rect.MakeLTRB(x - rx, y - ry, x + rx, y + ry))
     if a:
-        p.transform(skia.Matrix.RotateRad(a, skia.Point(x, y)))
+        m = skia.Matrix()
+        m.setRotate(math.degrees(a), x, y)
+        p.transform(m)
     return p
 
 

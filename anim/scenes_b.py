@@ -162,54 +162,59 @@ def _fall_edge(cv, c, t, dur):
 
 
 def _fall_pov(cv, c, t, dur):
+    """Взгляд Сыча снизу во время падения: узкая щель неба между стенами, над краем — маски."""
     T = c.T
     k = ease_out(clamp(t / dur), 2.0)
-    zz = lerp(1.0, 0.45, k)
-    cx, cy = 540, 640
+    zz = lerp(1.05, 0.5, k)
+    cx, cy = 540, 560
     cv.drawPaint(P("#020206"))
     cv.save()
     _zoom(cv, zz, cx, cy)
-    cv.rotate(4 * math.sin(t * 0.8))
-    # небо в проёме
-    sky_r = skia.Rect.MakeLTRB(160, 120, 920, 760)
+    cv.translate(cx, cy)
+    cv.rotate(5 * math.sin(t * 0.7) + 3 * t)
+    cv.translate(-cx, -cy)
+    top, bot = 140, 900
+    lx0, rx0 = 300, 780
+    sky_p = poly([(lx0, top), (rx0, top), (rx0, bot), (lx0, bot)])
     cv.save()
-    cv.clipRect(sky_r)
-    world.sky(cv, T, glow_y=900, warm=0.6)
-    world.dead_sun(cv, 600, 330, 160, T)
-    # маски Фонарщиков склонились над краем (головой вниз к нам)
-    tk = c.talk("captain")
-    for i, (x, s, cap) in enumerate(((360, 1.25, False), (540, 1.45, True), (730, 1.2, False))):
-        cv.save()
-        cv.translate(x, 200)
-        cv.rotate(180)
-        cast.lamplighter(cv, 0, -130 + 360 * s, s, T, st.L_LANTERN, facing=1 if i != 2 else -1, captain=cap,
-                         talk=tk if cap else 0.0, tilt=0.25 * (1 if i < 1 else -1), seed=i * 1.9)
-        cv.restore()
+    cv.clipPath(sky_p, skia.ClipOp.kIntersect, True)
+    world.sky(cv, T, glow_y=1100, warm=0.5)
+    world.dead_sun(cv, 560, 620, 150, T)
+    st.ash_layers(cv, T, wind=0, fall=-40, k=0.5, front=False)
     cv.restore()
-    # стены колодца переулка (перспектива)
-    tint = (0.35, 0.33, 0.42)
+    # стены колодца: две плоскости, уходящие к краям кадра
+    tint = (0.55, 0.5, 0.62)
     for side in (-1, 1):
-        if side < 0:
-            quad = [(-600, -400), (160, 120), (160, 760), (-600, 2400)]
-        else:
-            quad = [(1680, -400), (920, 120), (920, 760), (1680, 2400)]
-        path = poly(quad)
+        ex = lx0 if side < 0 else rx0
+        far = -900 if side < 0 else 1980
+        quad = poly([(ex, top - 40), (far, top - 900), (far, bot + 1400), (ex, bot + 40)])
         cv.save()
-        cv.clipPath(path, skia.ClipOp.kIntersect, True)
-        world.brick_wall(cv, -700, -500, 1800, 2500, tint=tint, seed=7 + side, bw=90, bh=36)
-        cv.drawPath(path, P(shader=lin((540, 440), (540 + side * 900, 440), [(0, "#000000", 0.0),
-                                                                             (1, "#000000", 0.85)])))
+        cv.clipPath(quad, skia.ClipOp.kIntersect, True)
+        world.brick_wall(cv, -900, -800, 1980, 2400, tint=tint, seed=7 + side, bw=80, bh=32)
+        cv.drawPaint(P(shader=lin((ex, 0), (ex + side * 700, 0), [(0, "#000000", 0.25), (1, "#000000", 0.92)])))
         r = Rng(20 + side)
-        for i in range(8):
-            wx = 540 + side * r.u(420, 900)
-            wy = r.u(-200, 1900)
-            cv.drawRect(skia.Rect.MakeXYWH(wx, wy, 40, 60), P("#ffb066", 0.35 * r.u(0.3, 1)))
+        for i in range(7):
+            wx = ex + side * r.u(120, 650)
+            wy = r.u(-300, 1700)
+            cv.drawRect(skia.Rect.MakeXYWH(wx - 22, wy - 32, 44, 64), P("#ffb066", 0.55 * r.u(0.4, 1)))
+            glow(cv, wx, wy, 90, "#ff9a40", 0.15)
         cv.restore()
-    for edge in ((160, 120, 920, 120), (160, 760, 920, 760)):
-        cv.drawPath(poly([(edge[0], edge[1]), (edge[2], edge[3])], closed=False), P("#000000", 0.9, stroke=8))
-    cv.drawRect(skia.Rect.MakeLTRB(-600, 760, 1680, 2600), P("#020206"))
+        cv.drawPath(poly([(ex, top - 40), (ex, bot + 40)], closed=False), P("#000000", 0.9, stroke=10))
+    # маски над краем крыши (головы свешиваются к нам)
+    tk = c.talk("captain")
+    for i, (x, s, cap) in enumerate(((400, 1.9, False), (540, 2.3, True), (690, 1.8, False))):
+        cv.save()
+        cv.clipRect(skia.Rect.MakeLTRB(lx0 - 60, top, rx0 + 60, bot))
+        cv.translate(x, top)
+        cv.rotate(180 + (i - 1) * 12)
+        cast.lamplighter(cv, 0, 315 * s, s, T, st.L_LANTERN,
+                         facing=1 if i != 2 else -1, captain=cap, talk=tk if cap else 0.0,
+                         tilt=0.15 * (1 - i), seed=i * 1.9, lantern_on=0.0)
+        cv.restore()
+    # край крыши — тёмная полоса
+    cv.drawRect(skia.Rect.MakeLTRB(lx0 - 40, top - 30, rx0 + 40, top + 6), P("#0b0910"))
     cv.restore()
-    # пепел летит на нас
+    # пепел летит навстречу
     r = Rng(31)
     for i in range(60):
         ph = (t * r.u(0.4, 0.9) + r.u()) % 1.0
@@ -217,11 +222,15 @@ def _fall_pov(cv, c, t, dur):
         rr = 40 + ph ** 2 * 1300
         x, y = cx + math.cos(ang) * rr, cy + math.sin(ang) * rr * 1.2
         cv.drawCircle(x, y, 1 + ph * 6, P("#b4aeb8", 0.6 * ph, blur=ph * 3))
-    # шарф Сыча хлопает снизу кадра
-    pts = sych.cloth_chain((560, H + 30), 9, 55, (0.0, -1.4), T, seed=2.0, flutter=0.5, base_dir=(0.1, -1.0))
+    # рука Сыча с банкой снизу кадра — единственный свет внизу
     pal = sych.make_pal()
-    sych.draw_scarf_tail(cv, pts, pal, st.L_LANTERN, 60, 44)
-    return dict(bloom=1.0, contrast=1.1, fade=0.0)
+    bx, by = 600 + 30 * math.sin(T * 3), 1700 + 20 * math.sin(T * 2.3)
+    glow(cv, bx, by, 700, "#ff9a3c", 0.3)
+    cv.drawPath(spline([(bx + 160, H + 80), (bx + 90, by + 160), (bx + 20, by + 60)], closed=False),
+                P(pal["coat"], 1, stroke=130))
+    world.jar(cv, bx, by, 4.0, T, 1.0)
+    sych.draw_hand(cv, bx + 60, by + 70, math.pi * 0.75, "grip", pal, st.L_JAR, s=5.0)
+    return dict(bloom=1.0, contrast=1.1)
 
 
 # =========================================================================== #

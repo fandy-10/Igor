@@ -131,7 +131,10 @@ def bell(freq, dur=2.5, amp=0.2, bright=1.0):
 
 
 def music_box(freq, amp=0.18):
-    return bell(freq, 2.2, amp, bright=1.3) + 0.3 * bell(freq * 2, 1.2, amp * 0.5)
+    x = bell(freq, 2.2, amp, bright=1.3)
+    y = bell(freq * 2, 1.2, amp * 0.5)
+    x[: len(y)] += 0.3 * y
+    return x
 
 
 def boom(dur=3.0, f0=110, f1=30, amp=0.9, noise_amt=0.35):

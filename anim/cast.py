@@ -334,20 +334,24 @@ def spark(cv, x, y, r, t, talk=0.0, mood="scared", look=(0.0, 0.0), power=1.0, b
     # ореол и лучи
     glow(cv, x, y, r * 16, "#ff8a2a", 0.28 * pw)
     glow(cv, x, y, r * 7, "#ffb04a", 0.5 * pw)
-    for k in range(14):
-        a = k / 14 * TAU + t * 0.25 + 0.15 * math.sin(t * 1.3 + k)
-        ln = r * (2.2 + 0.9 * math.sin(t * 3.1 + k * 2.3))
-        p0 = (x + math.cos(a) * r * 1.05, y + math.sin(a) * r * 1.05)
+    # тонкие лучи короны (много, мягкие, медленно вращаются)
+    for k in range(28):
+        a = k / 28 * TAU + t * 0.12 + 0.06 * math.sin(t * 1.3 + k)
+        ln = r * (0.7 + 0.9 * (0.5 + 0.5 * math.sin(t * 2.1 + k * 2.7)) * (1.0 if k % 2 else 0.55))
+        p0 = (x + math.cos(a) * r * 1.02, y + math.sin(a) * r * 1.02)
         p1 = (x + math.cos(a) * (r + ln), y + math.sin(a) * (r + ln))
-        cv.drawPath(taper([p0, mixp(p0, p1, 0.5), p1], [r * 0.32, r * 0.18, 0.5]), P("#ffd27a", 0.35 * pw, blend="add",
-                                                                                         blur=2))
-    # языки пламени-«волосы»
-    for k in range(9):
-        a = -math.pi / 2 + (k - 4) * 0.33 + 0.1 * math.sin(t * 4 + k)
-        ln = r * (0.9 + 0.5 * (1 - abs(k - 4) / 4)) * (0.85 + 0.15 * math.sin(t * 9 + k * 1.7))
-        p0 = (x + math.cos(a) * r * 0.8, y + math.sin(a) * r * 0.8)
-        tip = (x + math.cos(a) * (r + ln) + 4 * math.sin(t * 6 + k), y + math.sin(a) * (r + ln))
-        cv.drawPath(taper([p0, mixp(p0, tip, 0.5), tip], [r * 0.5, r * 0.32, 0.5]), P("#ffcf66", 0.9 * pw))
+        cv.drawPath(taper([p0, mixp(p0, p1, 0.5), p1], [r * 0.09, r * 0.05, 0.3]),
+                    P("#ffe2a0", 0.22 * pw, blend="add", blur=max(1.0, r * 0.03)))
+    # языки пламени-«чуб»: изогнутые, двухцветные
+    for k in range(7):
+        a = -math.pi / 2 + (k - 3) * 0.32 + 0.08 * math.sin(t * 3.3 + k)
+        ln = r * (0.45 + 0.35 * (1 - abs(k - 3) / 3)) * (0.85 + 0.15 * math.sin(t * 8 + k * 1.7))
+        p0 = (x + math.cos(a) * r * 0.82, y + math.sin(a) * r * 0.82)
+        bend = r * 0.18 * math.sin(t * 5 + k * 1.3)
+        mid = (x + math.cos(a) * (r + ln * 0.45) - math.sin(a) * bend, y + math.sin(a) * (r + ln * 0.45))
+        tip = (x + math.cos(a) * (r + ln) + bend * 1.4, y + math.sin(a) * (r + ln))
+        cv.drawPath(taper([p0, mid, tip], [r * 0.34, r * 0.2, 0.4]), P("#ffb347", 0.85 * pw, blur=max(1.0, r * 0.02)))
+        cv.drawPath(taper([p0, mid, tip], [r * 0.16, r * 0.08, 0.2]), P("#fff3c4", 0.9 * pw))
     body = circle(x, y, r)
     cv.drawPath(body, P("#ffffff", shader=rad((x - r * 0.25, y - r * 0.3), r * 1.2,
                                               [(0, "#fffef5", 1), (0.55, "#ffe39a", 1), (1, "#ffad3d", 1)])))
@@ -363,7 +367,7 @@ def spark(cv, x, y, r, t, talk=0.0, mood="scared", look=(0.0, 0.0), power=1.0, b
             cv.drawCircle(ex - r * 0.05, ey + eh * 0.35, r * 0.035, P("#ffffff", 0.7))
         # бровки домиком
         if mood in ("scared", "sad"):
-            cv.drawPath(poly([(ex - sx * r * 0.18, ey - eh - r * 0.12), (ex + sx * r * 0.14, ey - eh - r * 0.2)],
+            cv.drawPath(poly([(ex - sx * r * 0.16, ey - eh - r * 0.2), (ex + sx * r * 0.16, ey - eh - r * 0.1)],
                              closed=False), P("#7a3410", 0.9, stroke=max(1.0, r * 0.06)))
     # щёчки
     for sx in (-1, 1):
@@ -372,6 +376,7 @@ def spark(cv, x, y, r, t, talk=0.0, mood="scared", look=(0.0, 0.0), power=1.0, b
     if mo > 0.05:
         cv.drawPath(ellipse(x, y + r * 0.42, r * 0.11 + mo * r * 0.05, r * 0.04 + mo * r * 0.14), P("#7a2a08"))
     else:
-        cv.drawPath(spline([(x - r * 0.12, y + r * 0.45), (x, y + r * 0.40), (x + r * 0.12, y + r * 0.45)],
+        my = r * (0.40 if mood == "sad" else 0.52)
+        cv.drawPath(spline([(x - r * 0.12, y + r * 0.45), (x, y + my), (x + r * 0.12, y + r * 0.45)],
                            closed=False), P("#7a2a08", 1, stroke=max(1.0, r * 0.05)))
     _ = smooth
