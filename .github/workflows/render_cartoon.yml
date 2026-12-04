@@ -1,11 +1,13 @@
 name: Render cartoon
 
 # Мультик «Что если пердеть жене в лицо каждую ночь» (cartoon/).
-# Собирается сам при пуше изменений в cartoon/ (в любую ветку) или вручную.
+# Собирается сам при пуше изменений в cartoon/ или voice/cartoon/ (в любую ветку) или вручную.
+# Озвучка берётся из voice/cartoon/<id>.mp3 (ElevenLabs), id реплик — в cartoon/story.py.
 on:
   push:
     paths:
       - "cartoon/**"
+      - "voice/cartoon/**"
       - ".github/workflows/render_cartoon.yml"
   workflow_dispatch:
     inputs:

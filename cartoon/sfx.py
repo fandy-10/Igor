@@ -279,6 +279,82 @@ def crickets(d: float, seed: int = 11) -> np.ndarray:
     return _norm(out * 0.5 + room * 0.2, 0.3)
 
 
+def smack(d: float = 2.0, seed: int = 21) -> np.ndarray:
+    """Причмокивание: влажные «чмок» губами в такт рту (~2.7 раза в секунду) и довольное «м-м»."""
+    rng = np.random.default_rng(seed)
+    out = np.zeros(_n(d))
+    rate = 8.5 / math.pi
+    i = 0
+    while True:
+        st = (i + 0.5) / rate + 0.03 * rng.standard_normal()
+        if st > d - 0.1:
+            break
+        t = _t(0.07)
+        click = bandpass(rng.standard_normal(len(t)), 900, 5200) * np.exp(-t * 90)
+        f = 700 + 900 * rng.random()
+        tone = np.sin(2 * math.pi * f * t * (1 + 2.5 * t)) * np.exp(-t * 70) * 0.6
+        wet = bandpass(rng.standard_normal(len(t)), 2500, 9000) * np.exp(-((t - 0.02) / 0.012) ** 2) * 0.5
+        x = click + tone + wet
+        s = _n(max(0.0, st))
+        out[s:s + len(x)] += x[: len(out) - s] * (0.8 + 0.4 * rng.random())
+        i += 1
+    t = _t(d)
+    hum = sum((0.5 ** k) * np.sin(2 * math.pi * 185 * (k + 1) * t) for k in range(4))
+    hum = lowpass(hum, 500) * (0.5 + 0.5 * np.sin(2 * math.pi * 0.7 * t)) * np.sin(np.pi * t / d) * 0.18
+    return _norm(_fade(out + hum, 0.01, 0.1), 0.5)
+
+
+def slurp(seed: int = 22) -> np.ndarray:
+    rng = np.random.default_rng(seed)
+    d = 0.55
+    t = _t(d)
+    x = rng.standard_normal(len(t))
+    lo, hi = bandpass(x, 600, 1500), bandpass(x, 1500, 4200)
+    k = t / d
+    gurgle = 0.6 + 0.4 * np.sin(2 * math.pi * 28 * t)
+    y = (lo * (1 - k) + hi * k) * np.sin(np.pi * k) ** 1.5 * gurgle
+    return _norm(y, 0.35)
+
+
+def plip() -> np.ndarray:
+    """Капля слюны."""
+    t = _t(0.12)
+    f = 500 + 1600 * (t / 0.12) ** 0.6
+    x = np.sin(np.cumsum(2 * math.pi * f / SR)) * np.exp(-t * 40)
+    return _norm(_fade(x, 0.002, 0.02), 0.4)
+
+
+def creak(seed: int = 23, d: float = 0.6) -> np.ndarray:
+    """Скрип кровати: «stick-slip» щелчки с плавающей частотой."""
+    rng = np.random.default_rng(seed)
+    t = _t(d)
+    f = 45 + 30 * np.sin(np.pi * t / d) + 6 * _smooth_noise(rng, len(t), 6)
+    ph = np.cumsum(f / SR)
+    pulses = (np.diff(np.floor(ph), prepend=0) > 0).astype(float)
+    ring = np.exp(-np.arange(int(0.012 * SR)) / (0.002 * SR))
+    x = np.convolve(pulses, ring)[: len(t)]
+    x = bandpass(x, 400, 2600) + 0.3 * bandpass(x, 2600, 5000)
+    return _norm(_fade(x * np.sin(np.pi * t / d) ** 0.5, 0.01, 0.08), 0.4)
+
+
+def tiptoe(seed: int = 24) -> np.ndarray:
+    """Тихий шажок на цыпочках."""
+    rng = np.random.default_rng(seed)
+    t = _t(0.06)
+    x = lowpass(rng.standard_normal(len(t)), 1800) * np.exp(-t * 90)
+    x += 0.3 * np.sin(2 * math.pi * (820 + 120 * rng.random()) * t) * np.exp(-t * 120)
+    return _norm(x, 0.3)
+
+
+def thud(seed: int = 25) -> np.ndarray:
+    """Тело падает на пол."""
+    rng = np.random.default_rng(seed)
+    t = _t(0.5)
+    body = np.sin(2 * math.pi * (55 + 40 * np.exp(-t * 20)) * t) * np.exp(-t * 9)
+    noise = lowpass(rng.standard_normal(len(t)), 600) * np.exp(-t * 18) * 1.5
+    return _norm(body + noise, 0.9)
+
+
 def midi(m: float) -> float:
     return 440.0 * 2 ** ((m - 69) / 12)
 
@@ -355,4 +431,10 @@ SFX = {
     "ticks": ticks,
     "sneak": sneak,
     "gulp": gulp,
+    "smack": smack,
+    "slurp": slurp,
+    "plip": plip,
+    "creak": creak,
+    "tiptoe": tiptoe,
+    "thud": thud,
 }

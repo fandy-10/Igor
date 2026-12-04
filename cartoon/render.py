@@ -2,8 +2,12 @@
 """
 Рендер мультика «Что если пердеть жене в лицо каждую ночь» (9:16, 30 fps).
 
-  python cartoon/render.py                          # озвучка ElevenLabs -> output/cartoon.mp4
+  python cartoon/render.py                          # озвучка из voice/cartoon/<id>.mp3 -> output/cartoon.mp4
   python cartoon/render.py --silent                 # без озвучки (тайминги по длине текста)
+
+Озвучка сгенерирована в ElevenLabs и лежит в voice/cartoon/<id реплики>.mp3 (id — в story.py).
+Если файла нет: при ELEVENLABS_API_KEY с правом text_to_speech реплика синтезируется через API,
+иначе остаётся без голоса (длительность по длине текста, субтитры и рот всё равно идут).
   python cartoon/render.py --silent --stills 5,31   # только PNG-кадры для проверки рисовки
 
 Запускается в GitHub Actions (.github/workflows/render_cartoon.yml).
@@ -28,6 +32,7 @@ HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 
 import art  # noqa: E402
+import rig  # noqa: E402
 import sfx  # noqa: E402
 import story  # noqa: E402
 import tts  # noqa: E402
@@ -35,14 +40,13 @@ import tts  # noqa: E402
 ROOT = HERE.parent
 TEMP = ROOT / "temp" / "cartoon"
 SR = sfx.SR
+VOICE_DIR = ROOT / "voice" / "cartoon"
 LEAD = 0.08            # тишина перед репликой внутри бита
 
-NUM_DEFAULT = dict(cx=360.0, cy=600.0, zoom=1.12, h_aim=0.0, belly=0.0, meter=0.0, lamp=0.0,
-                   wall=0.0, pin=0.0, beans=0.0)
-# время плавного перехода (с): камера и шкала — неторопливо
-NUM_TRANS = dict(cx=1.4, cy=1.4, zoom=1.4, h_aim=0.7, belly=1.0, meter=2.6, lamp=0.8,
-                 wall=0.0, pin=0.0, beans=0.0)
-DISC_DEFAULT = dict(w="sleep", h="sleep", clock="23:47")
+NUM_DEFAULT = dict(belly=0.0, meter=0.0, lamp=0.0, pin=0.0, drool=0.0, wet=0.0)
+# время плавного перехода (с): шкала — неторопливо, слюна течёт постепенно
+NUM_TRANS = dict(belly=1.0, meter=2.6, lamp=0.8, pin=0.0, drool=1.1, wet=1.6)
+DISC_DEFAULT = dict(set="bed", hp="bed_sleep", wp="lie", w="sleep", h="sleep", cam="wide", clock="23:47")
 
 FART_GAIN = {"classic": 0.9, "big": 1.0, "slow": 0.55, "squeak": 0.75, "long": 0.95, "epic": 1.0}
 
@@ -57,14 +61,15 @@ def ease(x: float) -> float:
 
 
 def est_duration(text: str) -> float:
-    return max(1.0, len(tts.strip_tags(text)) * 0.068 + 0.35)
+    return max(1.0, len(tts.strip_tags(text)) * 0.075 + 0.45)
 
 
 # --------------------------------------------------------------------------- #
 # Таймлайн
 # --------------------------------------------------------------------------- #
 class Frame:
-    __slots__ = ("t", "v", "d", "since", "talk", "ev", "shake", "black", "blow", "jiggle", "clock", "sub")
+    __slots__ = ("t", "v", "d", "since", "prev", "psince", "snap", "talk", "ev", "shake", "black", "blow",
+                 "jiggle", "clock", "sub")
 
     def events_of(self, name):
         return self.ev.get(name, ())
@@ -81,7 +86,8 @@ class Timeline:
                 a = audio.get(i)
                 d = len(a) / SR if a is not None else est_duration(b.text)
                 st = t + LEAD
-                self.lines.append(dict(start=st, end=st + d, role=b.role, text=tts.strip_tags(b.text), audio=a))
+                self.lines.append(dict(start=st, end=st + d, role=b.role, text=tts.strip_tags(b.text), audio=a,
+                                       id=b.id))
                 dur = LEAD + d + b.pause
             else:
                 dur = b.dur
@@ -94,7 +100,7 @@ class Timeline:
                     tr = 0.0 if (b.cut and k != "meter") else NUM_TRANS[k]
                     self.kf[k].append((ts, float(v), tr))
                 elif k in DISC_DEFAULT:
-                    self.dk[k].append((ts, v))
+                    self.dk[k].append((ts, v, b.snap))
                 else:
                     raise KeyError(f"Неизвестный параметр сцены: {k}")
             for fx in b.fx:
@@ -104,7 +110,7 @@ class Timeline:
                 if ev["name"] == "pin_fly":
                     self.kf["pin"].append((ev["t"], 0.0, 0.0))
                 if ev["name"] == "clock_run":
-                    self.dk["clock"].append((ev["t"] + ev["dur"], ev["to"]))
+                    self.dk["clock"].append((ev["t"] + ev["dur"], ev["to"], False))
             t += dur
         self.total = t + 0.2
         for k in self.kf:
@@ -136,14 +142,25 @@ class Timeline:
         return a + (b - a) * ease((t - kt) / d)
 
     def disc(self, key, t):
-        v, since, last = DISC_DEFAULT[key], 0.0, None
-        for kt, val in self.dk[key]:
+        """-> (значение, когда установлено, предыдущее значение, когда установлено оно, склейка?)"""
+        v, since, prev, psince, snap = DISC_DEFAULT[key], 0.0, None, 0.0, True
+        for kt, val, sn in self.dk[key]:
             if kt > t:
                 break
-            if val != last:
-                since = kt
-            v = last = val
-        return v, since
+            if val != v:
+                prev, psince = v, since
+                v, since, snap = val, kt, sn
+        return v, since, prev, psince, snap
+
+    def segments(self, key):
+        """Отрезки (начало, конец, значение) дискретного ключа."""
+        out, cur, st = [], DISC_DEFAULT[key], 0.0
+        for kt, val, _ in self.dk[key]:
+            if val != cur:
+                out.append((st, kt, cur))
+                cur, st = val, kt
+        out.append((st, self.total, cur))
+        return out
 
     # --- озвучка -> движение рта ---
     def _talk_env(self, silent):
@@ -173,9 +190,9 @@ class Timeline:
         f = Frame()
         f.t = t
         f.v = {k: self.num(k, t) for k in NUM_DEFAULT}
-        f.d, f.since = {}, {}
+        f.d, f.since, f.prev, f.psince, f.snap = {}, {}, {}, {}, {}
         for k in DISC_DEFAULT:
-            f.d[k], f.since[k] = self.disc(k, t)
+            f.d[k], f.since[k], f.prev[k], f.psince[k], f.snap[k] = self.disc(k, t)
         i = min(int(t * 100), len(self.env["W"]) - 1)
         f.talk = {r: float(self.env[r][i]) for r in self.env}
         f.ev = self.by_name
@@ -233,6 +250,39 @@ class Timeline:
 
 
 # --------------------------------------------------------------------------- #
+# Озвучка
+# --------------------------------------------------------------------------- #
+def decode(path: Path) -> np.ndarray:
+    r = subprocess.run(["ffmpeg", "-v", "error", "-i", str(path), "-f", "f32le", "-ac", "1", "-ar", str(SR), "-"],
+                       capture_output=True, check=True)
+    return tts.trim(np.frombuffer(r.stdout, np.float32).astype(np.float64))
+
+
+def load_voices(beats, model) -> dict:
+    audio, missing = {}, []
+    for i, b in enumerate(beats):
+        if not b.role:
+            continue
+        path = next((VOICE_DIR / f"{b.id}{ext}" for ext in (".mp3", ".wav", ".m4a")
+                     if (VOICE_DIR / f"{b.id}{ext}").exists()), None)
+        if path:
+            audio[i] = decode(path)
+        else:
+            missing.append(i)
+    log(f"Озвучка из {VOICE_DIR.relative_to(ROOT)}: {len(audio)} реплик, нет файлов: "
+        f"{', '.join(beats[i].id for i in missing) or '—'}")
+    if missing and os.environ.get("ELEVENLABS_API_KEY"):
+        sp = tts.Speaker(model)
+        for i in missing:
+            try:
+                audio[i] = sp.say(beats[i].role, beats[i].text)
+            except Exception as e:  # ключ без права text_to_speech и т. п.: остаёмся без голоса
+                log(f"API ElevenLabs недоступен ({type(e).__name__}: {str(e)[:160]}); недостающие реплики без голоса")
+                break
+    return audio
+
+
+# --------------------------------------------------------------------------- #
 # Звук
 # --------------------------------------------------------------------------- #
 def place(buf, snd, t, gain=1.0):
@@ -261,9 +311,12 @@ def mix_audio(tl: Timeline) -> np.ndarray:
             place(fxb, sfx.fart(ev["kind"], seed=int(t * 7) + 1), t, FART_GAIN[ev["kind"]])
         elif name == "sfx":
             place(fxb, sfx.SFX[ev["sound"]](), t, ev.get("gain", 0.8))
-        elif name == "pillow_hit":
-            place(fxb, sfx.whoosh(8, 0.4), t, 0.6)
-            place(fxb, sfx.thump(), t + 0.4, 1.0)
+        elif name == "pillow":
+            place(fxb, sfx.whoosh(8, 0.35), t + 0.15, 0.7)
+            place(fxb, sfx.thump(), t + 0.5, 1.0)
+        elif name == "smack":
+            place(fxb, sfx.smack(ev["dur"], seed=int(t * 3) + 2), t, 0.9)
+            place(fxb, sfx.slurp(int(t) + 5), t + ev["dur"] * 0.55, 0.45)
         elif name == "card":
             place(fxb, sfx.bell(sfx.midi(81), 1.6, 2.4), t + 0.1, 0.12)
             place(fxb, sfx.bell(sfx.midi(88), 1.6, 2.4), t + 0.25, 0.1)
@@ -272,11 +325,20 @@ def mix_audio(tl: Timeline) -> np.ndarray:
             place(fxb, sfx.boing(), t + 0.3, 0.35)
         elif name == "pin_fly":
             pass
+    # шаги на цыпочках: щелчок каждый раз, когда стопа встаёт на пол
+    for kt, end, val in tl.segments("hp"):
+        if val != "sneak_walk":
+            continue
+        last = -1
+        for lt in np.arange(0.0, min(end - kt, rig.WALK_DUR), 0.005):
+            x = rig.husband_pose("sneak_walk", float(lt))["x"]
+            step = int(abs(x - rig.WALK_X0) / rig.STRIDE)
+            if step != last:
+                place(fxb, sfx.tiptoe(step + int(kt)), kt + lt, 0.5)
+                last = step
     # храп мужа, пока он спит
     snore_src = sfx.snore(tl.total + 1)
-    hs = tl.dk["h"]
-    for j, (kt, val) in enumerate(hs):
-        end = hs[j + 1][0] if j + 1 < len(hs) else tl.total
+    for kt, end, val in tl.segments("h"):
         if val == "sleep" and end - kt > 1.0:
             s0, s1 = int(kt * SR), int(end * SR)
             seg = snore_src[s0:s1].copy()
@@ -285,7 +347,11 @@ def mix_audio(tl: Timeline) -> np.ndarray:
                 seg[:ramp] *= np.linspace(0, 1, ramp)
                 seg[-ramp:] *= np.linspace(1, 0, ramp)
             place(amb, seg, kt, 0.55)
-    amb += fit(sfx.crickets(tl.total + 0.5), n) * 0.5
+    crick = fit(sfx.crickets(tl.total + 0.5), n) * 0.5
+    for kt, end, val in tl.segments("set"):
+        if val == "kitchen":          # на кухне сверчков почти не слышно
+            crick[int(kt * SR):int(end * SR)] *= 0.15
+    amb += crick
     music = fit(sfx.music(tl.total + 0.5, lambda x: tl.num("meter", x)), n)
     # приглушение музыки под голос
     env = np.abs(voice)
@@ -350,13 +416,7 @@ def main():
     args = ap.parse_args()
 
     beats = story.BEATS
-    audio = {}
-    if not args.silent:
-        sp = tts.Speaker(args.model)
-        for i, b in enumerate(beats):
-            if b.role:
-                audio[i] = sp.say(b.role, b.text)
-        log(f"Озвучка готова: модель {sp.model}, потрачено символов: {sp.chars}")
+    audio = {} if args.silent else load_voices(beats, args.model)
     tl = Timeline(beats, audio, args.silent)
     log(f"Длительность: {tl.total:.1f} с, реплик: {len(tl.lines)}, событий: {len(tl.events)}")
 
