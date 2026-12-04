@@ -170,9 +170,8 @@ def overlay(U, g):
     q0, q1 = tl.at("А ещё узнаешь"), tl.at("Отдыха нет")
     if q0 <= T < q1 + 2.5 and hud_on:
         done = clamp((T - q1) / 0.5)
-        if g.shot.scene in ("pills", "eeg"):
-            ui.quest(U, th, T - (q0 if g.shot.scene == "pills" else g.shot.start), "ПОЧЕМУ НЕ СПАСЁТ\nСНОТВОРНОЕ",
-                     done=done, y=1300 if g.shot.scene == "pills" else 1290)
+        if g.shot.scene == "pills":
+            ui.quest(U, th, T - q0, "ПОЧЕМУ НЕ СПАСЁТ\nСНОТВОРНОЕ", done=done, y=1300)
         else:
             col = th.cap if done > 0 else GREY
             U.d.rectangle((64, 386, 84, 406), outline=col + (255,), width=3)
@@ -183,14 +182,15 @@ def overlay(U, g):
     d0, d1 = tl.at("Первые месяцы"), tl.at("В среднем") + 2.0
     if d0 <= T < d1 and g.shot.scene != "cold":
         days, speed = _days(g)
-        ui.hud_counter(U, th, T, "ДЕНЬ БОЛЕЗНИ", days, "из ~540", shake=min(1.0, speed / 80))
+        big = g.shot.scene in ("sleepring", "bedroom", "eeg", "trapped")
+        ui.hud_counter(U, th, T, "ДЕНЬ БОЛЕЗНИ", days, "из ~540", shake=min(1.0, speed / 80), compact=not big)
     if g.shot.scene == "globe":
         k = clamp((T - g.shot.start) / max(0.1, (g.shot.end - g.shot.start) * 0.85))
         ui.hud_counter(U, th, T, "СЕМЕЙ В МИРЕ", int(36 * (1 - (1 - k) ** 3)), "известно")
 
     # ---- жизненные показатели ----
     vit = {9: (88, 37.4, 2.0, 0), 10: (132, 38.1, 2.0, 1), 11: (128, 38.3, 1.5, 1), 12: (151, 38.6, 1.0, 1),
-           15: (108, 38.2, 0.5, 0), 16: (104, 38.4, 0.0, 1), 17: (99, 38.0, 0.0, 1)}
+           16: (104, 38.4, 0.0, 1), 17: (99, 38.0, 0.0, 1)}
     if idx in vit:
         p, tc, s_h, al = vit[idx]
         jitter = math.sin(T * 13) * (3 if al else 1)

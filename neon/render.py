@@ -320,15 +320,20 @@ def main():
     (OUT / "stills").mkdir(parents=True, exist_ok=True)
 
     voice_mp3 = TEMP / "voice.mp3"
-    if args.silent:
-        raw_words = tts.estimate(clean)
-        voice = None
-        log("режим без озвучки: тайминги оценены по длине слов")
-    else:
+    voice, raw_words, name = None, None, args.episode
+    if not args.silent:
         vid = args.voice_id or os.environ.get("ELEVENLABS_VOICE_ID", "").strip() or ep.VOICE_ID
-        raw_words = tts.synthesize(clean, vid, voice_mp3, speed=args.speed or ep.SPEED,
-                                   stability=getattr(ep, "STABILITY", 0.5))
-        voice = decode_mp3(voice_mp3)
+        try:
+            raw_words = tts.synthesize(clean, vid, voice_mp3, speed=args.speed or ep.SPEED,
+                                       stability=getattr(ep, "STABILITY", 0.5))
+            voice = decode_mp3(voice_mp3)
+        except tts.TTSUnavailable as e:
+            print(f"::warning title=Нет озвучки::{e} Собираю превью без голоса. Нужен ключ ElevenLabs с правом "
+                  "Text to Speech в секрете ELEVENLABS_API_KEY.", flush=True)
+            name = f"{args.episode}_NO_VOICE"
+    if raw_words is None:
+        raw_words = tts.estimate(clean)
+        log("режим без озвучки: тайминги оценены по длине слов")
     lead = getattr(ep, "LEAD_IN", 0.35)
     words = [Word(w["w"], w["s"] + lead, w["e"] + lead, k) for w, k in zip(raw_words, keys)]
     S.tl = Timeline(words)
@@ -349,12 +354,12 @@ def main():
     S.shots = shots
     S.hits = ep.hits(S.tl, shots) if hasattr(ep, "hits") else [(sh.start, 0.6) for sh in shots[1:]]
     S.cues = build_cues(words, S.tl.at(ep.CAPTIONS_FROM) if getattr(ep, "CAPTIONS_FROM", None) else 0.0)
-    srt(S.cues, OUT / f"{args.episode}.srt")
+    srt(S.cues, OUT / f"{name}.srt")
     nfr = int(S.total * FPS)
     log(f"длительность {S.total:.2f} с, кадров {nfr}, планов {len(shots)}, субтитров {len(S.cues)}")
     for sh in shots:
         log(f"  {sh.start:6.2f}–{sh.end:6.2f}  {sh.scene}")
-    (OUT / f"{args.episode}_timing.json").write_text(json.dumps(
+    (OUT / f"{name}_timing.json").write_text(json.dumps(
         {"total": S.total, "shots": [[s.scene, round(s.start, 2), round(s.end, 2)] for s in shots],
          "words": [[w.w, round(w.s, 2), round(w.e, 2)] for w in words]}, ensure_ascii=False, indent=1), encoding="utf-8")
 
@@ -385,7 +390,7 @@ def main():
             log(f"сегмент {k} готов")
     lst = TEMP / "segs.txt"
     lst.write_text("".join(f"file '{j[3].as_posix()}'\n" for j in jobs))
-    out = OUT / f"{args.episode}.mp4"
+    out = OUT / f"{name}.mp4"
     subprocess.run(["ffmpeg", "-v", "error", "-y", "-f", "concat", "-safe", "0", "-i", str(lst), "-i", str(wav),
                     "-map", "0:v", "-map", "1:a", "-c:v", "copy", "-af", "loudnorm=I=-14:TP=-1.5:LRA=11",
                     "-c:a", "aac", "-b:a", "192k", "-ar", "48000", "-shortest", "-movflags", "+faststart", str(out)],

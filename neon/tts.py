@@ -25,6 +25,10 @@ def log(msg):
     print(f"[tts] {msg}", flush=True)
 
 
+class TTSUnavailable(Exception):
+    """Ключ не может озвучивать (нет ключа, нет права text_to_speech, неверный ключ)."""
+
+
 def tokenize(text: str) -> list[str]:
     """Слова с прилипшей пунктуацией; отдельное тире приклеивается к предыдущему слову."""
     toks: list[str] = []
@@ -39,8 +43,8 @@ def tokenize(text: str) -> list[str]:
 def _client():
     key = os.environ.get("ELEVENLABS_API_KEY", "").strip()
     if not key:
-        raise SystemExit("Нет ELEVENLABS_API_KEY. В GitHub: Settings -> Secrets and variables -> Actions -> "
-                         "New repository secret с именем ELEVENLABS_API_KEY.")
+        raise TTSUnavailable("Нет ELEVENLABS_API_KEY. В GitHub: Settings -> Secrets and variables -> Actions -> "
+                             "New repository secret с именем ELEVENLABS_API_KEY.")
     from elevenlabs.client import ElevenLabs
     return ElevenLabs(api_key=key, timeout=300)
 
@@ -109,6 +113,8 @@ def synthesize(text: str, voice_id: str, out_mp3: Path, speed=1.0, stability=0.5
         audio, al = _request(client, text, voice_id, speed, stability)
     except ApiError as e:
         body = str(e.body).lower()
+        if e.status_code == 401:
+            raise TTSUnavailable(f"ElevenLabs: ключ не принят (HTTP 401): {e.body}")
         if e.status_code in (400, 402, 403, 404) and "voice" in body:
             log(f"голос {voice_id} недоступен этому ключу (HTTP {e.status_code}): {e.body}")
             fb = _fallback_voice(client)

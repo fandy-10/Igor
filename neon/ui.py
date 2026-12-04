@@ -155,14 +155,23 @@ def hud_top(L: Layers, theme: Theme, t: float, label: str, alpha=1.0):
 
 
 def hud_counter(L: Layers, theme: Theme, t: float, label: str, value: float, unit: str, alpha=1.0, shake=0.0,
-                y=430, fmt="{:,.0f}"):
-    """«Нервная» цифра справа: моноширинная, меняется счётчиком."""
+                y=430, fmt="{:,.0f}", compact=False):
+    """«Нервная» цифра справа: моноширинная, меняется счётчиком. compact — одна строка у края."""
     if alpha <= 0:
         return
     a = int(255 * alpha)
     x1 = W - 64
     txt = fmt.format(value).replace(",", " ")
     dx = (math.sin(t * 90) * 4 * shake) if shake else 0
+    if compact:
+        L.d.rounded_rectangle((x1 - 250, y - 14, x1 + 10, y + 62), 8, fill=(0, 0, 0, int(150 * alpha)),
+                              outline=(255, 255, 255, int(90 * alpha)), width=2)
+        brackets(L.d, (x1 - 250, y - 14, x1 + 10, y + 62), theme.neon + (a,), ln=16, wd=3)
+        L.d.text((x1 - 236, y + 24), label.split()[0], font=font("mono", 22), fill=GREY + (a,), anchor="lm")
+        L.d.text((x1 - 6 + dx, y + 24), txt, font=font("mono", 44), fill=WHITE + (a,), anchor="rm")
+        L.g.text((x1 - 6 + dx, y + 24), txt, font=font("mono", 44), fill=theme.neon + (int(220 * alpha),),
+                 anchor="rm", stroke_width=3, stroke_fill=theme.neon + (int(220 * alpha),))
+        return
     L.d.rounded_rectangle((x1 - 330, y - 14, x1 + 10, y + 150), 8, fill=(0, 0, 0, int(150 * alpha)),
                           outline=(255, 255, 255, int(90 * alpha)), width=2)
     brackets(L.d, (x1 - 330, y - 14, x1 + 10, y + 150), theme.neon + (a,), ln=22, wd=4)
@@ -178,7 +187,7 @@ def hud_vitals(L: Layers, theme: Theme, t: float, pulse: float, temp: float, sle
     if alpha <= 0:
         return
     a = int(255 * alpha)
-    x0, x1 = 56, 400
+    x0, x1 = 40, 330
     L.d.rounded_rectangle((x0, y - 14, x1, y + 258), 8, fill=(0, 0, 0, int(150 * alpha)),
                           outline=(255, 255, 255, int(90 * alpha)), width=2)
     brackets(L.d, (x0, y - 14, x1, y + 258), theme.neon + (a,), ln=22, wd=4)
@@ -186,15 +195,15 @@ def hud_vitals(L: Layers, theme: Theme, t: float, pulse: float, temp: float, sle
     for i, (k, v, u) in enumerate(rows):
         yy = y + 6 + i * 56
         col = theme.cap if (alarm > 0.5 and (i == 0 or (i == 2 and sleep_h < 2.5))) else WHITE
-        L.d.text((x0 + 18, yy), k, font=font("mono", 24), fill=GREY + (a,))
-        L.d.text((x0 + 250, yy - 4), v, font=font("mono", 36), fill=col + (a,), anchor="ra")
-        L.d.text((x0 + 260, yy + 4), u, font=font("mono", 20), fill=GREY + (a,))
+        L.d.text((x0 + 16, yy), k, font=font("mono", 22), fill=GREY + (a,))
+        L.d.text((x0 + 200, yy - 4), v, font=font("mono", 34), fill=col + (a,), anchor="ra")
+        L.d.text((x0 + 208, yy + 4), u, font=font("mono", 19), fill=GREY + (a,))
     # мини-ЭКГ
     yb = y + 214
     pts = []
     period = 60.0 / max(30, pulse)
-    for i in range(0, 320, 4):
-        tt = t - (320 - i) / 320 * 2.0
+    for i in range(0, 264, 4):
+        tt = t - (264 - i) / 264 * 2.0
         ph = (tt % period) / period
         v = 0.0
         if 0.1 < ph < 0.14:
