@@ -33,6 +33,14 @@ __pycache__/
 .venv/
 venv/
 
+# Android-приложение Animedroch: результаты сборки
+animedroch/.gradle/
+animedroch/.kotlin/
+animedroch/build/
+animedroch/app/build/
+animedroch/local.properties
+*.apk
+
 # Логи
 *.log
 logs/
