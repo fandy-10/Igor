@@ -531,7 +531,7 @@ function scSew(f) {
     E.yaP.pose({ ...walk(t, 10, 0.4), aR: [1.2 + Math.sin(t * 14) * 0.5, 0.2], aL: [0.3, 0.3], mouth: 0.25, smile: true, eyes: blink(t), look: [0.3, -0.6], tilt: [0.25, 0] });
     attach(E.needle, E.yaP.armR, [0, -0.42, 0.05], [1.2 + Math.sin(t * 14) * 0.4, 0, 0], 1.5);
   } else {
-    place(E.ya, -3.0, 0, 1.4, 0.5, scene);
+    place(E.ya, -4.2, 0, 0.8, 1.0, scene);
     E.yaP.pose({ aR: [0.9, 0.3], aL: [0.4, 0.3], mouth: 0.3, smile: true, eyes: blink(t), look: [-0.6, -0.5], lean: [0.3, 0] });
   }
   // костёр у горла
@@ -547,8 +547,9 @@ function scSew(f) {
   }
   envDay(t);
   sunAt(0, 0, 0, 8);
-  const ck = ease(win(t, f.t0, T.razv));
-  cam([lerp(1.6, -1.6, ck), lerp(5.4, 4.4, ck), lerp(10.0, 9.4, ck)], [lerp(1.0, -2.2, ck), 0.25, 0], 44);
+  const ck = ease(win(t, T.razv - 0.3, T.razv + 0.7));
+  const tx = lerp(sx + 0.2, -2.2, ck);
+  cam([tx + 0.6, lerp(5.0, 4.4, ck), lerp(9.6, 9.4, ck)], [tx, 0.3, 0.3], 44);
   ov(ctx => {
     if (t < T.razv) {
       const p = scr(V(sx, 0.9, 0.4));
