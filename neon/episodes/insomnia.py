@@ -172,11 +172,11 @@ def overlay(U, g):
         done = clamp((T - q1) / 0.5)
         if g.shot.scene in ("pills", "eeg"):
             ui.quest(U, th, T - (q0 if g.shot.scene == "pills" else g.shot.start), "ПОЧЕМУ НЕ СПАСЁТ\nСНОТВОРНОЕ",
-                     done=done, y=1300 if g.shot.scene == "pills" else 360)
+                     done=done, y=1300 if g.shot.scene == "pills" else 1290)
         else:
             col = th.cap if done > 0 else GREY
-            U.d.rectangle((64, 352, 84, 372), outline=col + (255,), width=3)
-            U.d.text((96, 362), "ЦЕЛЬ: ПОЧЕМУ НЕ СПАСЁТ СНОТВОРНОЕ", font=font("mono", 22), fill=GREY + (255,),
+            U.d.rectangle((64, 386, 84, 406), outline=col + (255,), width=3)
+            U.d.text((96, 396), "ЦЕЛЬ: ПОЧЕМУ НЕ СПАСЁТ СНОТВОРНОЕ", font=font("mono", 22), fill=GREY + (255,),
                      anchor="lm")
 
     # ---- «нервная» цифра: дни болезни ----

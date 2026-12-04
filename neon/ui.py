@@ -140,18 +140,18 @@ def hud_top(L: Layers, theme: Theme, t: float, label: str, alpha=1.0):
     if alpha <= 0:
         return
     a = int(255 * alpha)
-    L.d.text((64, 300), label, font=font("mono", 28), fill=GREY + (a,), anchor="lm")
-    L.d.rectangle((52, 278, 52 + text_size(label, font("mono", 28))[0] + 24, 322), outline=GREY + (int(a * 0.5),),
+    L.d.text((64, 336), label, font=font("mono", 28), fill=GREY + (a,), anchor="lm")
+    L.d.rectangle((52, 314, 52 + text_size(label, font("mono", 28))[0] + 24, 358), outline=GREY + (int(a * 0.5),),
                   width=2)
     on = (int(t * 2) % 2) == 0
     if on:
-        L.d.ellipse((W - 330, 288, W - 306, 312), fill=theme.neon + (a,))
-        L.g.ellipse((W - 336, 282, W - 300, 318), fill=theme.neon + (int(200 * alpha),))
-    L.d.text((W - 296, 300), "REC", font=font("mono", 28), fill=WHITE + (a,), anchor="lm")
+        L.d.ellipse((W - 330, 324, W - 306, 348), fill=theme.neon + (a,))
+        L.g.ellipse((W - 336, 318, W - 300, 354), fill=theme.neon + (int(200 * alpha),))
+    L.d.text((W - 296, 336), "REC", font=font("mono", 28), fill=WHITE + (a,), anchor="lm")
     fr = int(t * 30) % 30
     s = int(t)
     tc = f"00:{s // 60:02d}:{s % 60:02d}:{fr:02d}"
-    L.d.text((W - 64, 340), tc, font=font("mono", 26), fill=GREY + (a,), anchor="rm")
+    L.d.text((W - 64, 374), tc, font=font("mono", 26), fill=GREY + (a,), anchor="rm")
 
 
 def hud_counter(L: Layers, theme: Theme, t: float, label: str, value: float, unit: str, alpha=1.0, shake=0.0,
