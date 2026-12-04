@@ -34,7 +34,7 @@ class Adult:
             hat=None, hat_col=hexc("6a5a4a"), coat_style="long", beard=None, beard_col=hexc("6a5a50"),
             nose="round", eye_col=hexc("6a4a2a"), height=1.0, width=1.0, head=1.0, old=0.0, female=False,
             light=1.0, light_col=(1.0, 0.8, 0.45), pale=False, dead=False, shawl_col=hexc("8a2a2a"),
-            pattern=None, cane=False, eye_glow=None,
+            pattern=None, cane=False, eye_glow=None, scar=False,
         )
         d.update(cfg)
         self.cfg = d
@@ -305,6 +305,8 @@ class Adult:
             ctx.move_to(0, -inner)
             ctx.line_to(0, inner)
             ctx.stroke()
+            if cfg["scar"] and (cfg["dead"] or p.dead):
+                tong_scar(ctx, R, inner, p.seed)
         if k > 0.001 and not cfg["dead"]:
             col = p.light_col
             with saved(ectx):
@@ -593,6 +595,47 @@ class Adult:
 # =========================================================================== #
 # Погасший
 # =========================================================================== #
+def tong_scar(ctx, R, inner, seed=0):
+    """Следы латунных щипцов: два ожога-полумесяца по бокам окошка, трещины на тёмном стекле, иней."""
+    for side in (-1, 1):
+        cx = side * (R + 5)
+        ctx.new_path()
+        ctx.move_to(cx - side * 2, -13)
+        ctx.curve_to(cx + side * 9, -8, cx + side * 9, 8, cx - side * 2, 13)
+        ctx.curve_to(cx + side * 3, 6, cx + side * 3, -6, cx - side * 2, -13)
+        ctx.close_path()
+        src(ctx, (0.72, 0.5, 0.55, 0.85))
+        ctx.fill_preserve()
+        ctx.set_line_width(1.2)
+        src(ctx, alpha(INK, 0.7))
+        ctx.stroke()
+        # стянутые рубцы
+        src(ctx, (0.85, 0.66, 0.7, 0.8))
+        ctx.set_line_width(1.0)
+        for q in range(3):
+            yy = -7 + q * 7
+            ctx.move_to(cx + side * 3, yy)
+            ctx.line_to(cx + side * 12, yy + (q - 1) * 3)
+        ctx.stroke()
+    # трещины на стекле
+    src(ctx, (0.6, 0.66, 0.78, 0.7))
+    ctx.set_line_width(0.9)
+    for q in range(4):
+        a = rnd(q, seed + 40) * TAU
+        ctx.move_to(0, 0)
+        r1 = inner * (0.5 + 0.4 * rnd(q, seed + 41))
+        ctx.line_to(math.cos(a) * r1 * 0.5 + 2, math.sin(a) * r1 * 0.5)
+        ctx.line_to(math.cos(a + 0.2) * r1, math.sin(a + 0.2) * r1)
+    ctx.stroke()
+    # иней вокруг
+    for q in range(16):
+        a = rnd(q, seed + 50) * TAU
+        rr = R * (0.9 + 0.7 * rnd(q, seed + 51))
+        circle(ctx, math.cos(a) * rr, math.sin(a) * rr, 0.8 + 1.4 * rnd(q, seed + 52))
+        src(ctx, (0.9, 0.95, 1.0, 0.75))
+        ctx.fill()
+
+
 def extinguished(seed=0, **kw):
     pal = [hexc("5a5a62"), hexc("4a4f5a"), hexc("62584e"), hexc("4e5450"), hexc("5d5060")]
     d = dict(skin=hexc("a9b9c8"), hair=hexc("5a6070"), coat=pal[seed % len(pal)], coat2=shade(pal[(seed + 2) % len(pal)], 1.1),
