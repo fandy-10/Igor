@@ -221,7 +221,7 @@ fun DetailsScreen(
                 .statusBarsPadding()
                 .padding(horizontal = 16.dp, vertical = 8.dp),
         ) {
-            RoundIcon(Icons.AutoMirrored.Filled.ArrowBack, "Назад", onBack)
+            RoundIcon(Icons.AutoMirrored.Filled.ArrowBack, "Назад", onClick = onBack)
             Spacer(Modifier.weight(1f))
             RoundIcon(Icons.Filled.Share, "Поделиться") {
                 val text = "Смотри «${anime.title}» в Animedroch! ${anime.url ?: ""}".trim()
