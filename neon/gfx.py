@@ -392,9 +392,12 @@ def shade(mask: np.ndarray, color, rim=None, rim_side=1.0, ambient=0.28, key=0.8
     h, w = mask.shape
     m8 = (mask > 0.5).astype(np.uint8)
     dist = cv2.distanceTransform(m8, cv2.DIST_L2, 5).astype(np.float32)
-    r = max(4.0, float(dist.max()) * 0.9)
+    # маска без нулей (форма больше холста) даёт «бесконечное» расстояние: ограничиваем радиус,
+    # иначе ядро размытия становится гигантским и съедает гигабайты памяти
+    dist = np.minimum(dist, 0.5 * max(h, w))
+    r = min(max(4.0, float(dist.max()) * 0.9), 0.5 * min(h, w))
     hgt = np.sqrt(np.clip(dist / r, 0, 1)) * bulge
-    hgt = cv2.GaussianBlur(hgt, (0, 0), max(1.0, r * 0.08))
+    hgt = cv2.GaussianBlur(hgt, (0, 0), min(40.0, max(1.0, r * 0.08)))
     gy, gx = np.gradient(hgt * r)
     nz = np.ones_like(gx)
     n = np.sqrt(gx * gx + gy * gy + nz * nz)
