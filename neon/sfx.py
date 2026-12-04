@@ -161,7 +161,10 @@ class Mixer:
         v = v / peak * 0.89 * gain
         env = np.abs(v)
         k = int(0.08 * SR)
-        env = np.convolve(env, np.ones(k, np.float32) / k, mode="same")
+        cs = np.concatenate([[0.0], np.cumsum(env, dtype=np.float64)])
+        idx = np.arange(len(env))
+        lo, hi = np.clip(idx - k // 2, 0, len(env)), np.clip(idx + k // 2, 0, len(env))
+        env = ((cs[hi] - cs[lo]) / np.maximum(1, hi - lo)).astype(np.float32)
         env = np.clip(env / (env.max() or 1) * 3, 0, 1)
         duck = np.ones(self.n, np.float32)
         i = int(t0 * SR)
