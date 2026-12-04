@@ -276,7 +276,7 @@ def load_voices(beats, model) -> dict:
         for i in missing:
             try:
                 audio[i] = sp.say(beats[i].role, beats[i].text)
-            except Exception as e:  # ключ без права text_to_speech и т. п.: остаёмся без голоса
+            except (Exception, SystemExit) as e:  # ключ без права text_to_speech и т. п.: без голоса
                 log(f"API ElevenLabs недоступен ({type(e).__name__}: {str(e)[:160]}); недостающие реплики без голоса")
                 break
     return audio
