@@ -267,7 +267,7 @@ fun ProfileScreen(
                 MenuRow(Icons.Filled.Edit, Accent(C.Green, C.Cyan), "Имя и статус", null) { editing = true }
             }
             Group("Уведомления") {
-                ToggleRow(Icons.Filled.Notifications, Accent(C.Cyan, C.Blue), "О новых сериях", settings.notifications) { settings.setNotifications(it) }
+                ToggleRow(Icons.Filled.Notifications, Accent(C.Cyan, C.Blue), "О новых сериях", settings.notifications) { settings.updateNotifications(it) }
             }
             Group("О приложении") {
                 MenuRow(Icons.Filled.Info, Accent(C.Magenta, C.Blue), "Версия", "2.0", onClick = {})

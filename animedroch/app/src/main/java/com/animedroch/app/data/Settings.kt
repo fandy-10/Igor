@@ -66,7 +66,7 @@ class Settings(private val context: Context) {
         prefs.edit().putString("nickname", nickname).putString("bio", bio).apply()
     }
 
-    fun setNotifications(on: Boolean) {
+    fun updateNotifications(on: Boolean) {
         notifications = on
         prefs.edit().putBoolean("notifications", on).apply()
     }
