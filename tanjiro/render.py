@@ -148,7 +148,7 @@ def vignette_map():
     if VIG is None:
         yy, xx = np.mgrid[0:H, 0:W].astype(np.float32)
         d = np.sqrt(((xx - W / 2) / (W * 0.62)) ** 2 + ((yy - H * 0.46) / (H * 0.62)) ** 2)
-        VIG = (1 - 0.32 * np.clip(d - 0.35, 0, 1) ** 1.4)[..., None].astype(np.float32)
+        VIG = (1 - 0.42 * np.clip(d - 0.35, 0, 1) ** 1.4)[..., None].astype(np.float32)
     return VIG
 
 
@@ -166,8 +166,8 @@ def post(img, t):
     # лёгкая S-кривая + цветной подъём теней (p1 ~ 7-10)
     img = np.clip(img, 0, 1.4)
     img = img / (1 + img * 0.18) * 1.18
-    lift = np.array([0.004, 0.004, 0.014], np.float32)
-    img = np.clip((img - 0.012) / 0.988, 0, None)          # точка чёрного: p1 в норме 6–13
+    lift = np.array([0.008, 0.008, 0.018], np.float32)
+    img = np.clip(img, 0, None) * 1.14                     # ночные сцены темнее эталона: экспозиция +14%
     img = img * (1 - lift) + lift
     # мягкое плечо: белое упирается в ~243, клиппинг остаётся только во вспышках
     img = np.where(img > 0.8, 0.8 + (1 - np.exp(-(img - 0.8) / 0.155)) * 0.155, img)
