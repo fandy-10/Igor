@@ -1,14 +1,14 @@
 name: Render «Последний свет»
 
-# Полный рендер мультфильма «Последний свет» (часть 1, 2 или 3): кадры, музыка/звуки, субтитры.
-# Озвучка уже лежит в voice/lastlight01..03 (ElevenLabs), ключи не нужны.
+# Полный рендер мультфильма «Последний свет» (часть 1–4): кадры, музыка/звуки, субтитры.
+# Озвучка уже лежит в voice/lastlight01..04 (ElevenLabs), ключи не нужны.
 on:
   workflow_dispatch:
     inputs:
       episode:
-        description: "Часть: ep01, ep02 или ep03"
+        description: "Часть: ep01, ep02, ep03 или ep04"
         required: false
-        default: "ep03"
+        default: "ep04"
       crf:
         description: "Качество x264 (меньше = лучше, 18–23)"
         required: false
@@ -38,6 +38,7 @@ jobs:
           case "${{ inputs.episode }}" in
             ep02) python lastlight/audio02.py ;;
             ep03) python lastlight/audio03.py ;;
+            ep04) python lastlight/audio04.py ;;
             *) python lastlight/audio.py ;;
           esac
 
