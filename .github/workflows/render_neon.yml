@@ -1,0 +1,89 @@
+name: Render neon X-ray video
+
+# Ролики в стиле «неоновый рентген» (папка neon/). Собирается автоматически при пуше
+# изменений в neon/ (в любую ветку) или вручную. Готовое видео — в Artifacts (3 дня).
+on:
+  push:
+    paths:
+      - "neon/**"
+      - ".github/workflows/render_neon.yml"
+  workflow_dispatch:
+    inputs:
+      episode:
+        description: "Эпизод (файл в neon/episodes/ без .py)"
+        required: false
+        default: "insomnia"
+      voice_id:
+        description: "ID голоса ElevenLabs (пусто = VOICE_ID из эпизода)"
+        required: false
+        default: ""
+      silent:
+        description: "Без озвучки (пробный рендер, символы не тратятся)"
+        type: boolean
+        default: false
+
+concurrency:
+  group: neon-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  render:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: neon/requirements.txt
+
+      - name: Install ffmpeg and fonts
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends ffmpeg fonts-dejavu-core
+          ffmpeg -version | head -n 1
+
+      - name: Install Python dependencies
+        run: pip install -r neon/requirements.txt
+
+      # Кэш озвучки: тот же текст тем же голосом повторно не тратит символы ElevenLabs
+      - name: Restore TTS cache
+        uses: actions/cache@v4
+        with:
+          path: .tts_cache
+          key: tts-neon-${{ github.run_id }}
+          restore-keys: |
+            tts-neon-
+
+      - name: Render
+        env:
+          ELEVENLABS_API_KEY: ${{ secrets.ELEVENLABS_API_KEY }}
+          EPISODE: ${{ inputs.episode || 'insomnia' }}
+          VOICE_ID: ${{ inputs.voice_id }}
+          SILENT: ${{ inputs.silent }}
+        run: |
+          args=(--episode "$EPISODE")
+          if [ -n "$VOICE_ID" ]; then args+=(--voice-id "$VOICE_ID"); fi
+          if [ "$SILENT" = "true" ]; then args+=(--silent); fi
+          python neon/render.py "${args[@]}"
+
+      - name: Upload result
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: neon-${{ inputs.episode || 'insomnia' }}-${{ github.run_number }}
+          path: |
+            output/*.mp4
+            output/*.srt
+            output/*_timing.json
+            output/stills/*.png
+          if-no-files-found: warn
+          retention-days: 3
+
+      - name: Clean up temporary files
+        if: always()
+        run: |
+          rm -rf output temp neon/__pycache__ neon/episodes/__pycache__
+          pip cache purge || true
