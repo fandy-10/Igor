@@ -330,14 +330,19 @@ def main():
     voice, raw_words, name = None, None, args.episode
     if not args.silent:
         vid = args.voice_id or os.environ.get("ELEVENLABS_VOICE_ID", "").strip() or ep.VOICE_ID
-        try:
-            raw_words = tts.synthesize(clean, vid, voice_mp3, speed=args.speed or ep.SPEED,
-                                       stability=getattr(ep, "STABILITY", 0.5))
+        manual = tts.manual_voice(args.episode, clean)
+        if manual:
+            voice_mp3, raw_words = manual
             voice = decode_mp3(voice_mp3)
-        except tts.TTSUnavailable as e:
-            print(f"::warning title=Нет озвучки::{e} Собираю превью без голоса. Нужен ключ ElevenLabs с правом "
-                  "Text to Speech в секрете ELEVENLABS_API_KEY.", flush=True)
-            name = f"{args.episode}_NO_VOICE"
+        else:
+            try:
+                raw_words = tts.synthesize(clean, vid, voice_mp3, speed=args.speed or ep.SPEED,
+                                           stability=getattr(ep, "STABILITY", 0.5))
+                voice = decode_mp3(voice_mp3)
+            except tts.TTSUnavailable as e:
+                print(f"::warning title=Нет озвучки::{e} Собираю превью без голоса. Нужен ключ ElevenLabs с правом "
+                      "Text to Speech в секрете ELEVENLABS_API_KEY.", flush=True)
+                name = f"{args.episode}_NO_VOICE"
     if raw_words is None:
         raw_words = tts.estimate(clean)
         log("режим без озвучки: тайминги оценены по длине слов")

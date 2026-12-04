@@ -21,6 +21,14 @@ on:
         description: "Без озвучки (пробный рендер, символы не тратятся)"
         type: boolean
         default: false
+      voice_url:
+        description: "Ссылка на готовую озвучку mp3 (сгенерирована в ElevenLabs через Claude)"
+        required: false
+        default: ""
+      words_url:
+        description: "Ссылка на пословную расшифровку этой озвучки (JSON с start/end)"
+        required: false
+        default: ""
 
 concurrency:
   group: neon-${{ github.ref }}
@@ -56,6 +64,19 @@ jobs:
           key: tts-neon-${{ github.run_id }}
           restore-keys: |
             tts-neon-
+
+      # Готовая озвучка из ElevenLabs (через коннектор Claude): кладётся в кэш и переиспользуется дальше
+      - name: Fetch ready voiceover
+        if: ${{ inputs.voice_url != '' && inputs.words_url != '' }}
+        env:
+          EPISODE: ${{ inputs.episode || 'insomnia' }}
+          VOICE_URL: ${{ inputs.voice_url }}
+          WORDS_URL: ${{ inputs.words_url }}
+        run: |
+          mkdir -p .tts_cache/manual
+          curl -fsSL --retry 3 -o ".tts_cache/manual/$EPISODE.mp3" "$VOICE_URL"
+          curl -fsSL --retry 3 -o ".tts_cache/manual/$EPISODE.words.json" "$WORDS_URL"
+          ls -l .tts_cache/manual
 
       # Сначала быстрые кадры-превью (середины планов): они сохраняются, даже если полный рендер упадёт
       - name: Preview stills

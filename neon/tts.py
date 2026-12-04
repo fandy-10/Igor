@@ -165,6 +165,84 @@ def words_from_alignment(text: str, al) -> list[dict]:
     return out
 
 
+MANUAL = CACHE / "manual"
+
+
+def manual_voice(episode: str, text: str) -> tuple[Path, list[dict]] | None:
+    """Готовая озвучка (сгенерирована в ElevenLabs через коннектор Claude) + пословные тайминги
+    из расшифровки: .tts_cache/manual/<episode>.mp3 и <episode>.words.json."""
+    mp3, js = MANUAL / f"{episode}.mp3", MANUAL / f"{episode}.words.json"
+    if not (mp3.exists() and js.exists()):
+        return None
+    data = json.loads(js.read_text(encoding="utf-8"))
+    if isinstance(data, dict):
+        data = data.get("words") or data.get("transcript", {}).get("words") or []
+    log(f"готовая озвучка: {mp3.name}, слов в расшифровке {len(data)}")
+    return mp3, align_transcript(text, data)
+
+
+def _norm(w: str) -> str:
+    return re.sub(r"[^0-9a-zа-я]", "", w.lower().replace("ё", "е"))
+
+
+def align_transcript(text: str, twords: list) -> list[dict]:
+    """Слова сценария -> время по расшифровке (difflib; несовпавшие куски делят время по длине)."""
+    import difflib
+
+    def g(d, *keys, default=None):
+        for k in keys:
+            if k in d and d[k] is not None:
+                return d[k]
+        return default
+
+    tw = []
+    for d in twords:
+        if g(d, "type", default="word") not in ("word",):
+            continue
+        w = str(g(d, "text", "word", "w", default=""))
+        if not _norm(w):
+            continue
+        tw.append((_norm(w), float(g(d, "start", "s", default=0)), float(g(d, "end", "e", default=0))))
+    toks = tokenize(text)
+    a = [_norm(t) for t in toks]
+    b = [x[0] for x in tw]
+    st = [None] * len(toks)
+    en = [None] * len(toks)
+
+    def spread(i1, i2, t0, t1):
+        lens = [max(1, len(a[i])) for i in range(i1, i2)]
+        tot = sum(lens)
+        t = t0
+        for i, ln in zip(range(i1, i2), lens):
+            d = (t1 - t0) * ln / tot
+            st[i], en[i] = t, t + d
+            t += d
+
+    ops = difflib.SequenceMatcher(None, a, b, autojunk=False).get_opcodes()
+    for tag, i1, i2, j1, j2 in ops:
+        if tag == "equal":
+            for k in range(i2 - i1):
+                st[i1 + k], en[i1 + k] = tw[j1 + k][1], tw[j1 + k][2]
+        elif tag == "replace":
+            spread(i1, i2, tw[j1][1], tw[j2 - 1][2])
+    # удалённые (нет в расшифровке): между соседями
+    i = 0
+    while i < len(toks):
+        if st[i] is None:
+            j = i
+            while j < len(toks) and st[j] is None:
+                j += 1
+            t0 = en[i - 1] if i > 0 else 0.0
+            t1 = st[j] if j < len(toks) else t0 + 0.3 * (j - i)
+            spread(i, j, t0, max(t0 + 0.05, t1))
+            i = j
+        else:
+            i += 1
+    matched = sum(1 for tag, i1, i2, *_ in ops if tag == "equal" for _ in range(i2 - i1))
+    log(f"выравнивание по расшифровке: совпало {matched}/{len(toks)} слов")
+    return [{"w": t, "s": float(s_), "e": float(e_)} for t, s_, e_ in zip(toks, st, en)]
+
+
 def estimate(text: str, wps=2.55) -> list[dict]:
     """Без озвучки: тайминги по длине слов (для пробного рендера без трат)."""
     out, t = [], 0.4
