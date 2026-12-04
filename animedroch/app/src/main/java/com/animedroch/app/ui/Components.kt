@@ -31,7 +31,11 @@ import androidx.compose.material.icons.filled.Star
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -60,6 +64,7 @@ import coil.request.ImageRequest
 import com.animedroch.app.R
 import com.animedroch.app.data.Anime
 import com.animedroch.app.data.ListStatus
+import com.animedroch.app.data.PosterResolver
 import java.io.File
 import java.util.Locale
 
@@ -253,6 +258,18 @@ fun Poster(url: String?, title: String, modifier: Modifier = Modifier, corner: D
     }
 }
 
+/** Постер тайтла; для каталога без картинки в APK подгружает ссылку из сети. */
+@Composable
+fun AnimePoster(anime: Anime, modifier: Modifier = Modifier, corner: Dp = 16.dp) {
+    var url by remember(anime.id, anime.imageUrl) {
+        mutableStateOf(anime.imageUrl ?: (if (anime.local) PosterResolver.cached(anime.id) else null))
+    }
+    if (url == null && anime.local) {
+        LaunchedEffect(anime.id) { url = PosterResolver.resolve(anime.id) }
+    }
+    Poster(url, anime.title, modifier, corner)
+}
+
 fun formatScore(score: Double?): String =
     if (score == null) "—" else String.format(Locale.US, "%.1f", score)
 
@@ -346,7 +363,7 @@ fun PosterCard(
                 .background(accent.brush)
                 .padding(2.dp),
         ) {
-            Poster(anime.imageUrl, anime.title, Modifier.fillMaxSize(), corner = 16.dp)
+            AnimePoster(anime, Modifier.fillMaxSize(), corner = 16.dp)
             ScoreBadge(anime.score, Modifier.align(Alignment.TopStart).padding(6.dp))
             StatusBadge(status, favorite, Modifier.align(Alignment.BottomEnd).padding(6.dp))
         }
@@ -385,7 +402,7 @@ fun WideAnimeCard(
             .padding(10.dp),
     ) {
         Box(Modifier.width(104.dp).aspectRatio(0.7f)) {
-            Poster(anime.imageUrl, anime.title, Modifier.fillMaxSize(), corner = 16.dp)
+            AnimePoster(anime, Modifier.fillMaxSize(), corner = 16.dp)
             ScoreBadge(anime.score, Modifier.align(Alignment.TopStart).padding(5.dp))
         }
         Spacer(Modifier.width(12.dp))

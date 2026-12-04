@@ -183,7 +183,7 @@ fun StatusSheet(anime: Anime, library: Library, onDismiss: () -> Unit) {
     ) {
         Column(Modifier.padding(horizontal = 20.dp).padding(bottom = 28.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Poster(anime.imageUrl, anime.title, Modifier.size(width = 54.dp, height = 76.dp), corner = 12.dp)
+                AnimePoster(anime, Modifier.size(width = 54.dp, height = 76.dp), corner = 12.dp)
                 Spacer(Modifier.width(14.dp))
                 Column(Modifier.weight(1f)) {
                     Text("Добавить в список", color = C.TextDim, fontSize = 12.sp, fontWeight = FontWeight.Bold)

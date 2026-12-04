@@ -310,7 +310,7 @@ private fun HeroPager(list: List<Anime>, onOpen: (Anime) -> Unit, onAddToList: (
                     .clip(RoundedCornerShape(27.dp))
                     .clickable { onOpen(anime) },
             ) {
-                Poster(anime.imageUrl, anime.title, Modifier.fillMaxSize(), corner = 27.dp)
+                AnimePoster(anime, Modifier.fillMaxSize(), corner = 27.dp)
                 Box(
                     Modifier
                         .fillMaxSize()
@@ -454,7 +454,7 @@ private fun RankedCard(anime: Anime, accent: Accent, onClick: () -> Unit) {
                 .background(accent.brush)
                 .padding(2.dp),
         ) {
-            Poster(anime.imageUrl, anime.title, Modifier.fillMaxSize(), corner = 16.dp)
+            AnimePoster(anime, Modifier.fillMaxSize(), corner = 16.dp)
             ScoreBadge(anime.score, Modifier.align(Alignment.TopStart).padding(6.dp))
         }
     }
@@ -472,7 +472,7 @@ private fun UpcomingCard(anime: Anime, onClick: () -> Unit) {
             .clickable(onClick = onClick)
             .padding(10.dp),
     ) {
-        Poster(anime.imageUrl, anime.title, Modifier.width(82.dp).fillMaxHeight(), corner = 14.dp)
+        AnimePoster(anime, Modifier.width(82.dp).fillMaxHeight(), corner = 14.dp)
         Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f).padding(vertical = 4.dp)) {
             Text("СКОРО", color = C.Yellow, fontSize = 10.sp, fontWeight = FontWeight.Black, letterSpacing = 2.sp)

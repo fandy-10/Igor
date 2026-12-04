@@ -98,7 +98,7 @@ fun DetailsScreen(
                 .verticalScroll(rememberScrollState()),
         ) {
             Box(Modifier.fillMaxWidth().height(500.dp)) {
-                Poster(anime.imageUrl, anime.title, Modifier.fillMaxSize(), corner = 0.dp)
+                AnimePoster(anime, Modifier.fillMaxSize(), corner = 0.dp)
                 Box(
                     Modifier
                         .fillMaxSize()

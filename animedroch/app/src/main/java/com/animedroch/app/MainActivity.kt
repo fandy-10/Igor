@@ -8,6 +8,7 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import com.animedroch.app.data.Catalog
 import com.animedroch.app.data.Library
+import com.animedroch.app.data.PosterResolver
 import com.animedroch.app.data.Settings
 import com.animedroch.app.ui.AnimedrochApp
 import com.animedroch.app.ui.AnimedrochTheme
@@ -20,6 +21,7 @@ class MainActivity : ComponentActivity() {
         )
         super.onCreate(savedInstanceState)
         Catalog.load(applicationContext)
+        PosterResolver.init(applicationContext)
         val library = Library(applicationContext)
         val settings = Settings(applicationContext)
         setContent {

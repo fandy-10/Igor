@@ -33,6 +33,7 @@ jobs:
       # Постеры каталога скачиваются при сборке и упаковываются в APK (в git не хранятся).
       - name: Fetch catalog posters
         continue-on-error: true
+        timeout-minutes: 7
         run: |
           python3 -m pip install --quiet pillow
           python3 animedroch/tools/fetch_posters.py

@@ -17,17 +17,23 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 ASSETS = os.path.join(ROOT, "app", "src", "main", "assets")
 POSTERS = os.path.join(ASSETS, "posters")
 UA = {"User-Agent": "Animedroch-build/2.0"}
+DEADLINE = time.time() + 5 * 60  # не больше 5 минут на все постеры
 
 
-def get(url, tries=5):
+def get(url, tries=3):
     for i in range(tries):
         try:
-            with urllib.request.urlopen(urllib.request.Request(url, headers=UA), timeout=40) as r:
+            with urllib.request.urlopen(urllib.request.Request(url, headers=UA), timeout=12) as r:
                 return r.read()
         except Exception:
-            if i == tries - 1:
+            if i == tries - 1 or time.time() > DEADLINE:
                 raise
-            time.sleep(2 + 3 * i)
+            time.sleep(2 + 2 * i)
+
+
+def save_meta(meta):
+    with open(os.path.join(ASSETS, "catalog_meta.json"), "w", encoding="utf-8") as f:
+        json.dump(meta, f, ensure_ascii=False)
 
 
 def main():
@@ -37,6 +43,9 @@ def main():
     meta, ok = {}, 0
     for item in catalog["anime"]:
         aid = item["id"]
+        if time.time() > DEADLINE:
+            print(f"SKIP {aid:>6}  {item['original']}: лимит времени", flush=True)
+            continue
         try:
             d = json.loads(get(f"https://api.jikan.moe/v4/anime/{aid}"))["data"]
             jpg = d["images"]["jpg"]
@@ -58,12 +67,12 @@ def main():
             h = round(im.height * w / im.width)
             im.resize((w, h), Image.LANCZOS).save(os.path.join(POSTERS, f"{aid}.webp"), "WEBP", quality=80)
             ok += 1
+            save_meta(meta)
             print(f"OK  {aid:>6}  {item['original']}  <=  MAL: {d.get('title')}", flush=True)
         except Exception as e:
             print(f"ERR {aid:>6}  {item['original']}: {e}", flush=True)
         time.sleep(0.8)
-    with open(os.path.join(ASSETS, "catalog_meta.json"), "w", encoding="utf-8") as f:
-        json.dump(meta, f, ensure_ascii=False)
+    save_meta(meta)
     print(f"Постеров: {ok}/{len(catalog['anime'])}")
 
 
