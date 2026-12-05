@@ -16,10 +16,10 @@ android {
         versionName = "4.8"
 
         // Сервер аккаунтов (Supabase). Значения берутся из секретов GitHub Actions
-        // SUPABASE_URL и SUPABASE_ANON_KEY (или из gradle.properties при локальной сборке).
+        // SUPABASE_URL и SUPABASE_ANON_KEY, если они заданы, иначе — из gradle.properties.
         // anon key — публичный ключ клиента, доступ к данным ограничен политиками RLS.
-        val supabaseUrl = (System.getenv("SUPABASE_URL") ?: providers.gradleProperty("SUPABASE_URL").orNull ?: "").trim().trimEnd('/')
-        val supabaseKey = (System.getenv("SUPABASE_ANON_KEY") ?: providers.gradleProperty("SUPABASE_ANON_KEY").orNull ?: "").trim()
+        val supabaseUrl = (System.getenv("SUPABASE_URL")?.takeIf { it.isNotBlank() } ?: providers.gradleProperty("SUPABASE_URL").orNull ?: "").trim().trimEnd('/')
+        val supabaseKey = (System.getenv("SUPABASE_ANON_KEY")?.takeIf { it.isNotBlank() } ?: providers.gradleProperty("SUPABASE_ANON_KEY").orNull ?: "").trim()
         buildConfigField("String", "SUPABASE_URL", "\"$supabaseUrl\"")
         buildConfigField("String", "SUPABASE_ANON_KEY", "\"$supabaseKey\"")
     }
