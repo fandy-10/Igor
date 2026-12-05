@@ -68,3 +68,15 @@ python make_video.py --help                     # все параметры
 
 Аудио и видео git игнорирует везде, кроме исключений: своя озвучка в `voice/` (`mp3`, `wav`, `m4a`, `ogg`, `flac`)
 и фоновые видео в `assets/` (`mp4`, `mov`, `webm`) коммитятся и используются в Actions.
+
+## Мультик «Что делать, если обосрался на ночёвке» (`nochevka/`)
+
+Плоский 2D-мультик 9:16 (1080×1920, 30 fps, ~60 с): вся рисовка, анимация, звуки и музыка — кодом
+(pycairo + numpy), голос — ElevenLabs. Собирается только в Actions: **Render nochevka cartoon**
+(сам при пуше в `nochevka/` или `voice/nochevka/`, либо вручную). Видео — в Artifacts.
+
+- Сценарий, планы и звуки: `nochevka/story.py` (реплики с id `n01`…`n12`, `f01`…`f06`).
+- Озвучка: файлы `voice/nochevka/<id>.mp3`. Если файла нет, реплика синтезируется через API
+  (нужен `ELEVENLABS_API_KEY` с правом *Text to Speech*), иначе идёт без голоса.
+- Голоса: рассказчик — Alex (Young YouTube & Shorts Narrator), друг — Egor (Young & Energetic);
+  ID в `nochevka/tts.py`, можно заменить в форме запуска.
