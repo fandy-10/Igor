@@ -901,3 +901,24 @@ python make_video.py --help                     # все параметры
 APK собирается в GitHub Actions (**Build Animedroch APK**) при любом пуше в `animedroch/`, либо вручную.
 Готовый файл — в релизе **animedroch-latest** (Releases → `Animedroch.apk`) и в Artifacts запуска.
 APK подписан debug-ключом сборки: при обновлении может понадобиться удалить старую версию.
+
+## Сайт Animedroch (web/)
+
+Веб-версия приложения: каталог Shikimori, поиск, страница тайтла, плеер с озвучками AniLibria
+и AnimeVost (и официальными плейлистами YouTube из `episodes.json`), «Мои списки», «Любимое»,
+подборки и прогресс серий. Вход — тот же аккаунт Supabase, что и в приложении: списки, подборки
+и прогресс синхронизируются в обе стороны (таблица `user_data`, тот же формат JSON).
+Уровни, монеты и лавка сайт не меняет — данные игры сохраняются как есть. Чат, друзья и ЛС пока
+только в приложении. Новых SQL сайт не требует.
+
+Стек: Vite + React + TypeScript, hls.js, supabase-js. Сборка и публикация —
+`.github/workflows/site.yml` (при изменениях в `web/`).
+
+Один раз:
+
+1. **Settings → Pages → Source: GitHub Actions.** Сайт будет по адресу `https://fandy-10.github.io/Igor/`.
+   Публиковать можно с ветки `main` (или разрешите нужную ветку в Settings → Environments → github-pages).
+2. **Supabase → Authentication → URL Configuration → Redirect URLs:** добавьте
+   `https://fandy-10.github.io/Igor/` — для входа через Google и ссылок подтверждения почты.
+
+Локальный запуск: `cd web && npm install && npm run dev` (ключи — в `web/.env.local`, пример в `web/.env.example`).

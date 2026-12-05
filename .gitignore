@@ -61,3 +61,8 @@ Thumbs.db
 !assets/*.mp4
 !assets/*.mov
 !assets/*.webm
+
+# Сайт Animedroch (web/): зависимости, сборка, локальные ключи
+web/node_modules/
+web/dist/
+web/.env.local
