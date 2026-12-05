@@ -54,22 +54,30 @@ jobs:
               token, src = (m.group(1).strip() if m else ""), "gradle.properties"
           if not token:
               print("::warning title=Kodik::токен не задан"); raise SystemExit
-          for sid in (20, 16498):
+          import socket
+          hosts = {}
+          for h in ("kodik-api.com", "kodikapi.com", "kodikplayer.com", "kodik.info", "kodik.cc", "kodik.biz"):
+              try: socket.gethostbyname(h); hosts[h] = "ok"
+              except Exception: hosts[h] = "no-dns"
+          print("::notice title=Kodik DNS::" + ", ".join(f"{h}={v}" for h, v in hosts.items()))
+          for api, sid in (("kodik-api.com", 20), ("kodik-api.com", 16498), ("kodikapi.com", 20)):
               q = urllib.parse.urlencode({"token": token, "shikimori_id": sid, "with_episodes": "true", "limit": 100})
               try:
-                  req = urllib.request.Request("https://kodikapi.com/search?" + q, headers={"User-Agent": "Animedroch-CI"})
+                  req = urllib.request.Request(f"https://{api}/search?" + q, headers={"User-Agent": "Animedroch-CI"})
                   with urllib.request.urlopen(req, timeout=20) as r:
                       d = json.load(r)
               except urllib.error.HTTPError as e:
-                  print(f"::warning title=Kodik ({src})::shikimori_id={sid}: HTTP {e.code} {e.read()[:200].decode('utf-8', 'replace')}"); continue
+                  print(f"::warning title=Kodik {api} ({src})::shikimori_id={sid}: HTTP {e.code} {e.read()[:200].decode('utf-8', 'replace')}"); continue
               except Exception as e:
-                  print(f"::warning title=Kodik ({src})::shikimori_id={sid}: {type(e).__name__}: {e}"); continue
+                  print(f"::warning title=Kodik {api} ({src})::shikimori_id={sid}: {type(e).__name__}: {e}"); continue
               if d.get("error"):
-                  print(f"::warning title=Kodik ({src})::shikimori_id={sid}: error={d['error']}"); continue
+                  print(f"::warning title=Kodik {api} ({src})::shikimori_id={sid}: error={d['error']}"); continue
               res = d.get("results") or []
               studios = sorted({(x.get("translation") or {}).get("title", "?") for x in res})
               eps = sum(len(s.get("episodes") or {}) for x in res for s in (x.get("seasons") or {}).values())
-              print(f"::notice title=Kodik ({src})::shikimori_id={sid}: results={len(res)}, studios={len(studios)}, episodes={eps}: {', '.join(studios[:8])}")
+              links = [ep for x in res for se in (x.get("seasons") or {}).values() for ep in (se.get("episodes") or {}).values()]
+              phosts = sorted({urllib.parse.urlparse("https:" + l if l.startswith("//") else l).netloc for l in links})
+              print(f"::notice title=Kodik {api} ({src})::shikimori_id={sid}: results={len(res)}, studios={len(studios)}, episodes={eps}, player hosts={phosts}: {', '.join(studios[:8])}")
           EOF
 
       # Android SDK уже установлен на раннерах ubuntu-latest (ANDROID_HOME).

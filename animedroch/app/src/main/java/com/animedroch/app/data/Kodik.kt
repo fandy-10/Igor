@@ -46,7 +46,8 @@ object Kodik {
         p.all.forEach { (key, value) ->
             if (!key.startsWith("src_") || value !is String) return@forEach
             val malId = key.removePrefix("src_").toIntOrNull() ?: return@forEach
-            runCatching { fromCache(value) }.getOrNull()?.takeIf { it.isNotEmpty() }?.let { sources[malId] = it }
+            // Ссылки старого кэша переводим на новый домен плеера.
+            runCatching { fromCache(value.replace("//kodik.info/", "//kodikplayer.com/")) }.getOrNull()?.takeIf { it.isNotEmpty() }?.let { sources[malId] = it }
         }
     }
 
@@ -80,7 +81,7 @@ object Kodik {
             val body = runCatching { e.response()?.errorBody()?.string() }.getOrNull()?.take(160).orEmpty()
             status[malId] = "Kodik: HTTP ${e.code()} $body".trim()
         } catch (e: IOException) {
-            status[malId] = "Kodik: нет связи с kodikapi.com (${e.javaClass.simpleName})"
+            status[malId] = "Kodik: нет связи с kodik-api.com (${e.javaClass.simpleName})"
         } catch (e: Exception) {
             // Остаёмся на кэше, но показываем причину.
             status[malId] = "Kodik: ошибка ${e.javaClass.simpleName}: ${e.message.orEmpty().take(160)}"
@@ -90,14 +91,13 @@ object Kodik {
     }
 
     private suspend fun search(anime: Anime): List<KodikResult> {
-        val api = ApiClient.kodik
-        val first = api.search(ApiClient.TOKEN, shikimoriId = anime.id)
+        val first = ApiClient.call { it.search(ApiClient.TOKEN, shikimoriId = anime.id) }
         first.error?.takeIf { it.isNotBlank() }?.let { throw KodikError(it) }
         val byId = first.results.orEmpty()
         if (byId.isNotEmpty()) return byId
         val wanted = listOfNotNull(anime.title, anime.altTitle).map(::normalize).filter { it.isNotEmpty() }.toSet()
         for (q in listOfNotNull(anime.altTitle, anime.title).map { it.trim() }.filter { it.length >= 2 }.distinct()) {
-            val found = api.search(ApiClient.TOKEN, title = q).results.orEmpty().filter { r ->
+            val found = ApiClient.call { it.search(ApiClient.TOKEN, title = q) }.results.orEmpty().filter { r ->
                 val idOk = r.shikimoriId?.toIntOrNull() == anime.id
                 val nameOk = listOfNotNull(r.title, r.titleOrig).any { normalize(it) in wanted }
                 val yearOk = anime.year == null || r.year == null || abs(r.year - anime.year) <= 1

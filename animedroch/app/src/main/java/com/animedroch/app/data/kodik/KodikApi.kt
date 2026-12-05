@@ -58,7 +58,15 @@ interface KodikService {
 }
 
 object ApiClient {
-    private const val BASE_URL = "https://kodikapi.com/"
+    /**
+     * С марта 2026 Kodik переехал: kodikapi.com перестал резолвиться, API — kodik-api.com.
+     * Адреса перебираются по порядку, рабочий запоминается до перезапуска.
+     */
+    private const val BASE_URL = "https://kodik-api.com/"
+    private val BASE_URLS = listOf(BASE_URL, "https://kodikapi.com/")
+
+    @Volatile
+    private var working = 0
 
     val TOKEN: String get() = BuildConfig.KODIK_TOKEN
 
@@ -72,15 +80,39 @@ object ApiClient {
             .build()
     }
 
-    val kodik: KodikService by lazy {
-        Retrofit.Builder()
-            .baseUrl(BASE_URL)
-            .client(okHttp)
-            .addConverterFactory(GsonConverterFactory.create())
-            .build()
-            .create(KodikService::class.java)
+    private val services: List<KodikService> by lazy {
+        BASE_URLS.map { base ->
+            Retrofit.Builder()
+                .baseUrl(base)
+                .client(okHttp)
+                .addConverterFactory(GsonConverterFactory.create())
+                .build()
+                .create(KodikService::class.java)
+        }
+    }
+
+    /** Основной клиент (kodik-api.com). */
+    val kodik: KodikService get() = services[0]
+
+    /** Запрос с перебором адресов API при сетевой ошибке (домен не резолвится, нет соединения). */
+    suspend fun <T> call(block: suspend (KodikService) -> T): T {
+        var lastError: java.io.IOException? = null
+        val order = listOf(working) + services.indices.filter { it != working }
+        for (i in order) {
+            try {
+                return block(services[i]).also { working = i }
+            } catch (e: java.io.IOException) {
+                lastError = e
+            }
+        }
+        throw lastError ?: java.io.IOException("Kodik API недоступен")
     }
 }
+
+/** Старые домены плеера Kodik -> kodikplayer.com (после переезда в 2026 году). */
+private val OLD_PLAYER_HOSTS = Regex("^https://(?:www\\.)?kodik\\.(?:info|biz|cc|ws|me|top)/")
+
+fun String.withNewPlayerHost(): String = replace(OLD_PLAYER_HOSTS, "https://kodikplayer.com/")
 
 // ---------- Группировка по студиям ----------
 
@@ -92,7 +124,7 @@ fun String.withHttps(): String = when {
     startsWith("//") -> "https:$this"
     startsWith("http://") -> "https://" + removePrefix("http://")
     else -> this
-}
+}.withNewPlayerHost()
 
 /** Все серии результата; у фильма сезонов нет — одна «серия» с общей ссылкой. */
 fun KodikResult.episodeList(): List<KodikEpisode> {
