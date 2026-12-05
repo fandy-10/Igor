@@ -120,9 +120,9 @@ def shot_hook(cr, f):
         ex = X(eyes="closed", mouth="sleep", blush=0.3)
     else:
         ex = X(eyes="wide", brow=(1, 0.6), mouth="o", sweat=1.0, blush=0.6, look=(0, 0.6))
-    bed_close(cr, f, "N", ex, f.talk["N"] * (1 if k > 0.5 else 0), y=725, s=1.5)
+    bed_close(cr, f, "N", ex, f.talk["N"] * (1 if k > 0.5 else 0), y=745, s=1.45)
     cr.restore()
-    excl(cr, 560, 640, back_out((f.lt - 0.3) / 0.25), 1.1)
+    excl(cr, 565, 660, back_out((f.lt - 0.3) / 0.25), 1.1)
 
 
 def shot_wide_bed(cr, f):

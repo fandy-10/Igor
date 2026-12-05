@@ -29,14 +29,14 @@ def draw_title(cr, f):
     rows = [("ЧТО ДЕЛАТЬ, ЕСЛИ", 50, WHITE), ("ОБОСРАЛСЯ", 92, RED), ("НА НОЧЁВКЕ", 64, YELLOW),
             ("С ДРУГОМ?", 64, WHITE)]
     a = out * ease(p / 0.3)
-    rrect(cr, 34, 168, 652, 400, 34)
+    rrect(cr, 34, 150, 652, 380, 34)
     fill(cr, hexc("#120c1a", 0.62 * a))
     for i, (s, size, c) in enumerate(rows):
         k = back_out((p - 0.1 - 0.13 * i) / 0.35) * out
         if k <= 0:
             continue
         cr.save()
-        cr.translate(360, 225 + i * 92 + (12 if i == 1 else 0))
+        cr.translate(360, 202 + i * 88 + (10 if i == 1 else 0))
         cr.scale(k, k)
         cr.rotate(-0.03 if i % 2 else 0.025)
         text(cr, s, 0, 0, size, c, INK, size * 0.2)
