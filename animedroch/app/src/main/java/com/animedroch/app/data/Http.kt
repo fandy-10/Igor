@@ -11,7 +11,7 @@ import java.net.URLEncoder
 
 /** Небольшой HTTP-клиент для JSON API источников серий (без сторонних библиотек). */
 object Http {
-    const val USER_AGENT = "Animedroch/4.5 (Android)"
+    const val USER_AGENT = "Animedroch/4.6 (Android)"
 
     /** GET: JSONObject / JSONArray при 200, null при 404, исключение при прочих ошибках. */
     suspend fun getJson(url: String, headers: Map<String, String> = emptyMap()): Any? = request(url, null, headers)

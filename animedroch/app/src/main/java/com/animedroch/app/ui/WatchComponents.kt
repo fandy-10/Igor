@@ -50,6 +50,7 @@ import com.animedroch.app.data.EpisodeProgress
 import com.animedroch.app.data.EpisodeSource
 import com.animedroch.app.data.Episodes
 import com.animedroch.app.data.WatchProgress
+import com.animedroch.app.data.YummyAnime
 
 /** С какой серии продолжить: недосмотренная, иначе следующая после досмотренной, иначе первая. */
 fun resumeEpisode(animeId: Int, progress: WatchProgress): Episode? {
@@ -151,9 +152,9 @@ fun EpisodesBlock(anime: Anime, progress: WatchProgress, onPlay: (Episode) -> Un
                 Text("Серий пока нет", color = C.Text, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
                 Text(
                     if (Anime365.account.loggedIn) {
-                        "Не нашли серии ни в официальных источниках, ни в озвучках AniLibria, AnimeVost и Anime365. Загляните позже."
+                        "Не нашли серии ни в официальных источниках, ни в озвучках AniLibria, AnimeVost, YummyAnime и Anime365. Загляните позже."
                     } else {
-                        "Не нашли серии на AniLibria и AnimeVost. Войдите в Anime365 (Профиль → Озвучки), чтобы искать и там."
+                        "Не нашли серии на AniLibria, AnimeVost и YummyAnime. Войдите в Anime365 (Профиль → Озвучки), чтобы искать и там."
                     },
                     color = C.TextMuted,
                     fontSize = 12.sp,
@@ -194,6 +195,7 @@ fun EpisodesBlock(anime: Anime, progress: WatchProgress, onPlay: (Episode) -> Un
 fun sourceLabel(source: EpisodeSource): String = when {
     source.official -> "Официально: ${source.source} · YouTube"
     Anime365.isAnime365(source) -> "Озвучка ${source.source.substringBeforeLast(" · ")} · Anime365 · неофициальный источник"
+    YummyAnime.isYummy(source) -> "Озвучка ${source.source.substringBeforeLast(" · ")} · YummyAnime · неофициальный источник"
     else -> "Озвучка ${source.source} · неофициальный источник"
 }
 
