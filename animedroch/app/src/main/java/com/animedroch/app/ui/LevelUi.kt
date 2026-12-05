@@ -152,14 +152,24 @@ private fun tierLook(tier: Int, locked: Boolean): TierLook {
     }
 }
 
-/** Основной цвет ступени (для подсветки и полосок). */
-fun tierColor(level: Int): Color = when (Game.tier(level)) {
-    0 -> Color(0xFF9AA1AE)
-    1 -> Color(0xFFC98A4B)
-    2 -> Color(0xFFCBD5E1)
-    3 -> Color(0xFFF2C14E)
-    4 -> Color(0xFFF43F5E)
-    else -> Color(0xFFC084FC)
+/** Опорные цвета уровней 1 → 50: серый → бронза → серебро → золото → рубин → космос. */
+private val LEVEL_ANCHORS = listOf(
+    Color(0xFF9AA1AE), Color(0xFFC98A4B), Color(0xFFCBD5E1), Color(0xFFF2C14E), Color(0xFFF43F5E), Color(0xFFC084FC),
+)
+
+private fun lerpColor(a: Color, b: Color, t: Float): Color {
+    val k = t.coerceIn(0f, 1f)
+    return Color(a.red + (b.red - a.red) * k, a.green + (b.green - a.green) * k, a.blue + (b.blue - a.blue) * k, 1f)
+}
+
+/**
+ * Цвет уровня плавно меняется с каждым уровнем: внутри ступени оттенок смещается к следующей,
+ * поэтому чем выше уровень — тем наряднее и «дороже» выглядит значок.
+ */
+fun tierColor(level: Int): Color {
+    val pos = ((level - 1).coerceIn(0, Game.MAX_LEVEL - 1)).toFloat() / (Game.MAX_LEVEL - 1) * (LEVEL_ANCHORS.size - 1)
+    val i = pos.toInt().coerceIn(0, LEVEL_ANCHORS.size - 2)
+    return lerpColor(LEVEL_ANCHORS[i], LEVEL_ANCHORS[i + 1], pos - i)
 }
 
 /** Значок уровня. С каждой ступенью — новая форма, цвета и эффекты. */
@@ -203,6 +213,9 @@ fun LevelEmblem(level: Int, size: Dp, modifier: Modifier = Modifier, locked: Boo
             )
         } else if (milestone) {
             Box(Modifier.size(size * 0.98f).border(size * 0.03f, rim, CircleShape))
+        } else if (!locked && tier in 1..2) {
+            // Тонкое кольцо цвета уровня — оттенок заметно отличается на соседних уровнях.
+            Box(Modifier.size(size * 0.99f).border(size * 0.018f, tierColor(level).copy(alpha = 0.6f), CircleShape))
         }
         val inner = if (tier == 0) 0.72f else 0.8f
         Box(
@@ -349,7 +362,7 @@ private fun LevelHero(level: Int, accent: Color) {
             .border(1.dp, accent.copy(alpha = 0.35f), RoundedCornerShape(20.dp)).padding(14.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        LevelEmblem(level, 84.dp)
+        LevelEmblem(level, 104.dp)
         Spacer(Modifier.width(14.dp))
         Column(Modifier.weight(1f)) {
             Text("${Game.tierName(level).uppercase()} · ${Game.rank(level)}", color = accent, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 0.8.sp)

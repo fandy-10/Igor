@@ -19,7 +19,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Send
 import androidx.compose.material.icons.filled.SystemUpdate
-import androidx.compose.material.icons.filled.WorkspacePremium
+import androidx.compose.material.icons.filled.Bolt
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -48,19 +48,23 @@ import kotlinx.coroutines.launch
 
 private val TgBlue = Color(0xFF2AABEE)
 
-/** Значок «Премиум» (золотой, переливается). */
+/** Переливающийся сине-фиолетовый свет премиума. */
+val PremiumColors = listOf(Color(0xFF6D5BFF), Color(0xFF8B5CF6), Color(0xFF38BDF8), Color(0xFF6D5BFF))
+
+/** Значок «Премиум» — минималистичный, с сине-фиолетовым переливом. */
 @Composable
 fun PremiumBadge(modifier: Modifier = Modifier, fontSize: TextUnit = 11.sp) {
-    val shift = shimmerShift(true, 3000)
+    val shift = shimmerShift(true, 3400)
     Row(
         modifier.clip(RoundedCornerShape(50))
-            .background(movingBrush(listOf(Color(0xFF9A6B00), Color(0xFFFFE08A), Color(0xFFF2C14E), Color(0xFF9A6B00)), shift, 160f))
-            .padding(horizontal = 8.dp, vertical = 2.dp),
+            .border(1.dp, movingBrush(PremiumColors, shift, 150f), RoundedCornerShape(50))
+            .background(Color(0x1A6D5BFF))
+            .padding(horizontal = 9.dp, vertical = 3.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Icon(Icons.Filled.WorkspacePremium, null, tint = Color(0xFF3B2600), modifier = Modifier.size(fontSize.value.dp + 2.dp))
+        Icon(Icons.Filled.Bolt, null, tint = Color(0xFF9FB4FF), modifier = Modifier.size(fontSize.value.dp + 2.dp))
         Spacer(Modifier.width(3.dp))
-        Text("PREMIUM", color = Color(0xFF3B2600), fontSize = fontSize, fontWeight = FontWeight.ExtraBold)
+        Text("PREMIUM", color = Color(0xFFCBD6FF), fontSize = fontSize, fontWeight = FontWeight.ExtraBold, letterSpacing = 0.5.sp)
     }
 }
 

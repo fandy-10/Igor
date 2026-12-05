@@ -105,8 +105,9 @@ import com.animedroch.app.data.ShopItem
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
-val CoinGold = Color(0xFFF2C14E)
-private val CoinDark = Color(0xFF6B4A00)
+// Монетки Animedroch: прохладный сиренево-серебряный «кредит», а не ярко-золотой.
+val CoinGold = Color(0xFFBCA9F5)
+private val CoinDark = Color(0xFF3A2E66)
 
 fun styleColors(style: CosmeticStyle): List<Color> = when (style) {
     CosmeticStyle.Plain -> listOf(Color(0xFF8E8E9A), Color(0xFFD4D4DC), Color(0xFF8E8E9A))
@@ -289,15 +290,15 @@ fun RaccoonCoin(size: Dp, modifier: Modifier = Modifier, amount: Int? = null, pl
             Modifier
                 .fillMaxSize()
                 .clip(CircleShape)
-                .background(Brush.radialGradient(listOf(Color(0xFFFFF1B8), CoinGold, Color(0xFFB8860B))))
-                .border(size * 0.05f, Brush.linearGradient(listOf(Color(0xFFFFF4CC), Color(0xFF9A6B00))), CircleShape),
+                .background(Brush.radialGradient(listOf(Color(0xFFF1ECFF), Color(0xFFBCA9F5), Color(0xFF6D5BD0))))
+                .border(size * 0.05f, Brush.linearGradient(listOf(Color(0xFFE7E0FF), Color(0xFF4B3C8F))), CircleShape),
         )
         Box(
             Modifier
                 .size(size * 0.78f)
                 .clip(CircleShape)
-                .background(Brush.verticalGradient(listOf(Color(0xFF3A3546), Color(0xFF1C1A22))))
-                .border(size * 0.025f, Color(0xFF9A6B00), CircleShape),
+                .background(Brush.verticalGradient(listOf(Color(0xFF342F45), Color(0xFF1C1A26))))
+                .border(size * 0.025f, Color(0xFF5B4CA0), CircleShape),
             contentAlignment = Alignment.Center,
         ) {
             Image(
@@ -307,7 +308,7 @@ fun RaccoonCoin(size: Dp, modifier: Modifier = Modifier, amount: Int? = null, pl
             if (amount != null) {
                 Text(
                     (if (plus) "+" else "") + formatCoins(amount),
-                    color = Color(0xFFFFE08A),
+                    color = Color(0xFFE3DAFF),
                     fontSize = (size.value * if (amount >= 1000) 0.17f else 0.22f).sp,
                     fontWeight = FontWeight.Black,
                     lineHeight = (size.value * 0.24f).sp,

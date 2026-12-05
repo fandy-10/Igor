@@ -30,7 +30,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.WorkspacePremium
+import androidx.compose.material.icons.filled.Bolt
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
@@ -235,10 +235,10 @@ fun ProfileScreen(
         val context = LocalContext.current
         ContinueCard(library, progress, onContinue)
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            QuickAction(Icons.Filled.Group, "Друзья", "${Social.accepted.size}", Modifier.weight(1f), badge = Social.incoming.size, onClick = onFriends)
-            QuickAction(Icons.Filled.EmojiEvents, "Награды", "${Game.unlockedCount}/${Game.ACHIEVEMENTS.size}", Modifier.weight(1f), tint = CoinGold, onClick = onAchievements)
-            QuickAction(Icons.Filled.ShoppingBag, "Лавка", formatCoins(Game.coins), Modifier.weight(1f), tint = CoinGold, onClick = onShop)
-            QuickAction(Icons.Filled.Share, "Профиль", "поделиться", Modifier.weight(1f), tint = C.Accent) {
+            QuickAction(Icons.Filled.Group, "Друзья", "${Social.accepted.size}", Modifier.weight(1f), tint = Color(0xFF38BDF8), badge = Social.incoming.size, onClick = onFriends)
+            QuickAction(Icons.Filled.EmojiEvents, "Награды", "${Game.unlockedCount}/${Game.ACHIEVEMENTS.size}", Modifier.weight(1f), tint = Color(0xFFF2C14E), onClick = onAchievements)
+            QuickAction(Icons.Filled.ShoppingBag, "Лавка", formatCoins(Game.coins), Modifier.weight(1f), tint = Color(0xFFA78BFA), onClick = onShop)
+            QuickAction(Icons.Filled.Share, "Профиль", "поделиться", Modifier.weight(1f), tint = Color(0xFF34D399)) {
                 Account.publicId?.let { shareProfile(context, it, model.username) }
                     ?: Toast.makeText(context, "ID появится после синхронизации", Toast.LENGTH_SHORT).show()
             }
@@ -369,52 +369,53 @@ private fun ProfileView(
                     }
                 }
 
-                Column(Modifier.padding(horizontal = 16.dp)) {
-                    // ----- Аватар слева, имя справа -----
-                    Row(Modifier.pullUp(36.dp), verticalAlignment = Alignment.Bottom) {
-                        Box {
-                            UserAvatar(model.avatarUrl, 86.dp, frame = model.frame)
-                            if (onEditAvatar != null) {
-                                Box(
-                                    Modifier.align(Alignment.BottomEnd).size(28.dp).clip(CircleShape).background(C.Bg).padding(3.dp)
-                                        .clip(CircleShape).background(C.Accent).clickable(onClick = onEditAvatar),
-                                    contentAlignment = Alignment.Center,
-                                ) { Icon(Icons.Filled.Edit, "Изменить", tint = Color.White, modifier = Modifier.size(13.dp)) }
-                            }
-                            if (model.online) {
-                                Box(
-                                    Modifier.align(Alignment.TopEnd).padding(top = 6.dp, end = 6.dp).size(16.dp).clip(CircleShape).background(C.Bg)
-                                        .padding(3.dp).clip(CircleShape).background(Color(0xFF22C55E)),
-                                )
-                            }
+                Column(Modifier.padding(horizontal = 16.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                    // ----- Аватар по центру -----
+                    Box(Modifier.pullUp(44.dp)) {
+                        UserAvatar(model.avatarUrl, 104.dp, frame = model.frame)
+                        if (onEditAvatar != null) {
+                            Box(
+                                Modifier.align(Alignment.BottomEnd).size(32.dp).clip(CircleShape).background(C.Bg).padding(3.dp)
+                                    .clip(CircleShape).background(C.Accent).clickable(onClick = onEditAvatar),
+                                contentAlignment = Alignment.Center,
+                            ) { Icon(Icons.Filled.Edit, "Изменить", tint = Color.White, modifier = Modifier.size(15.dp)) }
                         }
-                        Spacer(Modifier.width(12.dp))
-                        Column(Modifier.weight(1f).padding(bottom = 4.dp)) {
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                Text(
-                                    model.nickname, color = C.Text, fontSize = 22.sp, fontWeight = FontWeight.ExtraBold, maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false),
-                                )
-                                if (model.premium) {
-                                    Spacer(Modifier.width(6.dp))
-                                    Icon(Icons.Filled.WorkspacePremium, "Премиум", tint = CoinGold, modifier = Modifier.size(20.dp))
-                                }
-                            }
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                model.username?.let {
-                                    Text("@$it", color = C.TextMuted, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
-                                    Spacer(Modifier.width(8.dp))
-                                }
-                                LevelBadge(model.level, percent = model.percent, onClick = onLevel)
-                            }
+                        if (model.online) {
+                            Box(
+                                Modifier.align(Alignment.TopEnd).padding(top = 8.dp, end = 8.dp).size(18.dp).clip(CircleShape).background(C.Bg)
+                                    .padding(3.dp).clip(CircleShape).background(Color(0xFF22C55E)),
+                            )
                         }
                     }
                     Spacer(Modifier.height(8.dp))
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(
+                            model.nickname, color = C.Text, fontSize = 24.sp, fontWeight = FontWeight.ExtraBold, maxLines = 1,
+                            overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center, modifier = Modifier.weight(1f, fill = false),
+                        )
+                        if (model.premium) {
+                            Spacer(Modifier.width(6.dp))
+                            Icon(Icons.Filled.Bolt, "Премиум", tint = Color(0xFF9FB4FF), modifier = Modifier.size(20.dp))
+                        }
+                    }
+                    Spacer(Modifier.height(4.dp))
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        model.username?.let {
+                            Text("@$it", color = C.TextMuted, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
+                            Spacer(Modifier.width(8.dp))
+                        }
+                        LevelBadge(model.level, percent = model.percent, onClick = onLevel)
+                    }
+                    Spacer(Modifier.height(6.dp))
                     StatusLine(model)
                     val streak = model.stats?.streak ?: 0
                     if (model.title != null || streak > 0 || model.badge != null || model.premium) {
                         Spacer(Modifier.height(8.dp))
-                        Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Row(
+                            Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                            horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
                             model.title?.let { TitleChip(it, fontSize = 12.sp) }
                             if (model.premium) PremiumBadge()
                             if (streak > 0) StreakChip(streak)
@@ -423,7 +424,7 @@ private fun ProfileView(
                     }
                     model.bio?.let {
                         Spacer(Modifier.height(8.dp))
-                        Text(it, color = C.TextDim, fontSize = 14.sp, lineHeight = 19.sp, maxLines = 4, overflow = TextOverflow.Ellipsis)
+                        Text(it, color = C.TextDim, fontSize = 14.sp, lineHeight = 19.sp, maxLines = 4, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center)
                     }
                     model.watching?.let { w ->
                         Spacer(Modifier.height(10.dp))
@@ -688,16 +689,29 @@ private fun ContinueCard(library: Library, progress: WatchProgress, onContinue: 
 }
 
 @Composable
-private fun QuickAction(icon: ImageVector, title: String, value: String, modifier: Modifier, tint: Color = C.Text, badge: Int = 0, onClick: () -> Unit) {
+private fun QuickAction(icon: ImageVector, title: String, value: String, modifier: Modifier, tint: Color = C.Accent, badge: Int = 0, onClick: () -> Unit) {
     Column(
-        modifier.clip(RoundedCornerShape(14.dp)).background(C.Surface).clickable(onClick = onClick).padding(vertical = 10.dp),
+        modifier.clip(RoundedCornerShape(16.dp))
+            .background(Brush.verticalGradient(listOf(C.Surface, C.Surface)))
+            .border(1.dp, C.Stroke, RoundedCornerShape(16.dp))
+            .clickable(onClick = onClick).padding(vertical = 12.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        Box {
-            Icon(icon, null, tint = tint, modifier = Modifier.size(22.dp))
-            if (badge > 0) Box(Modifier.align(Alignment.TopEnd).size(8.dp).clip(CircleShape).background(C.Accent))
+        Box(contentAlignment = Alignment.Center) {
+            Box(
+                Modifier.size(40.dp).clip(RoundedCornerShape(13.dp))
+                    .background(Brush.linearGradient(listOf(tint.copy(alpha = 0.26f), tint.copy(alpha = 0.10f))))
+                    .border(1.dp, tint.copy(alpha = 0.35f), RoundedCornerShape(13.dp)),
+                contentAlignment = Alignment.Center,
+            ) { Icon(icon, null, tint = tint, modifier = Modifier.size(21.dp)) }
+            if (badge > 0) {
+                Text(
+                    if (badge > 9) "9+" else "$badge", color = Color.White, fontSize = 9.sp, fontWeight = FontWeight.Bold,
+                    modifier = Modifier.align(Alignment.TopEnd).offset(x = 4.dp, y = (-4).dp).clip(CircleShape).background(C.Accent).padding(horizontal = 4.dp, vertical = 1.dp),
+                )
+            }
         }
-        Spacer(Modifier.height(4.dp))
+        Spacer(Modifier.height(6.dp))
         Text(title, color = C.Text, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
         Text(value, color = C.TextMuted, fontSize = 10.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
     }

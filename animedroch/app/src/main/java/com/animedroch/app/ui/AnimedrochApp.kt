@@ -5,12 +5,15 @@ package com.animedroch.app.ui
 import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.AnimatedContentTransitionScope
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
@@ -157,9 +160,17 @@ private fun MainContent(library: Library, settings: Settings, progress: WatchPro
     val addToList: (Anime) -> Unit = { sheetFor = Catalog.localize(it) }
 
     Box(Modifier.fillMaxSize()) {
+        // Переход между разделами: скольжение в сторону движения по вкладкам + лёгкий зум.
+        fun tabRank(t: AppTab?): Int = if (t == null) settings.tabOrder.size else settings.tabOrder.indexOf(t).let { if (it < 0) 0 else it }
         AnimatedContent(
             targetState = if (menuOpen) null else tab,
-            transitionSpec = { fadeIn(tween(200)) togetherWith fadeOut(tween(150)) },
+            transitionSpec = {
+                val forward = tabRank(targetState) >= tabRank(initialState)
+                val dir = if (forward) 1 else -1
+                (slideInHorizontally(tween(320, easing = FastOutSlowInEasing)) { (it * 0.12f * dir).toInt() } +
+                    fadeIn(tween(240)) + scaleIn(tween(320, easing = FastOutSlowInEasing), initialScale = 0.97f)) togetherWith
+                    (fadeOut(tween(160)) + scaleOut(tween(220), targetScale = 0.98f))
+            },
             label = "tabs",
         ) { current ->
             when (current) {

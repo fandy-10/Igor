@@ -25,7 +25,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Forum
-import androidx.compose.material.icons.filled.WorkspacePremium
+import androidx.compose.material.icons.filled.Bolt
 import androidx.compose.material.icons.automirrored.filled.Send
 import com.animedroch.app.data.Chat
 import com.animedroch.app.data.Perks
@@ -172,7 +172,7 @@ fun MenuScreen(
             )
             if (user != null && Perks.premium) {
                 MenuDivider()
-                MenuRow(Icons.Filled.WorkspacePremium, "Премиум", "ещё ${Perks.premiumDaysLeft} дн.", onClick = {})
+                MenuRow(Icons.Filled.Bolt, "Премиум", "ещё ${Perks.premiumDaysLeft} дн.", onClick = {})
             }
         }
 
@@ -264,7 +264,7 @@ fun MenuScreen(
             }
             MenuRow(Icons.Filled.Info, "Версия", version, onClick = {})
             MenuDivider()
-            MenuRow(Icons.Filled.VideoLibrary, "Каталог", "Shikimori + ${Catalog.all.size} в подборках", onClick = {})
+            MenuRow(Icons.Filled.VideoLibrary, "Каталог", "тысячи тайтлов", onClick = {})
         }
         Spacer(Modifier.height(24.dp))
         Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) { AppLogo(emblem = 32.dp, textSize = 17.sp) }

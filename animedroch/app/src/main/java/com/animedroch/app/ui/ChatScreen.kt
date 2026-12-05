@@ -33,7 +33,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.Send
 import androidx.compose.material.icons.filled.Forum
-import androidx.compose.material.icons.filled.WorkspacePremium
+import androidx.compose.material.icons.filled.Bolt
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
@@ -249,7 +249,7 @@ private fun MessageBubble(m: ChatMessage, mine: Boolean, grouped: Boolean, onAut
                     Text(a.displayName, color = C.Text, fontSize = 13.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.widthIn(max = 140.dp))
                     if (a.premium) {
                         Spacer(Modifier.width(4.dp))
-                        Icon(Icons.Filled.WorkspacePremium, "Премиум", tint = CoinGold, modifier = Modifier.size(14.dp))
+                        Icon(Icons.Filled.Bolt, "Премиум", tint = Color(0xFF9FB4FF), modifier = Modifier.size(14.dp))
                     }
                     Game.title(a.title)?.takeIf { it.id != "newbie" }?.let {
                         Spacer(Modifier.width(6.dp))
