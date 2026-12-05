@@ -61,9 +61,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.launch
 import com.animedroch.app.data.AniLibria
-import com.animedroch.app.data.Anime365
 import com.animedroch.app.data.Animevost
-import com.animedroch.app.data.YummyAnime
 import com.animedroch.app.data.Anime
 import com.animedroch.app.data.Catalog
 import com.animedroch.app.data.Episodes
@@ -98,10 +96,7 @@ fun DetailsScreen(
     LaunchedEffect(initial.id) {
         launch { AniLibria.load(initial) }
         launch { Animevost.load(initial) }
-        launch { YummyAnime.load(initial) }
     }
-    // Студии Anime365 — только после входа в аккаунт (Профиль → Озвучки).
-    LaunchedEffect(initial.id, Anime365.account.loggedIn) { Anime365.load(initial) }
 
     fun trailer() {
         val id = youtubeIdFrom(anime.trailerUrl)

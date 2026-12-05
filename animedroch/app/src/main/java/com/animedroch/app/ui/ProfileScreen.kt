@@ -26,8 +26,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
-import androidx.compose.material.icons.automirrored.filled.Logout
-import androidx.compose.material.icons.filled.AccountCircle
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Info
@@ -63,7 +61,6 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
-import com.animedroch.app.data.Anime365
 import com.animedroch.app.data.Catalog
 import com.animedroch.app.data.Settings
 import kotlinx.coroutines.launch
@@ -71,7 +68,7 @@ import java.io.File
 
 /** Профиль: баннер, аватар, имя и настройки. Списки — на отдельном экране «Списки». */
 @Composable
-fun ProfileScreen(settings: Settings, onEditTabs: () -> Unit, onAnime365Login: () -> Unit) {
+fun ProfileScreen(settings: Settings, onEditTabs: () -> Unit) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var editing by remember { mutableStateOf(false) }
@@ -163,19 +160,6 @@ fun ProfileScreen(settings: Settings, onEditTabs: () -> Unit, onAnime365Login: (
                 if (settings.avatarPath != null) {
                     Divider()
                     MenuRow(Icons.Filled.Delete, "Вернуть стандартный аватар", null) { settings.removeImage("avatar") }
-                }
-            }
-            Group("Озвучки") {
-                val acc = Anime365.account
-                val accLabel = when {
-                    !acc.loggedIn -> "Войти"
-                    acc.premium -> (acc.name ?: "Вход выполнен") + " · премиум"
-                    else -> acc.name ?: "Вход выполнен"
-                }
-                MenuRow(Icons.Filled.AccountCircle, "Anime365", accLabel, onAnime365Login)
-                if (acc.loggedIn) {
-                    Divider()
-                    MenuRow(Icons.AutoMirrored.Filled.Logout, "Выйти из Anime365", null) { Anime365.logout() }
                 }
             }
             Group("Уведомления") {

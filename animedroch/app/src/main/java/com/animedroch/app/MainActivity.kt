@@ -2,13 +2,13 @@ package com.animedroch.app
 
 import android.graphics.Color
 import android.os.Bundle
+import android.webkit.CookieManager
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.lifecycle.lifecycleScope
 import com.animedroch.app.data.AniLibria
-import com.animedroch.app.data.Anime365
 import com.animedroch.app.data.Animevost
 import com.animedroch.app.data.Catalog
 import com.animedroch.app.data.Episodes
@@ -40,12 +40,23 @@ class MainActivity : ComponentActivity() {
         // Подтягиваем свежий список официальных серий из репозитория (без обновления APK).
         // Серии AniLibria загружаются на странице тайтла (см. AniLibria.load).
         lifecycleScope.launch { runCatching { Episodes.refresh() } }
-        // Проверяем сохранённую сессию Anime365 (cookie после входа в Профиле).
-        lifecycleScope.launch { runCatching { Anime365.refreshAccount() } }
+        clearAnime365Session()
         setContent {
             AnimedrochTheme {
                 AnimedrochApp(library, settings, progress)
             }
+        }
+    }
+
+    /** Версия 4.5 сохраняла cookie входа в Anime365; источник убран — удаляем сессию с телефона. */
+    private fun clearAnime365Session() {
+        runCatching {
+            val cm = CookieManager.getInstance()
+            val site = "https://smotret-anime.com"
+            cm.getCookie(site)?.split(';')?.map { it.substringBefore('=').trim() }?.filter { it.isNotEmpty() }?.forEach { name ->
+                cm.setCookie(site, "$name=; Max-Age=0; Path=/")
+            }
+            cm.flush()
         }
     }
 }

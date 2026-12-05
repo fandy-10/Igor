@@ -12,8 +12,8 @@ android {
         applicationId = "com.animedroch.app"
         minSdk = 24
         targetSdk = 35
-        versionCode = 10
-        versionName = "4.6"
+        versionCode = 11
+        versionName = "4.7"
     }
 
     buildTypes {

@@ -90,7 +90,6 @@ private fun MainContent(library: Library, settings: Settings, progress: WatchPro
     var sheetFor by remember { mutableStateOf<Anime?>(null) }
     var editTabs by remember { mutableStateOf(false) }
     var playing by remember { mutableStateOf<PlayRequest?>(null) }
-    var anime365Login by remember { mutableStateOf(false) }
 
     var catalogSection by rememberSaveable { mutableStateOf<String?>(null) }
     var catalogGenre by rememberSaveable { mutableStateOf<String?>(null) }
@@ -144,7 +143,7 @@ private fun MainContent(library: Library, settings: Settings, progress: WatchPro
                     onOpen = open,
                     onExplore = { tab = AppTab.Catalog },
                 )
-                AppTab.Profile -> ProfileScreen(settings = settings, onEditTabs = { editTabs = true }, onAnime365Login = { anime365Login = true })
+                AppTab.Profile -> ProfileScreen(settings = settings, onEditTabs = { editTabs = true })
             }
         }
 
@@ -180,9 +179,8 @@ private fun MainContent(library: Library, settings: Settings, progress: WatchPro
         }
 
         playing?.let { req ->
-            key(req) { PlayerScreen(req, library, progress, onClose = { playing = null }, onAnime365Login = { anime365Login = true }) }
+            key(req) { PlayerScreen(req, library, progress, onClose = { playing = null }) }
         }
-        if (anime365Login) Anime365LoginScreen(onDone = { anime365Login = false })
     }
 
     sheetFor?.let { a -> StatusSheet(a, library, onDismiss = { sheetFor = null }) }
