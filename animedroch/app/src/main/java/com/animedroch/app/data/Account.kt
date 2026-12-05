@@ -179,7 +179,10 @@ object Account {
                 c.readTimeout = 15_000
                 c.requestMethod = method
                 c.setRequestProperty("apikey", ANON_KEY)
-                c.setRequestProperty("Authorization", "Bearer " + (token ?: ANON_KEY))
+                // Новый publishable-ключ (sb_publishable_…) передаётся только в apikey;
+                // старый anon key (JWT, eyJ…) можно и в Authorization.
+                val bearer = token ?: ANON_KEY.takeIf { it.startsWith("eyJ") }
+                if (bearer != null) c.setRequestProperty("Authorization", "Bearer $bearer")
                 c.setRequestProperty("Accept", "application/json")
                 c.setRequestProperty("User-Agent", Http.USER_AGENT)
                 if (prefer != null) c.setRequestProperty("Prefer", prefer)
