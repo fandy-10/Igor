@@ -127,6 +127,9 @@ python make_video.py --help                     # все параметры
        updated_at timestamptz not null default now()
      );
      alter table public.user_data enable row level security;
+     -- в новых проектах Supabase права на таблицы, созданные через SQL, не выдаются автоматически
+     grant usage on schema public to authenticated;
+     grant select, insert, update, delete on table public.user_data to authenticated;
      create policy "own data" on public.user_data for all to authenticated
        using (auth.uid() = user_id) with check (auth.uid() = user_id);
 
