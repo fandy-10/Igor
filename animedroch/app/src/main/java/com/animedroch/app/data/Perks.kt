@@ -86,5 +86,7 @@ object Perks {
         if (rank in 1..100) Game.grantSpecial("old")
         if (rank in 1..1000) Game.grantSpecial("grandpa")
         if (tgClaimed) Game.grantSpecial("tg")
+        // Особые именные титулы, которые сервер выдаёт конкретным аккаунтам (my_perks.specials).
+        o.optJSONArray("specials")?.let { arr -> for (i in 0 until arr.length()) arr.optString(i).takeIf { it.isNotBlank() }?.let { Game.grantSpecial(it) } }
     }
 }

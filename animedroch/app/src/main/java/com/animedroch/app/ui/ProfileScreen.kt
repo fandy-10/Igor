@@ -36,6 +36,7 @@ import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.automirrored.filled.Login
+import androidx.compose.material.icons.automirrored.filled.Message
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.EmojiEvents
 import androidx.compose.material.icons.filled.Group
@@ -254,7 +255,7 @@ fun ProfileScreen(
 
 /** Чужой профиль (или свой в режиме «как видят другие»). */
 @Composable
-fun UserProfileScreen(p: PublicProfile, onClose: () -> Unit, preview: Boolean = false) {
+fun UserProfileScreen(p: PublicProfile, onClose: () -> Unit, preview: Boolean = false, onMessage: ((PublicProfile) -> Unit)? = null) {
     val scope = rememberCoroutineScope()
     var profile by remember(p.userId) { mutableStateOf(p) }
     var refreshing by remember { mutableStateOf(false) }
@@ -288,6 +289,10 @@ fun UserProfileScreen(p: PublicProfile, onClose: () -> Unit, preview: Boolean = 
                 val context = LocalContext.current
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Box(Modifier.weight(1f)) { FriendAction(profile.copy(status = Social.statusOf(profile.userId)), compact = false) }
+                    if (onMessage != null && profile.userId != Account.user?.id) {
+                        Spacer(Modifier.width(8.dp))
+                        IconCircleButton(Icons.AutoMirrored.Filled.Message, "Написать", { onMessage(profile) }, size = 44.dp)
+                    }
                     profile.publicId?.let { id ->
                         Spacer(Modifier.width(8.dp))
                         IconCircleButton(Icons.Filled.Share, "Поделиться", { shareProfile(context, id, profile.username) }, size = 44.dp)

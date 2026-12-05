@@ -155,6 +155,7 @@ object CloudSync {
         Presence.reset()
         Perks.reset()
         Chat.reset()
+        Dm.reset()
         settings.resetProfile()
     }
 

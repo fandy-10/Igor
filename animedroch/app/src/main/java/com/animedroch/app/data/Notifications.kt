@@ -139,6 +139,7 @@ object Presence {
             while (true) {
                 touch()
                 if (tick % 2 == 0) Social.refreshFriends()
+                if (tick % 3 == 0 && !Dm.unsupported) runCatching { Dm.loadThreads() }
                 if (tick % 10 == 0) Perks.refresh()
                 tick++
                 delay(60_000)

@@ -692,6 +692,195 @@ python make_video.py --help                     # все параметры
      revoke execute on function public.my_friends() from public, anon;
      grant execute on function public.my_friends() to authenticated;
      ```
+
+     **Обновление 5.6** (реакции и ответы в общем чате, личные сообщения, подборки аниме, титул «В запое») —
+     выполните в **SQL Editor** после блока 5.5 (скрипт можно запускать повторно):
+     ```sql
+     -- === Обновление 5.6 ===
+
+     -- Реакции и ответы в общем чате
+     alter table public.chat_messages add column if not exists reply_to bigint references public.chat_messages(id) on delete set null;
+     grant insert (body, reply_to) on public.chat_messages to authenticated;
+
+     create table if not exists public.chat_reactions (
+       message_id bigint not null references public.chat_messages(id) on delete cascade,
+       user_id uuid not null default auth.uid() references auth.users on delete cascade,
+       emoji text not null check (char_length(emoji) between 1 and 8),
+       created_at timestamptz not null default now(),
+       primary key (message_id, user_id, emoji)
+     );
+     alter table public.chat_reactions enable row level security;
+     revoke all on public.chat_reactions from anon, authenticated;
+     grant select, delete on public.chat_reactions to authenticated;
+     grant insert (message_id, emoji) on public.chat_reactions to authenticated;
+     drop policy if exists "react read" on public.chat_reactions;
+     drop policy if exists "react write" on public.chat_reactions;
+     drop policy if exists "react delete" on public.chat_reactions;
+     create policy "react read" on public.chat_reactions for select to authenticated using (true);
+     create policy "react write" on public.chat_reactions for insert to authenticated with check (user_id = auth.uid());
+     create policy "react delete" on public.chat_reactions for delete to authenticated using (user_id = auth.uid());
+
+     -- Реакции одного сообщения: [{emoji, count, mine}]
+     create or replace function public.chat_reactions_of(p_message bigint)
+       returns jsonb language sql stable security definer set search_path = '' as $fn$
+       select coalesce(jsonb_agg(jsonb_build_object('emoji', r.emoji, 'count', r.cnt, 'mine', r.mine) order by r.cnt desc), '[]'::jsonb)
+       from (select emoji, count(*)::int cnt, bool_or(user_id = auth.uid()) mine
+             from public.chat_reactions where message_id = p_message group by emoji) r;
+     $fn$;
+
+     -- Поставить/снять реакцию, вернуть актуальные реакции сообщения
+     create or replace function public.chat_react(p_message bigint, p_emoji text)
+       returns jsonb language plpgsql security definer set search_path = '' as $fn$
+     begin
+       if auth.uid() is null then raise exception 'not_authenticated'; end if;
+       if char_length(btrim(p_emoji)) not between 1 and 8 then raise exception 'bad_emoji'; end if;
+       if not exists (select 1 from public.chat_messages where id = p_message) then raise exception 'no_message'; end if;
+       if exists (select 1 from public.chat_reactions where message_id = p_message and user_id = auth.uid() and emoji = p_emoji) then
+         delete from public.chat_reactions where message_id = p_message and user_id = auth.uid() and emoji = p_emoji;
+       else
+         insert into public.chat_reactions (message_id, user_id, emoji) values (p_message, auth.uid(), p_emoji);
+       end if;
+       return public.chat_reactions_of(p_message);
+     end;
+     $fn$;
+     revoke execute on function public.chat_react(bigint, text) from public, anon;
+     grant execute on function public.chat_react(bigint, text) to authenticated;
+
+     -- Лента чата: + ответ (reply_to / reply_author / reply_body) и реакции
+     drop function if exists public.chat_feed(bigint, bigint);
+     create or replace function public.chat_feed(after_id bigint default null, before_id bigint default null)
+       returns table (id bigint, user_id uuid, body text, created_at timestamptz, public_id bigint, username text,
+                      nickname text, avatar_url text, level int, title text, frame text, badge text, premium boolean,
+                      reply_to bigint, reply_author text, reply_body text, reactions jsonb)
+       language sql stable security definer set search_path = '' as $fn$
+       select x.* from (
+         select m.id, m.user_id, m.body, m.created_at, d.public_id, d.username, d.nickname, d.avatar_url,
+                d.level, d.title, d.frame, d.badge, coalesce(p.premium_until > now(), false),
+                m.reply_to, coalesce(rd.nickname, '@' || rd.username), left(rm.body, 120),
+                public.chat_reactions_of(m.id)
+         from public.chat_messages m
+         left join public.user_data d on d.user_id = m.user_id
+         left join public.user_perks p on p.user_id = m.user_id
+         left join public.chat_messages rm on rm.id = m.reply_to
+         left join public.user_data rd on rd.user_id = rm.user_id
+         where (after_id is null or m.id > after_id) and (before_id is null or m.id < before_id)
+         order by case when after_id is null then -m.id else m.id end
+         limit case when after_id is null then 50 else 200 end
+       ) x order by x.id;
+     $fn$;
+     revoke execute on function public.chat_feed(bigint, bigint) from public, anon;
+     grant execute on function public.chat_feed(bigint, bigint) to authenticated;
+
+     -- Личные сообщения
+     create table if not exists public.dm_messages (
+       id bigint generated always as identity primary key,
+       sender uuid not null default auth.uid() references auth.users on delete cascade,
+       recipient uuid not null references auth.users on delete cascade,
+       body text not null check (char_length(body) between 1 and 1000),
+       created_at timestamptz not null default now(),
+       read_at timestamptz,
+       check (sender <> recipient)
+     );
+     create index if not exists dm_pair_id on public.dm_messages (least(sender, recipient), greatest(sender, recipient), id);
+     create index if not exists dm_unread on public.dm_messages (recipient, sender) where read_at is null;
+     alter table public.dm_messages enable row level security;
+     revoke all on public.dm_messages from anon, authenticated;
+     grant select on public.dm_messages to authenticated;
+     grant insert (recipient, body) on public.dm_messages to authenticated;
+     drop policy if exists "dm read" on public.dm_messages;
+     drop policy if exists "dm write" on public.dm_messages;
+     create policy "dm read" on public.dm_messages for select to authenticated using (auth.uid() in (sender, recipient));
+     create policy "dm write" on public.dm_messages for insert to authenticated with check (sender = auth.uid() and recipient <> auth.uid());
+
+     -- Проставляем отправителя и время, лёгкий лимит против спама
+     create or replace function public.dm_guard() returns trigger
+       language plpgsql security definer set search_path = '' as $fn$
+     begin
+       new.sender := auth.uid();
+       new.created_at := now();
+       new.read_at := null;
+       new.body := btrim(new.body);
+       if new.recipient is null or new.recipient = new.sender then raise exception 'dm_bad_recipient'; end if;
+       if not exists (select 1 from public.user_data where user_id = new.recipient) then raise exception 'dm_bad_recipient'; end if;
+       if (select count(*) from public.dm_messages m where m.sender = new.sender and m.created_at > now() - interval '1 minute') >= 30 then
+         raise exception 'dm_rate';
+       end if;
+       return new;
+     end;
+     $fn$;
+     drop trigger if exists dm_guard on public.dm_messages;
+     create trigger dm_guard before insert on public.dm_messages for each row execute function public.dm_guard();
+
+     -- Список диалогов: по последнему сообщению с каждым собеседником + число непрочитанных
+     create or replace function public.dm_threads()
+       returns table (peer_id uuid, public_id bigint, username text, nickname text, avatar_url text, level int,
+                      title text, frame text, badge text, premium boolean,
+                      last_body text, last_time timestamptz, last_mine boolean, unread int)
+       language sql stable security definer set search_path = '' as $fn$
+       with mine as (
+         select m.*, case when m.sender = auth.uid() then m.recipient else m.sender end as peer
+         from public.dm_messages m where auth.uid() in (m.sender, m.recipient)
+       ), last as (
+         select distinct on (peer) peer, body, created_at, sender from mine order by peer, id desc
+       )
+       select l.peer, d.public_id, d.username, d.nickname, d.avatar_url, d.level, d.title, d.frame, d.badge,
+              coalesce(p.premium_until > now(), false),
+              l.body, l.created_at, l.sender = auth.uid(),
+              (select count(*)::int from public.dm_messages u where u.recipient = auth.uid() and u.sender = l.peer and u.read_at is null)
+       from last l
+       left join public.user_data d on d.user_id = l.peer
+       left join public.user_perks p on p.user_id = l.peer
+       order by l.created_at desc;
+     $fn$;
+
+     -- Переписка с собеседником (пагинация как в чате)
+     create or replace function public.dm_feed(p_peer uuid, after_id bigint default null, before_id bigint default null)
+       returns table (id bigint, sender_id uuid, body text, created_at timestamptz)
+       language sql stable security definer set search_path = '' as $fn$
+       select x.* from (
+         select m.id, m.sender, m.body, m.created_at
+         from public.dm_messages m
+         where ((m.sender = auth.uid() and m.recipient = p_peer) or (m.sender = p_peer and m.recipient = auth.uid()))
+           and (after_id is null or m.id > after_id) and (before_id is null or m.id < before_id)
+         order by case when after_id is null then -m.id else m.id end
+         limit case when after_id is null then 50 else 200 end
+       ) x order by x.id;
+     $fn$;
+
+     -- Отметить сообщения собеседника прочитанными
+     create or replace function public.dm_read(p_peer uuid) returns void
+       language sql security definer set search_path = '' as $fn$
+       update public.dm_messages set read_at = now()
+       where recipient = auth.uid() and sender = p_peer and read_at is null;
+     $fn$;
+     revoke execute on function public.dm_threads() from public, anon;
+     revoke execute on function public.dm_feed(uuid, bigint, bigint) from public, anon;
+     revoke execute on function public.dm_read(uuid) from public, anon;
+     grant execute on function public.dm_threads() to authenticated;
+     grant execute on function public.dm_feed(uuid, bigint, bigint) to authenticated;
+     grant execute on function public.dm_read(uuid) to authenticated;
+
+     -- my_perks: + особые именные титулы (specials) из колонки user_perks.special_titles
+     alter table public.user_perks add column if not exists special_titles text[];
+     create or replace function public.my_perks() returns jsonb
+       language sql stable security definer set search_path = '' as $fn$
+       select jsonb_build_object(
+         'rank', (select count(*) from auth.users u
+                  where u.created_at <= (select created_at from auth.users where id = auth.uid())),
+         'premium_until', p.premium_until,
+         'tg_claimed', p.tg_claimed_at is not null,
+         'specials', to_jsonb(coalesce(p.special_titles, '{}'::text[])))
+       from (select 1) x left join public.user_perks p on p.user_id = auth.uid()
+       where auth.uid() is not null;
+     $fn$;
+     grant execute on function public.my_perks() to authenticated;
+     ```
+
+     Подборки аниме хранятся в аккаунте вместе со списками (поле `library`), отдельный SQL не нужен.
+
+     Особый титул выдаётся вручную: в **SQL Editor** добавьте нужный код титула (например `drunk` —
+     «В запое») в `special_titles` нужного аккаунта. Код аккаунта берётся по e-mail; саму команду
+     с адресом выполняйте только в SQL Editor, в репозиторий её не коммитим.
   3. **Project Settings → API**: скопируйте **Project URL** и ключ **anon public**.
   4. В GitHub: репозиторий → **Settings → Secrets and variables → Actions → New repository secret** —
      `SUPABASE_URL` (Project URL) и `SUPABASE_ANON_KEY` (anon public). Запустите **Build Animedroch APK** заново.

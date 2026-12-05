@@ -26,8 +26,10 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Forum
 import androidx.compose.material.icons.filled.Bolt
+import androidx.compose.material.icons.automirrored.filled.Message
 import androidx.compose.material.icons.automirrored.filled.Send
 import com.animedroch.app.data.Chat
+import com.animedroch.app.data.Dm
 import com.animedroch.app.data.Perks
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.automirrored.filled.Login
@@ -108,6 +110,7 @@ fun MenuScreen(
     onNotifications: () -> Unit,
     onChat: () -> Unit,
     onTelegram: () -> Unit,
+    onMessages: () -> Unit,
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -161,6 +164,8 @@ fun MenuScreen(
 
         MenuGroup("Сообщество") {
             MenuRow(Icons.Filled.Forum, "Общий чат", "${Chat.messages.size.takeIf { it > 0 }?.let { "$it сообщ." } ?: ""}", onChat)
+            MenuDivider()
+            MenuRow(Icons.AutoMirrored.Filled.Message, "Личные сообщения", Dm.unreadTotal.takeIf { it > 0 }?.let { "новых $it" }, onMessages)
             MenuDivider()
             MenuRow(
                 Icons.AutoMirrored.Filled.Send, "Telegram-канал",

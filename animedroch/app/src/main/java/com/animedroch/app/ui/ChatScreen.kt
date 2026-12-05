@@ -31,14 +31,20 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.filled.Reply
 import androidx.compose.material.icons.automirrored.filled.Send
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Forum
 import androidx.compose.material.icons.filled.Bolt
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
+import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -74,13 +80,15 @@ import java.util.Locale
 /** Общий чат: сообщения обновляются раз в 4 секунды, своё сообщение (или любое — разработчику) удаляется долгим нажатием. */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-fun ChatScreen(onClose: () -> Unit, onLogin: () -> Unit) {
+fun ChatScreen(onClose: () -> Unit, onLogin: () -> Unit, onMessage: (PublicProfile) -> Unit = {}) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val list = rememberLazyListState()
     var text by remember { mutableStateOf("") }
     var opened by remember { mutableStateOf<PublicProfile?>(null) }
     var deleting by remember { mutableStateOf<ChatMessage?>(null) }
+    var actions by remember { mutableStateOf<ChatMessage?>(null) }
+    var replyTo by remember { mutableStateOf<ChatMessage?>(null) }
     val me = Account.user?.id
     val developer = Social.me?.badge == "developer"
     BackHandler { if (opened != null) opened = null else onClose() }
@@ -142,7 +150,8 @@ fun ChatScreen(onClose: () -> Unit, onLogin: () -> Unit) {
                             MessageBubble(
                                 m, mine, grouped,
                                 onAuthor = { opened = m.author },
-                                onLong = { if (mine || developer) deleting = m },
+                                onLong = { actions = m },
+                                onReact = { emoji -> scope.launch { Chat.react(m, emoji) } },
                             )
                         }
                     }
@@ -150,8 +159,26 @@ fun ChatScreen(onClose: () -> Unit, onLogin: () -> Unit) {
             }
 
             if (Account.loggedIn) {
+              Column(Modifier.fillMaxWidth().background(C.Surface).navigationBarsPadding()) {
+                replyTo?.let { r ->
+                    Row(
+                        Modifier.fillMaxWidth().padding(start = 12.dp, end = 12.dp, top = 8.dp)
+                            .clip(RoundedCornerShape(12.dp)).background(C.SurfaceHigh).padding(horizontal = 10.dp, vertical = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Box(Modifier.width(3.dp).size(width = 3.dp, height = 32.dp).clip(RoundedCornerShape(50)).background(C.Accent))
+                        Spacer(Modifier.width(10.dp))
+                        Column(Modifier.weight(1f)) {
+                            Text("Ответ ${r.author.displayName}", color = C.Accent, fontSize = 12.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            Text(r.body, color = C.TextDim, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        }
+                        Box(Modifier.size(28.dp).clip(CircleShape).clickable { replyTo = null }, contentAlignment = Alignment.Center) {
+                            Icon(Icons.Filled.Close, "Отменить", tint = C.TextMuted, modifier = Modifier.size(18.dp))
+                        }
+                    }
+                }
                 Row(
-                    Modifier.fillMaxWidth().background(C.Surface).navigationBarsPadding().padding(horizontal = 12.dp, vertical = 8.dp),
+                    Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp),
                     verticalAlignment = Alignment.Bottom,
                 ) {
                     Box(
@@ -175,9 +202,10 @@ fun ChatScreen(onClose: () -> Unit, onLogin: () -> Unit) {
                             .background(if (canSend) Brush.linearGradient(listOf(C.Accent, Color(0xFFB45CF0))) else Brush.linearGradient(listOf(C.SurfaceHigh, C.SurfaceHigh)))
                             .clickable(enabled = canSend) {
                                 val body = text
+                                val rid = replyTo?.id
                                 scope.launch {
-                                    val err = Chat.send(body)
-                                    if (err == null) text = "" else Toast.makeText(context, err, Toast.LENGTH_SHORT).show()
+                                    val err = Chat.send(body, rid)
+                                    if (err == null) { text = ""; replyTo = null } else Toast.makeText(context, err, Toast.LENGTH_SHORT).show()
                                 }
                             },
                         contentAlignment = Alignment.Center,
@@ -186,11 +214,12 @@ fun ChatScreen(onClose: () -> Unit, onLogin: () -> Unit) {
                         else Icon(Icons.AutoMirrored.Filled.Send, "Отправить", tint = if (canSend) Color.White else C.TextMuted, modifier = Modifier.size(20.dp))
                     }
                 }
+              }
             }
         }
 
         opened?.let { p ->
-            UserProfileScreen(p.copy(status = Social.statusOf(p.userId)), onClose = { opened = null })
+            UserProfileScreen(p.copy(status = Social.statusOf(p.userId)), onClose = { opened = null }, onMessage = { opened = null; onMessage(it) })
             LaunchedEffect(p.userId) {
                 // В сообщении — только основное; подгружаем полный профиль.
                 runCatching { Social.profile(p.userId) }.getOrNull()?.let { full -> if (opened?.userId == full.userId) opened = full }
@@ -213,6 +242,75 @@ fun ChatScreen(onClose: () -> Unit, onLogin: () -> Unit) {
             containerColor = C.Surface,
         )
     }
+
+    actions?.let { m ->
+        MessageActionsSheet(
+            m,
+            canDelete = m.userId == me || developer,
+            onReact = { emoji -> actions = null; scope.launch { Chat.react(m, emoji) } },
+            onReply = { actions = null; replyTo = m },
+            onDelete = { actions = null; deleting = m },
+            onDismiss = { actions = null },
+        )
+    }
+}
+
+/** Меню действий над сообщением: реакции, ответить, удалить. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun MessageActionsSheet(
+    m: ChatMessage,
+    canDelete: Boolean,
+    onReact: (String) -> Unit,
+    onReply: () -> Unit,
+    onDelete: () -> Unit,
+    onDismiss: () -> Unit,
+) {
+    val state = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        sheetState = state,
+        containerColor = C.Surface,
+        dragHandle = {
+            Box(Modifier.padding(top = 10.dp, bottom = 6.dp).size(width = 40.dp, height = 4.dp).clip(RoundedCornerShape(50)).background(C.Stroke))
+        },
+    ) {
+        Column(Modifier.padding(horizontal = 16.dp).padding(bottom = 28.dp)) {
+            Row(
+                Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(C.SurfaceHigh).padding(6.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
+            ) {
+                Chat.EMOJIS.forEach { e ->
+                    val mine = m.reactions.any { it.emoji == e && it.mine }
+                    Box(
+                        Modifier.size(44.dp).clip(CircleShape)
+                            .then(if (mine) Modifier.background(C.Accent.copy(alpha = 0.28f)) else Modifier)
+                            .clickable { onReact(e) },
+                        contentAlignment = Alignment.Center,
+                    ) { Text(e, fontSize = 22.sp) }
+                }
+            }
+            Spacer(Modifier.size(10.dp))
+            Row(
+                Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).clickable(onClick = onReply).padding(horizontal = 12.dp, vertical = 12.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Icon(Icons.AutoMirrored.Filled.Reply, null, tint = C.Accent, modifier = Modifier.size(22.dp))
+                Spacer(Modifier.width(14.dp))
+                Text("Ответить", color = C.Text, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+            }
+            if (canDelete) {
+                Row(
+                    Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).clickable(onClick = onDelete).padding(horizontal = 12.dp, vertical = 12.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Icon(Icons.Filled.Delete, null, tint = Color(0xFFF87171), modifier = Modifier.size(22.dp))
+                    Spacer(Modifier.width(14.dp))
+                    Text("Удалить", color = Color(0xFFF87171), fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+                }
+            }
+        }
+    }
 }
 
 @Composable
@@ -230,7 +328,7 @@ private fun ChatEmpty(text: String, action: String?, onAction: () -> Unit) {
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun MessageBubble(m: ChatMessage, mine: Boolean, grouped: Boolean, onAuthor: () -> Unit, onLong: () -> Unit) {
+private fun MessageBubble(m: ChatMessage, mine: Boolean, grouped: Boolean, onAuthor: () -> Unit, onLong: () -> Unit, onReact: (String) -> Unit) {
     val a = m.author
     Row(
         Modifier.fillMaxWidth().padding(top = if (grouped) 2.dp else 10.dp),
@@ -272,11 +370,45 @@ private fun MessageBubble(m: ChatMessage, mine: Boolean, grouped: Boolean, onAut
                     .combinedClickable(onClick = {}, onLongClick = onLong)
                     .padding(horizontal = 12.dp, vertical = 8.dp),
             ) {
+                m.replyTo?.let { r ->
+                    Row(
+                        Modifier.padding(bottom = 6.dp).clip(RoundedCornerShape(8.dp))
+                            .background(if (mine) Color.White.copy(alpha = 0.18f) else C.SurfaceHigh)
+                            .padding(horizontal = 8.dp, vertical = 5.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Box(Modifier.size(width = 2.dp, height = 28.dp).clip(RoundedCornerShape(50)).background(if (mine) Color.White else C.Accent))
+                        Spacer(Modifier.width(7.dp))
+                        Column(Modifier.widthIn(max = 230.dp)) {
+                            Text(r.authorName, color = if (mine) Color.White else C.Accent, fontSize = 11.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            Text(r.body, color = if (mine) Color.White.copy(alpha = 0.85f) else C.TextDim, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        }
+                    }
+                }
                 Text(m.body, color = if (mine) Color.White else C.Text, fontSize = 15.sp, lineHeight = 20.sp)
                 Text(
                     timeText(m.time), color = if (mine) Color.White.copy(alpha = 0.7f) else C.TextMuted, fontSize = 10.sp,
                     modifier = Modifier.align(Alignment.End),
                 )
+            }
+            if (m.reactions.isNotEmpty()) {
+                Spacer(Modifier.size(4.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    m.reactions.forEach { r ->
+                        Row(
+                            Modifier.clip(RoundedCornerShape(50))
+                                .background(if (r.mine) C.Accent.copy(alpha = 0.28f) else C.SurfaceHigh)
+                                .then(if (r.mine) Modifier.border(1.dp, C.Accent.copy(alpha = 0.6f), RoundedCornerShape(50)) else Modifier)
+                                .clickable { onReact(r.emoji) }
+                                .padding(horizontal = 7.dp, vertical = 3.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Text(r.emoji, fontSize = 12.sp)
+                            Spacer(Modifier.width(3.dp))
+                            Text("${r.count}", color = if (r.mine) C.Text else C.TextDim, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                        }
+                    }
+                }
             }
         }
     }

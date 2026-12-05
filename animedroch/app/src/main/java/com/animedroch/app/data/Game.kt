@@ -14,7 +14,7 @@ import java.util.Date
 import java.util.Locale
 
 /** Оформление титулов, рамок и аватарок (цвета и анимация — в ui/GameUi.kt). */
-enum class CosmeticStyle { Plain, Steel, Bronze, Silver, Blue, Pink, Mint, Purple, Fire, Ice, Toxic, Night, Blood, Emerald, Gold, Rainbow, Cosmic, Pandora, Vintage, Elder }
+enum class CosmeticStyle { Plain, Steel, Bronze, Silver, Blue, Pink, Mint, Purple, Fire, Ice, Toxic, Night, Blood, Emerald, Gold, Rainbow, Cosmic, Pandora, Vintage, Elder, Drunk }
 
 enum class ItemKind(val title: String) { Title("Титулы"), Frame("Рамки"), Avatar("Аватарки") }
 
@@ -109,6 +109,7 @@ object Game {
         ShopItem("t_pandora", ItemKind.Title, "Ящик пандоры", 0, 1, CosmeticStyle.Pandora, special = "tg"),
         ShopItem("t_old", ItemKind.Title, "Олд", 0, 1, CosmeticStyle.Vintage, special = "old"),
         ShopItem("t_grandpa", ItemKind.Title, "Дедушка", 0, 1, CosmeticStyle.Elder, special = "grandpa"),
+        ShopItem("t_drunk", ItemKind.Title, "В запое", 0, 1, CosmeticStyle.Drunk, special = "drunk"),
         // За уровни
         ShopItem("t_veteran", ItemKind.Title, "Ветеран", 0, 1, CosmeticStyle.Silver, giftLevel = 10),
         ShopItem("t_shogun", ItemKind.Title, "Сёгун", 0, 1, CosmeticStyle.Gold, giftLevel = 30),
@@ -409,6 +410,7 @@ object Game {
         val why = when (special) {
             "old" -> "Ты среди первых 100 пользователей Animedroch"
             "grandpa" -> "Ты среди первых 1000 пользователей Animedroch"
+            "drunk" -> "Особый титул"
             else -> "Спасибо за подписку на канал"
         }
         emit(GameEvent("Титул «${item.name}»", why, GameEvent.Kind.Item))

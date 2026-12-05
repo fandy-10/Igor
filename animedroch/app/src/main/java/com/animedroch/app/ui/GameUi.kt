@@ -58,7 +58,10 @@ import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.MilitaryTech
 import androidx.compose.material.icons.filled.Nightlight
 import androidx.compose.material.icons.filled.ShoppingBag
+import androidx.compose.material.icons.filled.Spa
 import androidx.compose.material.icons.filled.Star
+import androidx.compose.material.icons.filled.Water
+import androidx.compose.material.icons.filled.WineBar
 import androidx.compose.material.icons.filled.WorkspacePremium
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
@@ -132,13 +135,14 @@ fun styleColors(style: CosmeticStyle): List<Color> = when (style) {
     CosmeticStyle.Pandora -> listOf(Color(0xFF2E1065), Color(0xFF9333EA), Color(0xFFFDE68A), Color(0xFF9333EA), Color(0xFF2E1065))
     CosmeticStyle.Vintage -> listOf(Color(0xFF78350F), Color(0xFFD97706), Color(0xFFFEF3C7), Color(0xFFD97706), Color(0xFF78350F))
     CosmeticStyle.Elder -> listOf(Color(0xFF44403C), Color(0xFFA8A29E), Color(0xFFF5F5F4), Color(0xFFA8A29E), Color(0xFF44403C))
+    CosmeticStyle.Drunk -> listOf(Color(0xFF5B3A0E), Color(0xFFE0A531), Color(0xFF9ACD32), Color(0xFFE0A531), Color(0xFF5B3A0E))
 }
 
 /** Переливаются и светятся только редкие (сложные достижения, 30–50 уровни). */
 internal fun animated(style: CosmeticStyle) = style in setOf(
     CosmeticStyle.Fire, CosmeticStyle.Ice, CosmeticStyle.Toxic, CosmeticStyle.Blood,
     CosmeticStyle.Emerald, CosmeticStyle.Gold, CosmeticStyle.Rainbow, CosmeticStyle.Cosmic,
-    CosmeticStyle.Pandora, CosmeticStyle.Vintage, CosmeticStyle.Elder,
+    CosmeticStyle.Pandora, CosmeticStyle.Vintage, CosmeticStyle.Elder, CosmeticStyle.Drunk,
 )
 
 /** Скромные: одноцветная плашка без градиента. */
@@ -151,6 +155,7 @@ private fun styleIcon(style: CosmeticStyle): ImageVector? = when (style) {
     CosmeticStyle.Rainbow, CosmeticStyle.Cosmic -> Icons.Filled.Diamond
     CosmeticStyle.Ice, CosmeticStyle.Toxic, CosmeticStyle.Pandora -> Icons.Filled.AutoAwesome
     CosmeticStyle.Vintage, CosmeticStyle.Elder -> Icons.Filled.History
+    CosmeticStyle.Drunk -> Icons.Filled.WineBar
     CosmeticStyle.Plain, CosmeticStyle.Steel -> null
     CosmeticStyle.Bronze, CosmeticStyle.Silver -> Icons.Filled.MilitaryTech
     else -> Icons.Filled.Star
@@ -212,7 +217,9 @@ fun TitleChip(item: ShopItem, modifier: Modifier = Modifier, fontSize: TextUnit 
         verticalAlignment = Alignment.CenterVertically,
     ) {
         if (icon != null) {
-            Icon(icon, null, tint = colors[1], modifier = Modifier.size((fontSize.value + 2).dp))
+            // «В запое» — бокал вверх дном.
+            val iconMod = Modifier.size((fontSize.value + 2).dp).then(if (item.style == CosmeticStyle.Drunk) Modifier.rotate(180f) else Modifier)
+            Icon(icon, null, tint = colors[1], modifier = iconMod)
             Spacer(Modifier.width(4.dp))
         }
         if (plain) {
@@ -232,48 +239,82 @@ fun TitleChip(item: ShopItem, modifier: Modifier = Modifier, fontSize: TextUnit 
 
 // ---------- Рамки и готовые аватарки ----------
 
-/** Рамка вокруг аватарки (вращающийся градиент у редких). */
+/**
+ * Рамка вокруг аватарки: у скромных — простое кольцо; у средних и редких добавляются детали
+ * (тонкое внутреннее кольцо и «камни» по сторонам), у редких всё это ещё и медленно вращается.
+ */
 @Composable
 fun FrameRing(item: ShopItem?, size: Dp, modifier: Modifier = Modifier) {
     val colors = item?.let { styleColors(it.style) } ?: listOf(C.Accent, C.Accent)
     val anim = item != null && animated(item.style)
+    val fancy = item != null && !muted(item.style)
     val angle = if (anim) {
         val t = rememberInfiniteTransition(label = "ring")
-        val v by t.animateFloat(0f, 360f, infiniteRepeatable(tween(4000, easing = LinearEasing)), label = "angle")
+        val v by t.animateFloat(0f, 360f, infiniteRepeatable(tween(9000, easing = LinearEasing)), label = "angle")
         v
     } else 0f
-    val width = if (item == null) size * 0.025f else size * 0.055f
+    val width = if (item == null) size * 0.025f else size * 0.06f
+    val gem = colors[colors.size / 2]
     Box(
         modifier
             .size(size)
             .rotate(angle)
             .drawWithContent {
                 val w = width.toPx()
-                drawCircle(
-                    Brush.sweepGradient(colors + colors.first()),
-                    radius = this.size.minDimension / 2f - w / 2f,
-                    style = Stroke(w),
-                )
+                val r = this.size.minDimension / 2f - w / 2f
+                drawCircle(Brush.sweepGradient(colors + colors.first()), radius = r, style = Stroke(w))
+                if (fancy) {
+                    drawCircle(gem.copy(alpha = 0.55f), radius = r - w * 1.25f, style = Stroke(w * 0.3f))
+                    val count = if (anim) 8 else 4
+                    val gemR = w * 0.62f
+                    for (i in 0 until count) {
+                        val a = (i * 2.0 * Math.PI / count).toFloat()
+                        val px = center.x + r * kotlin.math.cos(a)
+                        val py = center.y + r * kotlin.math.sin(a)
+                        drawCircle(colors[i % colors.size], radius = gemR, center = Offset(px, py))
+                        drawCircle(Color.White.copy(alpha = 0.7f), radius = gemR * 0.38f, center = Offset(px - gemR * 0.22f, py - gemR * 0.22f))
+                    }
+                }
             },
     )
 }
 
-/** Готовая аватарка из лавки: енот на фирменном фоне. */
+/** Мотив готовой аватарки по стилю: у части стилей — тематический знак, у остальных — фирменный енот (null). */
+private fun avatarGlyph(style: CosmeticStyle): ImageVector? = when (style) {
+    CosmeticStyle.Pink, CosmeticStyle.Mint, CosmeticStyle.Emerald -> Icons.Filled.Spa
+    CosmeticStyle.Blue, CosmeticStyle.Ice -> Icons.Filled.Water
+    CosmeticStyle.Fire, CosmeticStyle.Blood -> Icons.Filled.LocalFireDepartment
+    CosmeticStyle.Purple, CosmeticStyle.Night -> Icons.Filled.Nightlight
+    CosmeticStyle.Toxic -> Icons.Filled.AutoAwesome
+    CosmeticStyle.Gold -> Icons.Filled.WorkspacePremium
+    CosmeticStyle.Cosmic, CosmeticStyle.Rainbow -> Icons.Filled.Diamond
+    else -> null
+}
+
+/** Готовая аватарка из лавки: тематический знак или фирменный енот на переливающемся фоне. */
 @Composable
 fun PresetAvatar(item: ShopItem, modifier: Modifier = Modifier) {
     val colors = styleColors(item.style)
     val shift = shimmerShift(animated(item.style), 5000)
+    val glyph = avatarGlyph(item.style)
     Box(
         modifier.background(movingBrush(colors, shift, 600f)),
         contentAlignment = Alignment.Center,
     ) {
-        Image(
-            painterResource(R.drawable.ic_launcher_foreground), item.name,
-            modifier = Modifier.fillMaxSize().graphicsLayer {
-                scaleX = 1.45f
-                scaleY = 1.45f
-            },
-        )
+        if (glyph == null) {
+            Image(
+                painterResource(R.drawable.ic_launcher_foreground), item.name,
+                modifier = Modifier.fillMaxSize().graphicsLayer {
+                    scaleX = 1.45f
+                    scaleY = 1.45f
+                },
+            )
+        } else {
+            Icon(
+                glyph, item.name, tint = Color.White.copy(alpha = 0.95f),
+                modifier = Modifier.fillMaxSize(0.54f).graphicsLayer { shadowElevation = 0f },
+            )
+        }
     }
 }
 
@@ -416,7 +457,8 @@ fun ShopScreen(onClose: () -> Unit) {
                     val selected = tab == k
                     Box(
                         Modifier.weight(1f).height(38.dp).clip(RoundedCornerShape(11.dp))
-                            .background(if (selected) C.Accent else Color.Transparent).clickable { tab = k },
+                            .then(if (selected) Modifier.background(Brush.linearGradient(listOf(C.Accent, Color(0xFFA78BFA)))) else Modifier)
+                            .clickable { tab = k },
                         contentAlignment = Alignment.Center,
                     ) { Text(k.title, color = if (selected) Color.White else C.TextDim, fontSize = 14.sp, fontWeight = FontWeight.SemiBold) }
                 }
@@ -450,13 +492,27 @@ fun ShopScreen(onClose: () -> Unit) {
                 ItemKind.Avatar -> false
             }
             val achievement = p.achievement?.let { id -> Game.ACHIEVEMENTS.firstOrNull { it.id == id } }
+            val rare = animated(p.style)
+            val rareTint = styleColors(p.style)[styleColors(p.style).size / 2]
             Row(
                 Modifier
                     .padding(horizontal = 16.dp, vertical = 4.dp)
                     .fillMaxWidth()
                     .clip(RoundedCornerShape(16.dp))
-                    .background(if (active) C.SurfaceHigh else C.Surface)
-                    .then(if (active) Modifier.border(1.dp, C.Accent.copy(alpha = 0.6f), RoundedCornerShape(16.dp)) else Modifier)
+                    .background(
+                        when {
+                            active -> Brush.linearGradient(listOf(C.SurfaceHigh, C.SurfaceHigh))
+                            rare -> Brush.linearGradient(listOf(rareTint.copy(alpha = 0.12f), C.Surface))
+                            else -> Brush.linearGradient(listOf(C.Surface, C.Surface))
+                        },
+                    )
+                    .then(
+                        when {
+                            active -> Modifier.border(1.dp, C.Accent.copy(alpha = 0.6f), RoundedCornerShape(16.dp))
+                            rare -> Modifier.border(1.dp, rareTint.copy(alpha = 0.4f), RoundedCornerShape(16.dp))
+                            else -> Modifier
+                        },
+                    )
                     .padding(14.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
@@ -475,6 +531,8 @@ fun ShopScreen(onClose: () -> Unit) {
                             p.special == "tg" -> "За подписку на Telegram-канал"
                             p.special == "old" -> "Первым 100 пользователям"
                             p.special == "grandpa" -> "Первым 1000 пользователям"
+                            p.special == "drunk" -> "Особый именной титул"
+                            p.special != null -> "Особый титул"
                             Game.level < p.minLevel -> "С ${p.minLevel} уровня"
                             else -> "Можно купить"
                         },

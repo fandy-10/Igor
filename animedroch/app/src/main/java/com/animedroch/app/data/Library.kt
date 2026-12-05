@@ -241,7 +241,8 @@ class Library(context: Context) {
         o.optJSONArray("collections")?.let { arr ->
             for (i in 0 until arr.length()) {
                 val co = arr.optJSONObject(i) ?: continue
-                val id = co.optString("id").ifBlank { continue }
+                val id = co.optString("id")
+                if (id.isBlank()) continue
                 val updated = co.optLong("updatedAt")
                 val items = co.optJSONArray("items")
                 val list = if (items == null) emptyList() else (0 until items.length()).mapNotNull { j -> items.optJSONObject(j)?.let(::animeOf) }

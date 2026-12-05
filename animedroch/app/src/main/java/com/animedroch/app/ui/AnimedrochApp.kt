@@ -126,6 +126,8 @@ private fun MainContent(library: Library, settings: Settings, progress: WatchPro
     var previewOpen by rememberSaveable { mutableStateOf(false) }
     var chatOpen by rememberSaveable { mutableStateOf(false) }
     var tgOpen by rememberSaveable { mutableStateOf(false) }
+    var messagesOpen by rememberSaveable { mutableStateOf(false) }
+    var dmPeer by remember { mutableStateOf<com.animedroch.app.data.PublicProfile?>(null) }
     var linkedProfile by remember { mutableStateOf<com.animedroch.app.data.PublicProfile?>(null) }
     var loginPrompt by remember { mutableStateOf(false) }
     val activity = remember { context.findActivity() }
@@ -158,6 +160,13 @@ private fun MainContent(library: Library, settings: Settings, progress: WatchPro
 
     val open: (Anime) -> Unit = { stack.add(Catalog.localize(it)) }
     val addToList: (Anime) -> Unit = { sheetFor = Catalog.localize(it) }
+    val openDm: (com.animedroch.app.data.PublicProfile) -> Unit = { p ->
+        notificationsOpen = false
+        chatOpen = false
+        linkedProfile = null
+        dmPeer = p
+        messagesOpen = true
+    }
 
     Box(Modifier.fillMaxSize()) {
         // Переход между разделами: скольжение в сторону движения по вкладкам + лёгкий зум.
@@ -186,6 +195,7 @@ private fun MainContent(library: Library, settings: Settings, progress: WatchPro
                     onNotifications = { notificationsOpen = true },
                     onChat = { chatOpen = true },
                     onTelegram = { tgOpen = true },
+                    onMessages = { messagesOpen = true },
                 )
                 AppTab.Home -> HomeScreen(
                     online = online,
@@ -304,18 +314,26 @@ private fun MainContent(library: Library, settings: Settings, progress: WatchPro
             UserProfileScreen(ownPublicProfile(settings, library), onClose = { previewOpen = false }, preview = true)
         }
         AnimatedVisibility(visible = notificationsOpen, enter = fadeIn(tween(200)), exit = fadeOut(tween(200))) {
-            NotificationsScreen(onClose = { notificationsOpen = false })
+            NotificationsScreen(onClose = { notificationsOpen = false }, onMessage = openDm)
         }
         AnimatedVisibility(visible = shopOpen, enter = fadeIn(tween(200)), exit = fadeOut(tween(200))) {
             ShopScreen(onClose = { shopOpen = false })
         }
         AnimatedVisibility(visible = chatOpen, enter = fadeIn(tween(200)), exit = fadeOut(tween(200))) {
-            ChatScreen(onClose = { chatOpen = false }, onLogin = { accountOpen = true })
+            ChatScreen(onClose = { chatOpen = false }, onLogin = { accountOpen = true }, onMessage = openDm)
+        }
+        AnimatedVisibility(visible = messagesOpen, enter = fadeIn(tween(200)), exit = fadeOut(tween(200))) {
+            MessagesScreen(
+                initialPeer = dmPeer,
+                onClose = { messagesOpen = false; dmPeer = null },
+                onOpenProfile = { linkedProfile = it },
+                onLogin = { accountOpen = true },
+            )
         }
         // Профиль по ссылке animedroch://u/ID (открывается и без входа).
         linkedProfile?.let { p ->
             BackHandler { linkedProfile = null }
-            UserProfileScreen(p.copy(status = com.animedroch.app.data.Social.statusOf(p.userId)), onClose = { linkedProfile = null })
+            UserProfileScreen(p.copy(status = com.animedroch.app.data.Social.statusOf(p.userId)), onClose = { linkedProfile = null }, onMessage = openDm)
         }
         // Уровень, достижение, награда — всплывающее уведомление сверху.
         GameToastHost(Modifier.align(Alignment.TopCenter))

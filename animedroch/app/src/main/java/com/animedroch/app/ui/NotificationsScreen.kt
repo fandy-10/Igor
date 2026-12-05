@@ -22,9 +22,11 @@ import androidx.compose.material.icons.automirrored.filled.TrendingUp
 import androidx.compose.material.icons.filled.CardGiftcard
 import androidx.compose.material.icons.filled.EmojiEvents
 import androidx.compose.material.icons.filled.NotificationsNone
+import androidx.compose.material.icons.filled.People
 import androidx.compose.material.icons.filled.ShoppingBag
 import androidx.compose.material.icons.filled.SystemUpdate
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -52,7 +54,7 @@ import kotlinx.coroutines.launch
 
 /** Уведомления: заявки в друзья (принять / отклонить), принятые заявки, уровни, достижения, награды. */
 @Composable
-fun NotificationsScreen(onClose: () -> Unit) {
+fun NotificationsScreen(onClose: () -> Unit, onMessage: (PublicProfile) -> Unit = {}) {
     val scope = rememberCoroutineScope()
     val context = androidx.compose.ui.platform.LocalContext.current
     var opened by remember { mutableStateOf<PublicProfile?>(null) }
@@ -94,17 +96,50 @@ fun NotificationsScreen(onClose: () -> Unit) {
                     item { Empty("Войди в аккаунт, чтобы получать заявки в друзья и награды") }
                 } else if (list.isEmpty()) {
                     item { Empty("Пока ничего нет. Здесь появятся заявки в друзья, новые уровни и достижения") }
-                }
-                items(list, key = { it.id }) { n ->
-                    NoticeRow(n, fresh = n.time > since || (n.kind == AppNotice.Kind.FriendRequest && n.time == 0L)) {
-                        if (n.kind == AppNotice.Kind.Update) openTelegram(context) else n.profile?.let { opened = it }
+                } else {
+                    val sections = listOf(
+                        Section("Друзья", Icons.Filled.People, Color(0xFF38BDF8), list.filter { it.kind == AppNotice.Kind.FriendRequest || it.kind == AppNotice.Kind.FriendAccepted }),
+                        Section("Уровни и достижения", Icons.AutoMirrored.Filled.TrendingUp, C.Accent, list.filter { it.kind == AppNotice.Kind.Level || it.kind == AppNotice.Kind.Achievement }),
+                        Section("Награды и покупки", Icons.Filled.CardGiftcard, CoinGold, list.filter { it.kind == AppNotice.Kind.Reward || it.kind == AppNotice.Kind.Item }),
+                        Section("Приложение", Icons.Filled.SystemUpdate, Color(0xFF38BDF8), list.filter { it.kind == AppNotice.Kind.Update }),
+                    )
+                    sections.forEach { s ->
+                        if (s.rows.isNotEmpty()) {
+                            item(key = "h_${s.title}") { SectionHeader(s.title, s.icon, s.tint, s.rows.size) }
+                            items(s.rows, key = { it.id }) { n ->
+                                NoticeRow(n, fresh = n.time > since || (n.kind == AppNotice.Kind.FriendRequest && n.time == 0L)) {
+                                    if (n.kind == AppNotice.Kind.Update) openTelegram(context) else n.profile?.let { opened = it }
+                                }
+                            }
+                        }
                     }
                 }
             }
         }
         opened?.let { p ->
-            UserProfileScreen(p.copy(status = Social.statusOf(p.userId)), onClose = { opened = null })
+            UserProfileScreen(p.copy(status = Social.statusOf(p.userId)), onClose = { opened = null }, onMessage = { opened = null; onMessage(it) })
         }
+    }
+}
+
+private data class Section(val title: String, val icon: ImageVector, val tint: Color, val rows: List<AppNotice>)
+
+@Composable
+private fun SectionHeader(title: String, icon: ImageVector, tint: Color, count: Int) {
+    Row(
+        Modifier.fillMaxWidth().padding(start = 18.dp, end = 18.dp, top = 18.dp, bottom = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Box(Modifier.size(26.dp).clip(RoundedCornerShape(9.dp)).background(tint.copy(alpha = 0.16f)), contentAlignment = Alignment.Center) {
+            Icon(icon, null, tint = tint, modifier = Modifier.size(16.dp))
+        }
+        Spacer(Modifier.width(9.dp))
+        Text(title, color = C.Text, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+        Spacer(Modifier.width(8.dp))
+        Text(
+            "$count", color = C.TextDim, fontSize = 11.sp, fontWeight = FontWeight.Bold,
+            modifier = Modifier.clip(RoundedCornerShape(50)).background(C.Surface).padding(horizontal = 7.dp, vertical = 1.dp),
+        )
     }
 }
 
