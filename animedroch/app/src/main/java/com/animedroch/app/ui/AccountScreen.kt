@@ -70,6 +70,24 @@ fun AccountScreen(onClose: () -> Unit) {
 
     BackHandler(enabled = !busy) { onClose() }
 
+    // Вход через Google завершается в MainActivity (возврат из браузера) — закрываем экран.
+    val context = androidx.compose.ui.platform.LocalContext.current
+    androidx.compose.runtime.LaunchedEffect(Account.user) { if (Account.user != null) onClose() }
+
+    fun google() {
+        if (busy) return
+        error = null
+        info = null
+        try {
+            val url = Account.googleSignInUrl()
+            context.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(url)))
+        } catch (e: Account.AuthException) {
+            error = e.message
+        } catch (_: android.content.ActivityNotFoundException) {
+            error = "Не найден браузер для входа через Google"
+        }
+    }
+
     fun validate(): String? {
         val mail = email.trim()
         if (register && nickname.isBlank()) return "Введите имя"
@@ -233,7 +251,7 @@ fun AccountScreen(onClose: () -> Unit) {
                 )
             }
 
-            error?.let {
+            (error ?: Account.oauthError)?.let {
                 Text(it, color = Color(0xFFF87171), fontSize = 13.sp, modifier = Modifier.padding(top = 12.dp))
             }
             info?.let {
@@ -252,6 +270,14 @@ fun AccountScreen(onClose: () -> Unit) {
                     modifier = Modifier.fillMaxWidth(),
                 )
             }
+            Spacer(Modifier.height(14.dp))
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Box(Modifier.weight(1f).height(1.dp).background(C.Stroke))
+                Text("или", color = C.TextMuted, fontSize = 12.sp, modifier = Modifier.padding(horizontal = 12.dp))
+                Box(Modifier.weight(1f).height(1.dp).background(C.Stroke))
+            }
+            Spacer(Modifier.height(14.dp))
+            GoogleButton(enabled = !busy, onClick = { google() })
             Spacer(Modifier.height(12.dp))
             Text(
                 if (register) "Уже есть аккаунт? Войти" else "Нет аккаунта? Зарегистрироваться",
@@ -265,5 +291,24 @@ fun AccountScreen(onClose: () -> Unit) {
             )
             Spacer(Modifier.height(24.dp))
         }
+    }
+}
+
+/** Кнопка «Войти через Google»: белая, с синей буквой G. */
+@Composable
+private fun GoogleButton(enabled: Boolean, onClick: () -> Unit) {
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .height(48.dp)
+            .clip(RoundedCornerShape(14.dp))
+            .background(Color.White)
+            .clickable(enabled = enabled, onClick = onClick),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.Center,
+    ) {
+        Text("G", color = Color(0xFF4285F4), fontSize = 20.sp, fontWeight = FontWeight.Bold)
+        Spacer(Modifier.size(10.dp))
+        Text("Войти через Google", color = Color(0xFF1F1F1F), fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
     }
 }

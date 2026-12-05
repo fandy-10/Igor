@@ -147,6 +147,13 @@ python make_video.py --help                     # все параметры
   5. По желанию: **Authentication → Sign In / Providers → Email → Confirm email**. Если включено, после регистрации
      приходит письмо со ссылкой, и войти можно только после перехода по ней; если выключено — вход сразу.
 
+  6. Вход через Google (кнопка «Войти через Google»): в Google Cloud Console → Google Auth Platform создайте
+     OAuth client типа **Web application** с Authorized redirect URI
+     `https://<project>.supabase.co/auth/v1/callback`; Client ID и Client Secret вставьте в Supabase →
+     **Authentication → Sign In / Providers → Google**; в **Authentication → URL Configuration → Redirect URLs**
+     добавьте `animedroch://auth`. Приложение открывает вход в браузере (OAuth + PKCE) и получает сессию
+     по возврату на `animedroch://auth`.
+
   anon key публичный по замыслу Supabase: каждый пользователь видит и меняет только свою строку (политика RLS выше).
   Пароль в приложении не хранится — только токены сессии.
 

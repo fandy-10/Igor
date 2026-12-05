@@ -1,5 +1,6 @@
 package com.animedroch.app
 
+import android.content.Intent
 import android.graphics.Color
 import android.os.Bundle
 import android.webkit.CookieManager
@@ -49,10 +50,27 @@ class MainActivity : ComponentActivity() {
         // Серии AniLibria загружаются на странице тайтла (см. AniLibria.load).
         lifecycleScope.launch { runCatching { Episodes.refresh() } }
         clearAnime365Session()
+        handleAuthIntent(intent)
         setContent {
             AnimedrochTheme {
                 AnimedrochApp(library, settings, progress)
             }
+        }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        handleAuthIntent(intent)
+    }
+
+    /** Возврат из браузера после входа через Google: animedroch://auth?code=… */
+    private fun handleAuthIntent(intent: Intent?) {
+        val i = intent ?: return
+        val uri = i.data ?: return
+        if (uri.scheme != "animedroch" || uri.host != "auth") return
+        i.data = null
+        lifecycleScope.launch {
+            if (Account.handleOAuthRedirect(uri)) CloudSync.syncNow()
         }
     }
 

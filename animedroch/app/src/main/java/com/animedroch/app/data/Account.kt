@@ -95,6 +95,66 @@ object Account {
         clear()
     }
 
+    // ---------- Вход через Google (OAuth + PKCE через Supabase) ----------
+
+    /** Адрес возврата в приложение после входа (intent-filter в AndroidManifest). */
+    const val REDIRECT_URL = "animedroch://auth"
+
+    /** Ошибка последней попытки входа через Google (показывается на экране входа). */
+    var oauthError by mutableStateOf<String?>(null)
+
+    /** Ссылка на страницу входа Google. code_verifier сохраняется до возврата в приложение. */
+    fun googleSignInUrl(): String {
+        if (!configured) throw AuthException("Сервер аккаунтов не подключён в этой сборке")
+        val bytes = ByteArray(48).also { java.security.SecureRandom().nextBytes(it) }
+        val verifier = b64url(bytes)
+        val challenge = b64url(java.security.MessageDigest.getInstance("SHA-256").digest(verifier.toByteArray(Charsets.US_ASCII)))
+        prefs?.edit()?.putString("pkce_verifier", verifier)?.apply()
+        oauthError = null
+        return "$URL_BASE/auth/v1/authorize?provider=google" +
+            "&redirect_to=" + java.net.URLEncoder.encode(REDIRECT_URL, "UTF-8") +
+            "&code_challenge=$challenge&code_challenge_method=s256"
+    }
+
+    /** Обработка возврата animedroch://auth?code=… (или ?error=…). true — вход выполнен. */
+    suspend fun handleOAuthRedirect(uri: android.net.Uri): Boolean {
+        val error = uri.getQueryParameter("error_description") ?: uri.getQueryParameter("error")
+            ?: uri.fragment?.let { android.net.Uri.parse("x://x?$it").getQueryParameter("error_description") }
+        if (error != null) {
+            oauthError = "Google: " + error.replace('+', ' ')
+            return false
+        }
+        val code = uri.getQueryParameter("code") ?: run {
+            oauthError = "Google не вернул код входа"
+            return false
+        }
+        val verifier = prefs?.getString("pkce_verifier", null) ?: run {
+            oauthError = "Начните вход через Google заново"
+            return false
+        }
+        return try {
+            val res = call(
+                "POST", "/auth/v1/token?grant_type=pkce",
+                JSONObject().put("auth_code", code).put("code_verifier", verifier), auth = false,
+            )
+            prefs?.edit()?.remove("pkce_verifier")?.apply()
+            saveSession(res.json as? JSONObject ?: throw AuthException("Пустой ответ сервера"))
+            oauthError = null
+            true
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
+        } catch (e: AuthException) {
+            oauthError = e.message
+            false
+        } catch (_: Exception) {
+            oauthError = "Не удалось связаться с сервером. Проверьте интернет."
+            false
+        }
+    }
+
+    private fun b64url(bytes: ByteArray): String =
+        android.util.Base64.encodeToString(bytes, android.util.Base64.URL_SAFE or android.util.Base64.NO_PADDING or android.util.Base64.NO_WRAP)
+
     fun updateNickname(nickname: String) {
         val u = user ?: return
         user = u.copy(nickname = nickname)
@@ -119,7 +179,9 @@ object Account {
         accessToken = o.optString("access_token")
         refreshToken = o.optString("refresh_token")
         expiresAt = System.currentTimeMillis() + o.optLong("expires_in", 3600L) * 1000L
-        val nickname = u.optJSONObject("user_metadata")?.optString("nickname")?.takeIf { it.isNotBlank() }
+        val meta = u.optJSONObject("user_metadata")
+        // Регистрация по почте — nickname; Google — full_name / name.
+        val nickname = listOf("nickname", "full_name", "name").firstNotNullOfOrNull { k -> meta?.optString(k)?.takeIf { it.isNotBlank() } }
             ?: user?.nickname
         user = User(u.optString("id"), u.optString("email"), nickname)
         prefs?.edit()
