@@ -80,6 +80,44 @@ object AniLibria {
         }
     }
 
+    /**
+     * Последние обновления AniLibria — тайтлы, у которых точно есть серии в озвучке.
+     * ID тайтла = ID MyAnimeList; ID релиза сразу запоминается, чтобы не искать его повторно.
+     */
+    suspend fun latest(limit: Int = 30): List<Anime> {
+        val arr = Http.getJson("$API/anime/releases/latest?limit=$limit") as? JSONArray ?: return emptyList()
+        return (0 until arr.length()).mapNotNull { i ->
+            val r = arr.optJSONObject(i) ?: return@mapNotNull null
+            if (r.optBoolean("is_blocked_by_geo") || r.optBoolean("is_blocked_by_copyrights")) return@mapNotNull null
+            val malId = r.optJSONObject("mal")?.optInt("id")?.takeIf { it > 0 } ?: return@mapNotNull null
+            val releaseId = r.optInt("id").takeIf { it > 0 } ?: return@mapNotNull null
+            if (Episodes.anilibriaId(malId) == null) prefs?.edit()?.putInt("rel_$malId", releaseId)?.apply()
+            val name = r.optJSONObject("name")
+            val poster = r.optJSONObject("poster")
+            val type = r.optJSONObject("type")?.optStringOrNull("value")
+            Anime(
+                id = malId,
+                title = name?.optStringOrNull("main") ?: name?.optStringOrNull("english") ?: return@mapNotNull null,
+                altTitle = name?.optStringOrNull("english"),
+                imageUrl = (poster?.optJSONObject("optimized")?.optStringOrNull("src") ?: poster?.optStringOrNull("src"))?.let(::absolute),
+                score = null,
+                episodes = r.optInt("episodes_total").takeIf { it > 0 },
+                type = when (type) {
+                    "TV" -> "TV"
+                    "MOVIE" -> "Movie"
+                    "OVA" -> "OVA"
+                    "ONA", "WEB" -> "ONA"
+                    "SPECIAL" -> "Special"
+                    else -> type
+                },
+                year = r.optInt("year").takeIf { it > 0 },
+                status = if (r.optBoolean("is_ongoing")) "Currently Airing" else null,
+                synopsis = null,
+                genres = emptyList(),
+            )
+        }.distinctBy { it.id }
+    }
+
     /** Поиск по оригинальному и русскому названию; совпадение только по ID MyAnimeList. */
     private suspend fun findRelease(anime: Anime): Int? {
         val queries = listOfNotNull(anime.altTitle, anime.title)

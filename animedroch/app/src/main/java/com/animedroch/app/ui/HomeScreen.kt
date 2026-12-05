@@ -54,6 +54,7 @@ import com.animedroch.app.data.Anime
 import com.animedroch.app.data.Catalog
 import com.animedroch.app.data.Episode
 import com.animedroch.app.data.WatchProgress
+import com.animedroch.app.data.AniLibria
 import com.animedroch.app.data.OnlineCatalog
 import com.animedroch.app.data.Library
 import kotlinx.coroutines.CoroutineScope
@@ -64,6 +65,10 @@ import kotlinx.coroutines.launch
 class OnlineState(private val scope: CoroutineScope) {
     var airing by mutableStateOf<List<Anime>>(emptyList())
     var upcoming by mutableStateOf<List<Anime>>(emptyList())
+    /** Новое в озвучке AniLibria — тайтлы, которые можно сразу смотреть. */
+    var dubbed by mutableStateOf<List<Anime>>(emptyList())
+    var top by mutableStateOf<List<Anime>>(emptyList())
+    var popular by mutableStateOf<List<Anime>>(emptyList())
     var loading by mutableStateOf(false)
     var failed by mutableStateOf(false)
 
@@ -72,14 +77,17 @@ class OnlineState(private val scope: CoroutineScope) {
         loading = true
         failed = false
         scope.launch {
+            // Подборки грузятся независимо: сбой одной не скрывает остальные.
+            if (dubbed.isEmpty()) runCatching { dubbed = Catalog.localize(AniLibria.latest()) }
             try {
                 if (airing.isEmpty()) airing = Catalog.localize(OnlineCatalog.seasonNow())
-                if (upcoming.isEmpty()) upcoming = Catalog.localize(OnlineCatalog.upcoming())
             } catch (e: Exception) {
                 failed = true
-            } finally {
-                loading = false
             }
+            if (upcoming.isEmpty()) runCatching { upcoming = Catalog.localize(OnlineCatalog.upcoming()) }
+            if (top.isEmpty()) runCatching { top = Catalog.localize(OnlineCatalog.topAllTime()) }
+            if (popular.isEmpty()) runCatching { popular = Catalog.localize(OnlineCatalog.popular()) }
+            loading = false
         }
     }
 }
@@ -129,6 +137,9 @@ fun HomeScreen(
         }
         item { HeroPager(picks, library, onOpen, onAddToList) }
         item { ContinueWatchingRow(progress, onPlay) }
+        if (online.dubbed.isNotEmpty()) {
+            item(key = "dubbed") { OnlineRow("Новое в озвучке AniLibria", online.dubbed, library, onOpen) }
+        }
 
         item {
             Column {
@@ -173,6 +184,13 @@ fun HomeScreen(
                     }
                 }
             }
+        }
+
+        if (online.top.isNotEmpty()) {
+            item(key = "top") { OnlineRow("Топ за всё время", online.top, library, onOpen) }
+        }
+        if (online.popular.isNotEmpty()) {
+            item(key = "popular") { OnlineRow("Популярное", online.popular, library, onOpen) }
         }
 
         if (online.upcoming.isNotEmpty()) {
@@ -282,6 +300,25 @@ private fun PosterRow(title: String, list: List<Anime>, library: Library, onOpen
     Column {
         Spacer(Modifier.height(28.dp))
         SectionHeader(title, action = "Все", onAction = onAll)
+        Spacer(Modifier.height(12.dp))
+        LazyRow(
+            contentPadding = PaddingValues(horizontal = 20.dp),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            items(list, key = { it.id }) { a ->
+                val e = library.entry(a.id)
+                PosterCard(a, onClick = { onOpen(a) }, status = e?.status, favorite = e?.favorite ?: false)
+            }
+        }
+    }
+}
+
+/** Ряд онлайн-подборки без кнопки «Все». */
+@Composable
+private fun OnlineRow(title: String, list: List<Anime>, library: Library, onOpen: (Anime) -> Unit) {
+    Column {
+        Spacer(Modifier.height(28.dp))
+        SectionHeader(title)
         Spacer(Modifier.height(12.dp))
         LazyRow(
             contentPadding = PaddingValues(horizontal = 20.dp),
