@@ -59,6 +59,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.animedroch.app.data.AniLibria
 import com.animedroch.app.data.Anime
 import com.animedroch.app.data.Catalog
 import com.animedroch.app.data.Episodes
@@ -88,6 +89,10 @@ fun DetailsScreen(
         runCatching { JikanApi.details(initial.id) }.onSuccess { remote ->
             anime = if (initial.local) Catalog.merge(initial, remote) else remote
         }
+    }
+    // Серии с AniLibria, если у тайтла нет официального источника.
+    LaunchedEffect(initial.id) {
+        if (Episodes.sources[initial.id] == null) AniLibria.load(initial)
     }
 
     fun trailer() {

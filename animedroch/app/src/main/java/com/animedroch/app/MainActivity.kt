@@ -7,6 +7,7 @@ import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.lifecycle.lifecycleScope
+import com.animedroch.app.data.AniLibria
 import com.animedroch.app.data.Catalog
 import com.animedroch.app.data.Episodes
 import com.animedroch.app.data.Library
@@ -29,8 +30,10 @@ class MainActivity : ComponentActivity() {
         val library = Library(applicationContext)
         val settings = Settings(applicationContext)
         Episodes.load(applicationContext)
+        AniLibria.init(applicationContext)
         val progress = WatchProgress(applicationContext)
         // Подтягиваем свежий список официальных серий из репозитория (без обновления APK).
+        // Серии AniLibria загружаются на странице тайтла (см. AniLibria.load).
         lifecycleScope.launch { runCatching { Episodes.refresh() } }
         setContent {
             AnimedrochTheme {

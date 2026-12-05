@@ -1,5 +1,5 @@
 {
- "_comment": "Источники серий. playlist — ID официального плейлиста YouTube; count — сколько серий показать; episodes — явный список (youtube = ID видео или url = прямая ссылка на MP4/HLS).",
+ "_comment": "Источники серий. playlist — ID официального плейлиста YouTube; count — сколько серий показать; episodes — явный список (youtube = ID видео или url = прямая ссылка на MP4/HLS). anilibria — ID релиза на AniLibria, если автоматический поиск по mal.id не находит тайтл.",
  "anime": {
   "50265": {
    "source": "Muse Asia",
@@ -25,6 +25,9 @@
    "source": "Muse Asia",
    "playlist": "PLwLSw1_eDZl0cJyc_zkaS2wgBge7kdPcF",
    "count": 12
+  },
+  "11061": {
+   "anilibria": 10294
   }
  }
 }

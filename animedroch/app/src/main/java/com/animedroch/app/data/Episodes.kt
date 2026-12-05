@@ -17,12 +17,20 @@ data class Episode(
     val playlistId: String? = null,
     val playlistIndex: Int = 0,
     val url: String? = null,
+    /** HLS-потоки по качеству (1080 / 720 / 480), если источник отдаёт несколько. */
+    val hls: Map<Int, String> = emptyMap(),
+    val previewUrl: String? = null,
+    /** Опенинг / эндинг в секундах — для кнопки «Пропустить». */
+    val openingSec: IntRange? = null,
+    val endingSec: IntRange? = null,
 )
 
 data class EpisodeSource(
     val source: String,
     val playlist: String?,
     val episodes: List<Episode>,
+    /** true — официальный канал правообладателя; false — сторонний источник (AniLibria). */
+    val official: Boolean = true,
 )
 
 /**
@@ -36,11 +44,18 @@ object Episodes {
     private var prefs: SharedPreferences? = null
     val sources = mutableStateMapOf<Int, EpisodeSource>()
 
+    /** Ручная привязка тайтла к релизу AniLibria: "id": {"anilibria": 10294} в episodes.json. */
+    private val anilibriaIds = HashMap<Int, Int>()
+
+    fun anilibriaId(animeId: Int): Int? = anilibriaIds[animeId]
+
     fun load(context: Context) {
         prefs = context.getSharedPreferences("episodes", Context.MODE_PRIVATE)
         val cached = prefs?.getString("json", null)
         val bundled = context.assets.open("episodes.json").bufferedReader().use { it.readText() }
-        apply(runCatching { parse(cached ?: bundled) }.getOrElse { parse(bundled) })
+        val text = if (cached != null && runCatching { parse(cached) }.isSuccess) cached else bundled
+        apply(parse(text))
+        readAnilibriaIds(text)
     }
 
     suspend fun refresh() {
@@ -58,14 +73,25 @@ object Episodes {
         } ?: return
         val parsed = runCatching { parse(text) }.getOrNull() ?: return
         apply(parsed)
+        readAnilibriaIds(text)
         prefs?.edit()?.putString("json", text)?.apply()
     }
 
-    fun get(animeId: Int): EpisodeSource? = sources[animeId]
+    /** Официальный источник из episodes.json, иначе серии AniLibria (если уже загружены). */
+    fun get(animeId: Int): EpisodeSource? = sources[animeId] ?: AniLibria.get(animeId)
 
     private fun apply(map: Map<Int, EpisodeSource>) {
         sources.clear()
         sources.putAll(map)
+    }
+
+    private fun readAnilibriaIds(text: String) {
+        val root = runCatching { JSONObject(text).getJSONObject("anime") }.getOrNull() ?: return
+        anilibriaIds.clear()
+        root.keys().forEach { key ->
+            val id = key.toIntOrNull() ?: return@forEach
+            root.optJSONObject(key)?.optInt("anilibria")?.takeIf { it > 0 }?.let { anilibriaIds[id] = it }
+        }
     }
 
     private fun parse(text: String): Map<Int, EpisodeSource> {

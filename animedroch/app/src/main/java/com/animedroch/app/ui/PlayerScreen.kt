@@ -41,6 +41,7 @@ import androidx.compose.material.icons.automirrored.filled.OpenInNew
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Fullscreen
 import androidx.compose.material.icons.filled.FullscreenExit
+import androidx.compose.material.icons.filled.Mic
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.SkipNext
 import androidx.compose.material.icons.filled.SkipPrevious
@@ -70,11 +71,13 @@ import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
 import androidx.media3.common.MediaItem
+import androidx.media3.common.MimeTypes
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.ui.PlayerView
+import com.animedroch.app.data.AniLibria
 import com.animedroch.app.data.Anime
 import com.animedroch.app.data.Episode
 import com.animedroch.app.data.Episodes
@@ -114,6 +117,7 @@ fun PlayerScreen(
     var loaded by remember { mutableStateOf(request.episode) }
     var fullscreen by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<Int?>(null) }
+    var quality by remember { mutableStateOf(AniLibria.preferredQuality) }
 
     // Полноэкранный режим: поворачиваем в альбомную ориентацию и прячем системные панели.
     DisposableEffect(fullscreen) {
@@ -176,6 +180,7 @@ fun PlayerScreen(
             trailer != null -> "https://www.youtube.com/watch?v=$trailer"
             ep?.youtubeId != null -> "https://www.youtube.com/watch?v=${ep.youtubeId}"
             ep?.playlistId != null -> "https://www.youtube.com/playlist?list=${ep.playlistId}"
+            ep?.hls?.isNotEmpty() == true -> AniLibria.pick(ep.hls, quality)
             ep?.url != null -> ep.url
             else -> null
         } ?: return
@@ -189,13 +194,14 @@ fun PlayerScreen(
                 .background(Color.Black),
         ) {
             val le = loaded
-            val videoKey = trailer ?: "${le?.number}:${le?.youtubeId}:${le?.playlistId}:${le?.url}"
+            val playUrl = le?.hls?.takeIf { it.isNotEmpty() }?.let { AniLibria.pick(it, quality) } ?: le?.url
+            val videoKey = trailer ?: "${le?.number}:${le?.youtubeId}:${le?.playlistId}:$playUrl"
             key(videoKey) {
                 val startSec = remember { le?.let { e -> progress.get(anime.id, e.number)?.takeIf { !it.watched }?.positionSec } ?: 0 }
                 val progressCb: (Int, Int, Int) -> Unit = { p, d, i -> onProgress(p, d, i) }
                 when {
                     trailer != null -> YouTubeWebPlayer(trailer, null, 0, 0, { _, _, _ -> }, { error = it }, {})
-                    le?.url != null -> ExoVideoPlayer(le.url, startSec, progressCb, { error = it }, { next() }) { fullscreen = it }
+                    playUrl != null -> ExoVideoPlayer(playUrl, startSec, le?.openingSec, progressCb, { error = it }, { next() }) { fullscreen = it }
                     le != null -> YouTubeWebPlayer(le.youtubeId, le.playlistId, le.playlistIndex, startSec, progressCb, { error = it }) {
                         if (le.playlistId == null) next()
                     }
@@ -227,9 +233,9 @@ fun PlayerScreen(
                 if (source != null && trailer == null) {
                     Spacer(Modifier.height(10.dp))
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        Icon(Icons.Filled.Verified, null, tint = C.TextMuted, modifier = Modifier.size(15.dp))
+                        Icon(if (source.official) Icons.Filled.Verified else Icons.Filled.Mic, null, tint = C.TextMuted, modifier = Modifier.size(15.dp))
                         Spacer(Modifier.width(6.dp))
-                        Text("Официально: ${source.source}", color = C.TextMuted, fontSize = 12.sp)
+                        Text(sourceLabel(source), color = C.TextMuted, fontSize = 12.sp)
                     }
                 }
 
@@ -253,8 +259,23 @@ fun PlayerScreen(
                     }
                     SecondaryButton("Во весь экран", Icons.Filled.Fullscreen, onClick = { fullscreen = true }, modifier = Modifier.weight(1f))
                 }
+                val qualities = AniLibria.QUALITIES.filter { ep?.hls?.containsKey(it) == true }
+                if (trailer == null && qualities.size > 1) {
+                    Spacer(Modifier.height(12.dp))
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text("Качество", color = C.TextMuted, fontSize = 13.sp, modifier = Modifier.padding(end = 4.dp))
+                        val active = ep?.hls?.let { h -> AniLibria.QUALITIES.firstOrNull { h[it] == AniLibria.pick(h, quality) } }
+                        qualities.forEach { q ->
+                            QualityChip("${q}p", selected = q == active) {
+                                quality = q
+                                AniLibria.preferredQuality = q
+                            }
+                        }
+                    }
+                }
                 Spacer(Modifier.height(8.dp))
-                SecondaryButton("Открыть в YouTube", Icons.AutoMirrored.Filled.OpenInNew, onClick = { openExternal() }, modifier = Modifier.fillMaxWidth())
+                val external = if (trailer != null || ep?.youtubeId != null || ep?.playlistId != null) "Открыть в YouTube" else "Открыть во внешнем плеере"
+                SecondaryButton(external, Icons.AutoMirrored.Filled.OpenInNew, onClick = { openExternal() }, modifier = Modifier.fillMaxWidth())
 
                 if (trailer == null && episodes.size > 1) {
                     Spacer(Modifier.height(20.dp))
@@ -270,11 +291,26 @@ fun PlayerScreen(
     }
 }
 
+@Composable
+private fun QualityChip(label: String, selected: Boolean, onClick: () -> Unit) {
+    Text(
+        label,
+        color = if (selected) Color.White else C.TextDim,
+        fontSize = 13.sp,
+        fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal,
+        modifier = Modifier
+            .clip(RoundedCornerShape(50))
+            .background(if (selected) C.Accent else C.Surface)
+            .clickable(onClick = onClick)
+            .padding(horizontal = 14.dp, vertical = 7.dp),
+    )
+}
+
 private fun errorText(code: Int): String = when (code) {
     100 -> "Видео удалено или скрыто владельцем."
     101, 150, 152, 153 -> "Видео недоступно в твоём регионе или владелец запретил показ в приложениях. Попробуй «Открыть в YouTube»."
     5 -> "Ошибка плеера. Попробуй ещё раз или открой в YouTube."
-    -1 -> "Не удалось загрузить видео. Проверь интернет."
+    -1 -> "Не удалось загрузить видео. Проверь интернет или выбери другое качество."
     else -> "Не удалось воспроизвести видео (код $code)."
 }
 
@@ -419,6 +455,7 @@ private fun YouTubeWebPlayer(
 private fun ExoVideoPlayer(
     url: String,
     startSec: Int,
+    openingSec: IntRange?,
     onProgress: (Int, Int, Int) -> Unit,
     onError: (Int) -> Unit,
     onEnded: () -> Unit,
@@ -430,7 +467,10 @@ private fun ExoVideoPlayer(
     val endedCb by rememberUpdatedState(onEnded)
     val player = remember(url) {
         ExoPlayer.Builder(context).build().apply {
-            setMediaItem(MediaItem.fromUri(url))
+            val item = MediaItem.Builder().setUri(url)
+            // Ссылки AniLibria — .m3u8 с параметрами в query: тип HLS задаём явно.
+            if (url.substringBefore('?').endsWith(".m3u8", ignoreCase = true)) item.setMimeType(MimeTypes.APPLICATION_M3U8)
+            setMediaItem(item.build())
             prepare()
             if (startSec > 0) seekTo(startSec * 1000L)
             playWhenReady = true
@@ -458,13 +498,40 @@ private fun ExoVideoPlayer(
             }
         }
     }
-    AndroidView(
-        modifier = Modifier.fillMaxSize(),
-        factory = { ctx ->
-            PlayerView(ctx).apply {
-                this.player = player
-                setFullscreenButtonClickListener { onFullscreen(it) }
+    // Кнопка «Пропустить опенинг», пока позиция внутри диапазона опенинга.
+    var inOpening by remember(player) { mutableStateOf(false) }
+    if (openingSec != null) {
+        LaunchedEffect(player, openingSec) {
+            while (true) {
+                inOpening = (player.currentPosition / 1000).toInt() in openingSec.first until openingSec.last
+                delay(500)
             }
-        },
-    )
+        }
+    }
+    Box(Modifier.fillMaxSize()) {
+        AndroidView(
+            modifier = Modifier.fillMaxSize(),
+            factory = { ctx ->
+                PlayerView(ctx).apply {
+                    this.player = player
+                    setFullscreenButtonClickListener { onFullscreen(it) }
+                }
+            },
+        )
+        if (inOpening && openingSec != null) {
+            Text(
+                "Пропустить опенинг",
+                color = Color.White,
+                fontSize = 13.sp,
+                fontWeight = FontWeight.SemiBold,
+                modifier = Modifier
+                    .align(Alignment.BottomEnd)
+                    .padding(end = 12.dp, bottom = 56.dp)
+                    .clip(RoundedCornerShape(50))
+                    .background(C.Scrim)
+                    .clickable { player.seekTo(openingSec.last * 1000L) }
+                    .padding(horizontal = 14.dp, vertical = 8.dp),
+            )
+        }
+    }
 }

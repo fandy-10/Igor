@@ -20,6 +20,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Mic
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Verified
 import androidx.compose.material.icons.filled.VideocamOff
@@ -39,10 +40,12 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.animedroch.app.data.AniLibria
 import com.animedroch.app.data.Anime
 import com.animedroch.app.data.Catalog
 import com.animedroch.app.data.Episode
 import com.animedroch.app.data.EpisodeProgress
+import com.animedroch.app.data.EpisodeSource
 import com.animedroch.app.data.Episodes
 import com.animedroch.app.data.WatchProgress
 
@@ -127,6 +130,14 @@ private fun ContinueCard(item: ContinueItem, onClick: () -> Unit) {
 @Composable
 fun EpisodesBlock(anime: Anime, progress: WatchProgress, onPlay: (Episode) -> Unit) {
     val source = Episodes.get(anime.id)
+    if ((source == null || source.episodes.isEmpty()) && AniLibria.loading[anime.id] == true) {
+        Column {
+            ShimmerBox(Modifier.fillMaxWidth().height(46.dp), 12.dp)
+            Spacer(Modifier.height(6.dp))
+            ShimmerBox(Modifier.fillMaxWidth().height(46.dp), 12.dp)
+        }
+        return
+    }
     if (source == null || source.episodes.isEmpty()) {
         Row(
             Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(C.Surface).padding(16.dp),
@@ -137,7 +148,7 @@ fun EpisodesBlock(anime: Anime, progress: WatchProgress, onPlay: (Episode) -> Un
             Column(Modifier.weight(1f)) {
                 Text("Серий пока нет", color = C.Text, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
                 Text(
-                    "Добавляем только официальные бесплатные источники. Как только правообладатель выложит серии, они появятся здесь.",
+                    "Не нашли серии ни в официальных источниках, ни на AniLibria. Загляните позже.",
                     color = C.TextMuted,
                     fontSize = 12.sp,
                     lineHeight = 17.sp,
@@ -152,9 +163,9 @@ fun EpisodesBlock(anime: Anime, progress: WatchProgress, onPlay: (Episode) -> Un
     val list = if (showAll) source.episodes else source.episodes.take(6)
     Column {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Icon(Icons.Filled.Verified, null, tint = C.TextMuted, modifier = Modifier.size(15.dp))
+            Icon(if (source.official) Icons.Filled.Verified else Icons.Filled.Mic, null, tint = C.TextMuted, modifier = Modifier.size(15.dp))
             Spacer(Modifier.width(6.dp))
-            Text("Официально: ${source.source} · YouTube", color = C.TextMuted, fontSize = 12.sp)
+            Text(sourceLabel(source), color = C.TextMuted, fontSize = 12.sp)
         }
         Spacer(Modifier.height(8.dp))
         list.forEach { e ->
@@ -171,3 +182,7 @@ fun EpisodesBlock(anime: Anime, progress: WatchProgress, onPlay: (Episode) -> Un
         }
     }
 }
+
+/** Подпись источника серий: официальный канал или сторонняя озвучка. */
+fun sourceLabel(source: EpisodeSource): String =
+    if (source.official) "Официально: ${source.source} · YouTube" else "Озвучка ${source.source} · неофициальный источник"
