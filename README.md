@@ -97,6 +97,13 @@ python make_video.py --help                     # все параметры
   HLS-потоки 1080p / 720p / 480p играет ExoPlayer, в плеере есть выбор качества и кнопка «Пропустить опенинг».
   Найденный релиз и список серий кэшируются на телефоне. В интерфейсе такие серии подписаны как неофициальный
   источник (озвучка AniLibria). Код — `data/AniLibria.kt`.
+- **AnimeVost (API v1, `api.animevost.org/v1`).** Второй источник озвучки: поиск `POST /search` (совпадение по русскому
+  или оригинальному названию и году ±1, у AnimeVost нет ID MyAnimeList), серии `POST /playlist` — MP4 720p / 480p.
+  Видео отдаётся по HTTP, поэтому для домена `animetop.info` разрешён cleartext (`res/xml/network_security_config.xml`).
+  Код — `data/Animevost.kt`.
+- **Переключение озвучки.** Если у тайтла несколько источников, на странице тайтла и в плеере появляется ряд
+  «Озвучка»: официальный канал, AniLibria, AnimeVost. Выбор запоминается для каждого тайтла, при переключении плеер
+  открывает ту же серию. Ручная привязка релизов — в `episodes.json`: `"5114": {"anilibria": 9528, "animevost": 398}`.
 
 APK собирается в GitHub Actions (**Build Animedroch APK**) при любом пуше в `animedroch/`, либо вручную.
 Готовый файл — в релизе **animedroch-latest** (Releases → `Animedroch.apk`) и в Artifacts запуска.

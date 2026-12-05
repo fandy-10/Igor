@@ -59,7 +59,9 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import kotlinx.coroutines.launch
 import com.animedroch.app.data.AniLibria
+import com.animedroch.app.data.Animevost
 import com.animedroch.app.data.Anime
 import com.animedroch.app.data.Catalog
 import com.animedroch.app.data.Episodes
@@ -90,9 +92,10 @@ fun DetailsScreen(
             anime = if (initial.local) Catalog.merge(initial, remote) else remote
         }
     }
-    // Серии с AniLibria, если у тайтла нет официального источника.
+    // Озвучки AniLibria и AnimeVost ищутся параллельно; официальный источник остаётся в приоритете.
     LaunchedEffect(initial.id) {
-        if (Episodes.sources[initial.id] == null) AniLibria.load(initial)
+        launch { AniLibria.load(initial) }
+        launch { Animevost.load(initial) }
     }
 
     fun trailer() {

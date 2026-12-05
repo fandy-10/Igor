@@ -5,6 +5,7 @@ import android.content.SharedPreferences
 import androidx.compose.runtime.mutableStateMapOf
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import org.json.JSONArray
 import org.json.JSONObject
 import java.net.HttpURLConnection
 import java.net.URL
@@ -17,8 +18,8 @@ data class Episode(
     val playlistId: String? = null,
     val playlistIndex: Int = 0,
     val url: String? = null,
-    /** HLS-потоки по качеству (1080 / 720 / 480), если источник отдаёт несколько. */
-    val hls: Map<Int, String> = emptyMap(),
+    /** Потоки по качеству (1080 / 720 / 480): HLS или MP4, если источник отдаёт несколько. */
+    val streams: Map<Int, String> = emptyMap(),
     val previewUrl: String? = null,
     /** Опенинг / эндинг в секундах — для кнопки «Пропустить». */
     val openingSec: IntRange? = null,
@@ -29,9 +30,83 @@ data class EpisodeSource(
     val source: String,
     val playlist: String?,
     val episodes: List<Episode>,
-    /** true — официальный канал правообладателя; false — сторонний источник (AniLibria). */
+    /** true — официальный канал правообладателя; false — сторонняя озвучка (AniLibria, AnimeVost). */
     val official: Boolean = true,
 )
+
+/** Выбор качества для источников с несколькими потоками. Значение хранится на телефоне. */
+object StreamQuality {
+    val ALL = listOf(1080, 720, 480)
+    private var prefs: SharedPreferences? = null
+
+    var preferred: Int = 1080
+        set(value) {
+            field = value
+            prefs?.edit()?.putInt("quality", value)?.apply()
+        }
+
+    fun init(context: Context) {
+        prefs = context.getSharedPreferences("player", Context.MODE_PRIVATE)
+        preferred = prefs?.getInt("quality", 1080) ?: 1080
+    }
+
+    /** Поток нужного качества, иначе ближайший доступный (сначала ниже, потом выше). */
+    fun pick(streams: Map<Int, String>, quality: Int = preferred): String? {
+        streams[quality]?.let { return it }
+        return ALL.filter { it < quality }.firstNotNullOfOrNull { streams[it] }
+            ?: ALL.reversed().firstNotNullOfOrNull { streams[it] }
+            ?: streams.values.firstOrNull()
+    }
+
+    /** Качество, которое реально будет играть при выбранном [quality]. */
+    fun effective(streams: Map<Int, String>, quality: Int = preferred): Int? {
+        val url = pick(streams, quality) ?: return null
+        return streams.entries.firstOrNull { it.value == url }?.key
+    }
+}
+
+/** Кэш списка серий стороннего источника в SharedPreferences (JSON). */
+object EpisodeCache {
+    fun toJson(source: EpisodeSource): String {
+        val arr = JSONArray()
+        source.episodes.forEach { e ->
+            val streams = JSONObject()
+            e.streams.forEach { (q, u) -> streams.put(q.toString(), u) }
+            arr.put(
+                JSONObject()
+                    .put("n", e.number)
+                    .put("t", e.title ?: JSONObject.NULL)
+                    .put("p", e.previewUrl ?: JSONObject.NULL)
+                    .put("s", streams)
+                    .put("op", e.openingSec?.let { JSONArray().put(it.first).put(it.last) } ?: JSONObject.NULL)
+                    .put("ed", e.endingSec?.let { JSONArray().put(it.first).put(it.last) } ?: JSONObject.NULL),
+            )
+        }
+        return JSONObject().put("episodes", arr).toString()
+    }
+
+    fun fromJson(text: String, sourceName: String): EpisodeSource? {
+        val arr = JSONObject(text).getJSONArray("episodes")
+        val list = (0 until arr.length()).mapNotNull { i ->
+            val o = arr.getJSONObject(i)
+            // "hls" — ключ кэша версии 4.1.
+            val s = o.optJSONObject("s") ?: o.optJSONObject("hls") ?: return@mapNotNull null
+            val streams = buildMap<Int, String> { s.keys().forEach { k -> k.toIntOrNull()?.let { put(it, s.getString(k)) } } }
+            if (streams.isEmpty()) return@mapNotNull null
+            fun range(key: String) = o.optJSONArray(key)?.let { a -> a.optInt(0)..a.optInt(1) }
+            Episode(
+                number = o.getInt("n"),
+                title = if (o.isNull("t")) null else o.optString("t").ifBlank { null },
+                url = StreamQuality.pick(streams),
+                streams = streams,
+                previewUrl = if (o.isNull("p")) null else o.optString("p").ifBlank { null },
+                openingSec = range("op"),
+                endingSec = range("ed"),
+            )
+        }
+        return if (list.isEmpty()) null else EpisodeSource(sourceName, null, list, official = false)
+    }
+}
 
 /**
  * Серии берутся из assets/episodes.json, а при запуске приложение пробует скачать свежую версию
@@ -42,20 +117,31 @@ object Episodes {
         "https://raw.githubusercontent.com/fandy-10/Igor/main/animedroch/app/src/main/assets/episodes.json"
 
     private var prefs: SharedPreferences? = null
+
+    /** Официальные источники из episodes.json. */
     val sources = mutableStateMapOf<Int, EpisodeSource>()
 
-    /** Ручная привязка тайтла к релизу AniLibria: "id": {"anilibria": 10294} в episodes.json. */
+    /** Выбранная пользователем озвучка для тайтла (имя источника). */
+    private val selected = mutableStateMapOf<Int, String>()
+
+    /** Ручная привязка тайтла к релизам озвучек в episodes.json: "id": {"anilibria": 10294, "animevost": 398}. */
     private val anilibriaIds = HashMap<Int, Int>()
+    private val animevostIds = HashMap<Int, Int>()
 
     fun anilibriaId(animeId: Int): Int? = anilibriaIds[animeId]
+    fun animevostId(animeId: Int): Int? = animevostIds[animeId]
 
     fun load(context: Context) {
         prefs = context.getSharedPreferences("episodes", Context.MODE_PRIVATE)
+        prefs?.all?.forEach { (key, value) ->
+            val id = key.removePrefix("dub_").takeIf { key.startsWith("dub_") }?.toIntOrNull()
+            if (id != null && value is String) selected[id] = value
+        }
         val cached = prefs?.getString("json", null)
         val bundled = context.assets.open("episodes.json").bufferedReader().use { it.readText() }
         val text = if (cached != null && runCatching { parse(cached) }.isSuccess) cached else bundled
         apply(parse(text))
-        readAnilibriaIds(text)
+        readDubIds(text)
     }
 
     suspend fun refresh() {
@@ -73,24 +159,42 @@ object Episodes {
         } ?: return
         val parsed = runCatching { parse(text) }.getOrNull() ?: return
         apply(parsed)
-        readAnilibriaIds(text)
+        readDubIds(text)
         prefs?.edit()?.putString("json", text)?.apply()
     }
 
-    /** Официальный источник из episodes.json, иначе серии AniLibria (если уже загружены). */
-    fun get(animeId: Int): EpisodeSource? = sources[animeId] ?: AniLibria.get(animeId)
+    /** Все доступные источники тайтла: официальный, затем озвучки AniLibria и AnimeVost. */
+    fun all(animeId: Int): List<EpisodeSource> =
+        listOfNotNull(sources[animeId], AniLibria.get(animeId), Animevost.get(animeId))
+
+    /** Выбранный источник тайтла; по умолчанию — первый доступный (официальный в приоритете). */
+    fun get(animeId: Int): EpisodeSource? {
+        val list = all(animeId)
+        return list.firstOrNull { it.source == selected[animeId] } ?: list.firstOrNull()
+    }
+
+    fun select(animeId: Int, sourceName: String) {
+        selected[animeId] = sourceName
+        prefs?.edit()?.putString("dub_$animeId", sourceName)?.apply()
+    }
+
+    /** Идёт ли поиск серий у сторонних источников. */
+    fun isLoading(animeId: Int): Boolean = AniLibria.loading[animeId] == true || Animevost.loading[animeId] == true
 
     private fun apply(map: Map<Int, EpisodeSource>) {
         sources.clear()
         sources.putAll(map)
     }
 
-    private fun readAnilibriaIds(text: String) {
+    private fun readDubIds(text: String) {
         val root = runCatching { JSONObject(text).getJSONObject("anime") }.getOrNull() ?: return
         anilibriaIds.clear()
+        animevostIds.clear()
         root.keys().forEach { key ->
             val id = key.toIntOrNull() ?: return@forEach
-            root.optJSONObject(key)?.optInt("anilibria")?.takeIf { it > 0 }?.let { anilibriaIds[id] = it }
+            val o = root.optJSONObject(key) ?: return@forEach
+            o.optInt("anilibria").takeIf { it > 0 }?.let { anilibriaIds[id] = it }
+            o.optInt("animevost").takeIf { it > 0 }?.let { animevostIds[id] = it }
         }
     }
 

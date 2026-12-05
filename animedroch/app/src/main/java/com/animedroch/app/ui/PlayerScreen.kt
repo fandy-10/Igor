@@ -77,7 +77,7 @@ import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.ui.PlayerView
-import com.animedroch.app.data.AniLibria
+import com.animedroch.app.data.StreamQuality
 import com.animedroch.app.data.Anime
 import com.animedroch.app.data.Episode
 import com.animedroch.app.data.Episodes
@@ -117,7 +117,7 @@ fun PlayerScreen(
     var loaded by remember { mutableStateOf(request.episode) }
     var fullscreen by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<Int?>(null) }
-    var quality by remember { mutableStateOf(AniLibria.preferredQuality) }
+    var quality by remember { mutableStateOf(StreamQuality.preferred) }
 
     // Полноэкранный режим: поворачиваем в альбомную ориентацию и прячем системные панели.
     DisposableEffect(fullscreen) {
@@ -180,7 +180,7 @@ fun PlayerScreen(
             trailer != null -> "https://www.youtube.com/watch?v=$trailer"
             ep?.youtubeId != null -> "https://www.youtube.com/watch?v=${ep.youtubeId}"
             ep?.playlistId != null -> "https://www.youtube.com/playlist?list=${ep.playlistId}"
-            ep?.hls?.isNotEmpty() == true -> AniLibria.pick(ep.hls, quality)
+            ep?.streams?.isNotEmpty() == true -> StreamQuality.pick(ep.streams, quality)
             ep?.url != null -> ep.url
             else -> null
         } ?: return
@@ -194,7 +194,7 @@ fun PlayerScreen(
                 .background(Color.Black),
         ) {
             val le = loaded
-            val playUrl = le?.hls?.takeIf { it.isNotEmpty() }?.let { AniLibria.pick(it, quality) } ?: le?.url
+            val playUrl = le?.streams?.takeIf { it.isNotEmpty() }?.let { StreamQuality.pick(it, quality) } ?: le?.url
             val videoKey = trailer ?: "${le?.number}:${le?.youtubeId}:${le?.playlistId}:$playUrl"
             key(videoKey) {
                 val startSec = remember { le?.let { e -> progress.get(anime.id, e.number)?.takeIf { !it.watched }?.positionSec } ?: 0 }
@@ -259,16 +259,22 @@ fun PlayerScreen(
                     }
                     SecondaryButton("Во весь экран", Icons.Filled.Fullscreen, onClick = { fullscreen = true }, modifier = Modifier.weight(1f))
                 }
-                val qualities = AniLibria.QUALITIES.filter { ep?.hls?.containsKey(it) == true }
+                if (trailer == null) {
+                    DubSwitcher(anime.id, Modifier.padding(top = 12.dp)) { src ->
+                        // Та же серия в другой озвучке, иначе первая доступная.
+                        (src.episodes.firstOrNull { it.number == current?.number } ?: src.episodes.firstOrNull())?.let(::select)
+                    }
+                }
+                val qualities = StreamQuality.ALL.filter { ep?.streams?.containsKey(it) == true }
                 if (trailer == null && qualities.size > 1) {
                     Spacer(Modifier.height(12.dp))
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         Text("Качество", color = C.TextMuted, fontSize = 13.sp, modifier = Modifier.padding(end = 4.dp))
-                        val active = ep?.hls?.let { h -> AniLibria.QUALITIES.firstOrNull { h[it] == AniLibria.pick(h, quality) } }
+                        val active = ep?.streams?.let { StreamQuality.effective(it, quality) }
                         qualities.forEach { q ->
-                            QualityChip("${q}p", selected = q == active) {
+                            SelectChip("${q}p", selected = q == active) {
                                 quality = q
-                                AniLibria.preferredQuality = q
+                                StreamQuality.preferred = q
                             }
                         }
                     }
@@ -289,21 +295,6 @@ fun PlayerScreen(
             }
         }
     }
-}
-
-@Composable
-private fun QualityChip(label: String, selected: Boolean, onClick: () -> Unit) {
-    Text(
-        label,
-        color = if (selected) Color.White else C.TextDim,
-        fontSize = 13.sp,
-        fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal,
-        modifier = Modifier
-            .clip(RoundedCornerShape(50))
-            .background(if (selected) C.Accent else C.Surface)
-            .clickable(onClick = onClick)
-            .padding(horizontal = 14.dp, vertical = 7.dp),
-    )
 }
 
 private fun errorText(code: Int): String = when (code) {

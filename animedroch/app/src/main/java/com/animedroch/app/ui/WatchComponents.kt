@@ -15,7 +15,9 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -40,7 +42,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.animedroch.app.data.AniLibria
 import com.animedroch.app.data.Anime
 import com.animedroch.app.data.Catalog
 import com.animedroch.app.data.Episode
@@ -130,7 +131,7 @@ private fun ContinueCard(item: ContinueItem, onClick: () -> Unit) {
 @Composable
 fun EpisodesBlock(anime: Anime, progress: WatchProgress, onPlay: (Episode) -> Unit) {
     val source = Episodes.get(anime.id)
-    if ((source == null || source.episodes.isEmpty()) && AniLibria.loading[anime.id] == true) {
+    if ((source == null || source.episodes.isEmpty()) && Episodes.isLoading(anime.id)) {
         Column {
             ShimmerBox(Modifier.fillMaxWidth().height(46.dp), 12.dp)
             Spacer(Modifier.height(6.dp))
@@ -148,7 +149,7 @@ fun EpisodesBlock(anime: Anime, progress: WatchProgress, onPlay: (Episode) -> Un
             Column(Modifier.weight(1f)) {
                 Text("Серий пока нет", color = C.Text, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
                 Text(
-                    "Не нашли серии ни в официальных источниках, ни на AniLibria. Загляните позже.",
+                    "Не нашли серии ни в официальных источниках, ни в озвучках AniLibria и AnimeVost. Загляните позже.",
                     color = C.TextMuted,
                     fontSize = 12.sp,
                     lineHeight = 17.sp,
@@ -167,6 +168,7 @@ fun EpisodesBlock(anime: Anime, progress: WatchProgress, onPlay: (Episode) -> Un
             Spacer(Modifier.width(6.dp))
             Text(sourceLabel(source), color = C.TextMuted, fontSize = 12.sp)
         }
+        DubSwitcher(anime.id, Modifier.padding(top = 10.dp))
         Spacer(Modifier.height(8.dp))
         list.forEach { e ->
             EpisodeRow(e, progress.get(anime.id, e.number), selected = progress.last(anime.id) != null && e.number == current?.number) { onPlay(e) }
@@ -186,3 +188,42 @@ fun EpisodesBlock(anime: Anime, progress: WatchProgress, onPlay: (Episode) -> Un
 /** Подпись источника серий: официальный канал или сторонняя озвучка. */
 fun sourceLabel(source: EpisodeSource): String =
     if (source.official) "Официально: ${source.source} · YouTube" else "Озвучка ${source.source} · неофициальный источник"
+
+/** Переключатель озвучки / источника серий. Показывается, если у тайтла больше одного источника. */
+@Composable
+fun DubSwitcher(animeId: Int, modifier: Modifier = Modifier, onSwitch: (EpisodeSource) -> Unit = {}) {
+    val all = Episodes.all(animeId)
+    if (all.size < 2) return
+    val current = Episodes.get(animeId)
+    Row(
+        modifier.horizontalScroll(rememberScrollState()),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        Text("Озвучка", color = C.TextMuted, fontSize = 13.sp, modifier = Modifier.padding(end = 4.dp))
+        all.forEach { src ->
+            val label = if (src.official) "${src.source} (офиц.)" else src.source
+            SelectChip(label, selected = src.source == current?.source) {
+                Episodes.select(animeId, src.source)
+                onSwitch(src)
+            }
+        }
+    }
+}
+
+/** Компактная кнопка-переключатель (озвучка, качество). */
+@Composable
+fun SelectChip(label: String, selected: Boolean, onClick: () -> Unit) {
+    Text(
+        label,
+        color = if (selected) Color.White else C.TextDim,
+        fontSize = 13.sp,
+        fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal,
+        maxLines = 1,
+        modifier = Modifier
+            .clip(RoundedCornerShape(50))
+            .background(if (selected) C.Accent else C.Surface)
+            .clickable(onClick = onClick)
+            .padding(horizontal = 14.dp, vertical = 7.dp),
+    )
+}
