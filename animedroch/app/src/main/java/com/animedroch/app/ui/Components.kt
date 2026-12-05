@@ -61,7 +61,6 @@ import com.animedroch.app.R
 import com.animedroch.app.data.Anime
 import com.animedroch.app.data.ListStatus
 import com.animedroch.app.data.PosterResolver
-import java.io.File
 import java.util.Locale
 
 // ---------- Логотип ----------
@@ -92,25 +91,6 @@ fun AppLogo(modifier: Modifier = Modifier, emblem: Dp = 38.dp, textSize: TextUni
         Spacer(Modifier.width(10.dp))
         Text("Anime", color = C.Text, fontSize = textSize, fontWeight = FontWeight.ExtraBold)
         Text("droch", color = C.Accent, fontSize = textSize, fontWeight = FontWeight.ExtraBold)
-    }
-}
-
-@Composable
-fun UserAvatar(path: String?, size: Dp, modifier: Modifier = Modifier) {
-    Box(
-        modifier
-            .size(size)
-            .clip(CircleShape)
-            .border(2.dp, C.Accent, CircleShape)
-            .padding(4.dp)
-            .clip(CircleShape)
-            .background(C.SurfaceHigh),
-    ) {
-        if (path != null) {
-            AsyncImage(File(path), "Аватар", contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
-        } else {
-            Image(painterResource(R.drawable.ic_launcher_face), "Аватар", contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
-        }
     }
 }
 

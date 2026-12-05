@@ -24,6 +24,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -76,7 +77,8 @@ import kotlinx.coroutines.launch
 
 @Composable
 fun AnimedrochApp(library: Library, settings: Settings, progress: WatchProgress) {
-    var showSplash by rememberSaveable { mutableStateOf(true) }
+    // Заставка — только при холодном запуске, а не при каждом возврате в приложение.
+    var showSplash by remember { mutableStateOf(!splashShown) }
     val online = NetworkMonitor.online
     // Без интернета приложение не загружается: экраны создаются только после первого подключения.
     var started by rememberSaveable { mutableStateOf(online) }
@@ -87,7 +89,10 @@ fun AnimedrochApp(library: Library, settings: Settings, progress: WatchProgress)
             OfflineScreen()
         }
         AnimatedVisibility(visible = showSplash, enter = fadeIn(), exit = fadeOut(tween(400))) {
-            Splash(onDone = { showSplash = false })
+            Splash(onDone = {
+                splashShown = true
+                showSplash = false
+            })
         }
     }
 }
@@ -97,7 +102,7 @@ private fun MainContent(library: Library, settings: Settings, progress: WatchPro
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val online = remember { OnlineState(scope) }
-    val search = remember { SearchState(scope) }
+    val search = remember { SearchState(scope, "main") }
     val homeList = rememberLazyListState()
     var tab by rememberSaveable { mutableStateOf(AppTab.Home) }
     val stack = remember { mutableStateListOf<Anime>() }
@@ -109,7 +114,12 @@ private fun MainContent(library: Library, settings: Settings, progress: WatchPro
     var searchOpen by rememberSaveable { mutableStateOf(false) }
     var shopOpen by rememberSaveable { mutableStateOf(false) }
     var achievementsOpen by rememberSaveable { mutableStateOf(false) }
-    val catalogSearch = remember { SearchState(scope) }
+    val catalogSearch = remember { SearchState(scope, "catalog") }
+    var levelsOpen by rememberSaveable { mutableStateOf(false) }
+    var editOpen by rememberSaveable { mutableStateOf(false) }
+    var friendsOpen by rememberSaveable { mutableStateOf(false) }
+    var loginPrompt by remember { mutableStateOf(false) }
+    val activity = remember { context.findActivity() }
 
     var catalogSection by rememberSaveable { mutableStateOf<String?>(null) }
     var catalogGenre by rememberSaveable { mutableStateOf<String?>(null) }
@@ -117,12 +127,24 @@ private fun MainContent(library: Library, settings: Settings, progress: WatchPro
     var listFilter by rememberSaveable { mutableStateOf("all") }
 
     val homeTab = settings.tabOrder.firstOrNull() ?: AppTab.Home
-    BackHandler(enabled = stack.isNotEmpty() || tab != homeTab || menuOpen || searchOpen) {
+    BackHandler {
         when {
             stack.isNotEmpty() -> stack.removeAt(stack.lastIndex)
             searchOpen -> { searchOpen = false }
             menuOpen -> { menuOpen = false }
-            else -> { tab = homeTab }
+            tab != homeTab -> { tab = homeTab }
+            // На главном экране «Назад» сворачивает приложение, а не закрывает: при возврате
+            // ничего не загружается заново.
+            else -> { activity?.moveTaskToBack(true) }
+        }
+    }
+
+    // Смотреть аниме можно только с аккаунтом (трейлеры — без него).
+    val play: (PlayRequest) -> Unit = { r ->
+        if (Account.loggedIn || r.trailerId != null) {
+            playing = r
+        } else {
+            loginPrompt = true
         }
     }
 
@@ -142,6 +164,9 @@ private fun MainContent(library: Library, settings: Settings, progress: WatchPro
                     onEditTabs = { editTabs = true },
                     onShop = { shopOpen = true },
                     onAchievements = { achievementsOpen = true },
+                    onLevels = { levelsOpen = true },
+                    onFriends = { friendsOpen = true },
+                    onEditProfile = { editOpen = true },
                 )
                 AppTab.Home -> HomeScreen(
                     online = online,
@@ -155,7 +180,7 @@ private fun MainContent(library: Library, settings: Settings, progress: WatchPro
                     onSearch = { searchOpen = true },
                     onNotifications = { Toast.makeText(context, "Новых уведомлений нет", Toast.LENGTH_SHORT).show() },
                     progress = progress,
-                    onPlay = { a, e -> playing = PlayRequest(a, e) },
+                    onPlay = { a, e -> play(PlayRequest(a, e)) },
                 )
                 AppTab.Catalog -> CatalogScreen(
                     search = catalogSearch,
@@ -182,6 +207,9 @@ private fun MainContent(library: Library, settings: Settings, progress: WatchPro
                     onAccount = { accountOpen = true },
                     onShop = { shopOpen = true },
                     onAchievements = { achievementsOpen = true },
+                    onLevels = { levelsOpen = true },
+                    onEdit = { editOpen = true },
+                    onFriends = { friendsOpen = true },
                 )
             }
         }
@@ -220,7 +248,7 @@ private fun MainContent(library: Library, settings: Settings, progress: WatchPro
                     progress = progress,
                     onOpen = open,
                     onAddToList = addToList,
-                    onPlay = { playing = it },
+                    onPlay = { play(it) },
                     onBack = { if (stack.isNotEmpty()) stack.removeAt(stack.lastIndex) },
                 )
             } else {
@@ -235,18 +263,43 @@ private fun MainContent(library: Library, settings: Settings, progress: WatchPro
         AnimatedVisibility(visible = accountOpen, enter = fadeIn(tween(200)), exit = fadeOut(tween(200))) {
             AccountScreen(onClose = { accountOpen = false })
         }
-        AnimatedVisibility(visible = shopOpen, enter = fadeIn(tween(200)), exit = fadeOut(tween(200))) {
-            ShopScreen(onClose = { shopOpen = false })
-        }
         AnimatedVisibility(visible = achievementsOpen, enter = fadeIn(tween(200)), exit = fadeOut(tween(200))) {
             AchievementsScreen(onClose = { achievementsOpen = false })
+        }
+        AnimatedVisibility(visible = levelsOpen, enter = fadeIn(tween(200)), exit = fadeOut(tween(200))) {
+            LevelsScreen(onClose = { levelsOpen = false }, onShop = { shopOpen = true })
+        }
+        AnimatedVisibility(visible = editOpen && Account.loggedIn, enter = fadeIn(tween(200)), exit = fadeOut(tween(200))) {
+            EditProfileScreen(settings, onClose = { editOpen = false }, onShop = { shopOpen = true })
+        }
+        AnimatedVisibility(visible = friendsOpen && Account.loggedIn, enter = fadeIn(tween(200)), exit = fadeOut(tween(200))) {
+            FriendsScreen(onClose = { friendsOpen = false })
+        }
+        AnimatedVisibility(visible = shopOpen, enter = fadeIn(tween(200)), exit = fadeOut(tween(200))) {
+            ShopScreen(onClose = { shopOpen = false })
         }
         // Уровень, достижение, награда — всплывающее уведомление сверху.
         GameToastHost(Modifier.align(Alignment.TopCenter))
     }
 
-    // Вход через Google или старый аккаунт без никнейма — сначала выбираем уникальный никнейм.
-    if (Account.loggedIn && CloudSync.needsNickname) NicknameDialog(required = true, onDismiss = {})
+    // Вход через Google или старый аккаунт без юзернейма — сначала выбираем уникальный юзернейм.
+    if (Account.loggedIn && CloudSync.needsUsername) UsernameDialog(onDismiss = {})
+
+    if (loginPrompt) {
+        androidx.compose.material3.AlertDialog(
+            onDismissRequest = { loginPrompt = false },
+            containerColor = C.Surface,
+            title = { Text("Нужен аккаунт", color = C.Text, fontWeight = FontWeight.Bold) },
+            text = { Text("Смотреть аниме можно после входа в аккаунт Animedroch — так сохранятся прогресс, уровни, монетки и достижения.", color = C.TextDim) },
+            confirmButton = {
+                androidx.compose.material3.TextButton(onClick = {
+                    loginPrompt = false
+                    accountOpen = true
+                }) { Text("Войти", color = C.Accent, fontWeight = FontWeight.Bold) }
+            },
+            dismissButton = { androidx.compose.material3.TextButton(onClick = { loginPrompt = false }) { Text("Не сейчас", color = C.TextDim) } },
+        )
+    }
 
     sheetFor?.let { a -> StatusSheet(a, library, onDismiss = { sheetFor = null }) }
     if (editTabs) TabOrderDialog(settings, onDismiss = { editTabs = false })
@@ -376,20 +429,31 @@ private fun TabOrderDialog(settings: Settings, onDismiss: () -> Unit) {
     }
 }
 
+/** Заставка показана в этом запуске процесса. */
+private var splashShown = false
+
+private val splashSteps = listOf("Загружаем каталог…", "Подключаем аккаунт…", "Готовим плеер…", "Почти готово…")
+
 @Composable
 private fun Splash(onDone: () -> Unit) {
     val scale = remember { Animatable(0.85f) }
     val alpha = remember { Animatable(0f) }
+    val loading = remember { Animatable(0f) }
     LaunchedEffect(Unit) {
         launch { alpha.animateTo(1f, tween(450)) }
-        scale.animateTo(1f, tween(800, easing = FastOutSlowInEasing))
-        delay(600)
+        launch { scale.animateTo(1f, tween(800, easing = FastOutSlowInEasing)) }
+        // Симуляция загрузки: полоса внизу экрана с этапами.
+        loading.animateTo(0.42f, tween(520, easing = FastOutSlowInEasing))
+        loading.animateTo(0.71f, tween(420))
+        loading.animateTo(0.93f, tween(380))
+        loading.animateTo(1f, tween(220))
+        delay(160)
         onDone()
     }
     Box(
         Modifier
             .fillMaxSize()
-            .background(C.Bg)
+            .background(Brush.verticalGradient(listOf(Color(0xFF1A1020), C.Bg, C.Bg)))
             .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) {},
         contentAlignment = Alignment.Center,
     ) {
@@ -407,7 +471,26 @@ private fun Splash(onDone: () -> Unit) {
                 Text("Anime", color = C.Text, fontSize = 30.sp, fontWeight = FontWeight.ExtraBold)
                 Text("droch", color = C.Accent, fontSize = 30.sp, fontWeight = FontWeight.ExtraBold)
             }
-            Text("каталог аниме", color = C.TextMuted, fontSize = 14.sp)
+            Spacer(Modifier.height(4.dp))
+            Text("Смотри · прокачивайся · собирай титулы", color = C.TextDim, fontSize = 14.sp)
+        }
+        Column(
+            Modifier.align(Alignment.BottomCenter).fillMaxWidth().navigationBarsPadding().padding(horizontal = 40.dp, vertical = 28.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            val p = loading.value
+            val step = splashSteps[(p * splashSteps.size).toInt().coerceIn(0, splashSteps.lastIndex)]
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Text(step, color = C.TextMuted, fontSize = 12.sp, modifier = Modifier.weight(1f))
+                Text("${(p * 100).toInt()}%", color = C.TextDim, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+            }
+            Spacer(Modifier.height(8.dp))
+            Box(Modifier.fillMaxWidth().height(6.dp).clip(RoundedCornerShape(3.dp)).background(C.Surface)) {
+                Box(
+                    Modifier.fillMaxHeight().fillMaxWidth(p).clip(RoundedCornerShape(3.dp))
+                        .background(Brush.horizontalGradient(listOf(C.Accent, Color(0xFFA78BFA)))),
+                )
+            }
         }
     }
 }

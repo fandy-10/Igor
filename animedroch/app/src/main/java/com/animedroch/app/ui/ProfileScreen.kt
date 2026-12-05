@@ -27,6 +27,9 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.AccountCircle
+import androidx.compose.material.icons.filled.CardGiftcard
+import androidx.compose.material.icons.filled.EmojiEvents
+import androidx.compose.material.icons.filled.Group
 import androidx.compose.material.icons.filled.Badge
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.automirrored.filled.Login
@@ -64,6 +67,7 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
@@ -74,11 +78,10 @@ import com.animedroch.app.data.Game
 import com.animedroch.app.data.Library
 import com.animedroch.app.data.ListStatus
 import com.animedroch.app.data.Settings
+import com.animedroch.app.data.Social
 import com.animedroch.app.data.WatchProgress
-import kotlinx.coroutines.launch
-import java.io.File
 
-/** Профиль: баннер, аватар, никнейм, значок и статистика. Настройки — в «Меню» (кнопка по центру внизу). */
+/** Профиль: баннер, аватарка в рамке, титул, ник, уровень, монетки, статистика. Настройки — в «Меню». */
 @Composable
 fun ProfileScreen(
     settings: Settings,
@@ -87,128 +90,144 @@ fun ProfileScreen(
     onAccount: () -> Unit,
     onShop: () -> Unit,
     onAchievements: () -> Unit,
+    onLevels: () -> Unit,
+    onEdit: () -> Unit,
+    onFriends: () -> Unit,
 ) {
+    if (Account.user == null) {
+        LoggedOutProfile(onAccount)
+        return
+    }
     val context = LocalContext.current
-    val scope = rememberCoroutineScope()
-    var editing by remember { mutableStateOf(false) }
-
-    val bannerPicker = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
-        if (uri != null) scope.launch {
-            if (!settings.saveImage(uri, "banner")) Toast.makeText(context, "Не удалось загрузить картинку", Toast.LENGTH_SHORT).show()
-        }
-    }
-    val avatarPicker = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
-        if (uri != null) scope.launch {
-            if (!settings.saveImage(uri, "avatar")) Toast.makeText(context, "Не удалось загрузить картинку", Toast.LENGTH_SHORT).show()
-        }
-    }
-    val pickBanner = { bannerPicker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) }
-    val pickAvatar = { avatarPicker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) }
-
+    val user = Account.user
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(bottom = 110.dp)) {
-        Box(Modifier.fillMaxWidth().height(220.dp)) {
-            val banner = settings.bannerPath
-            if (banner != null) {
-                AsyncImage(File(banner), "Баннер", contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
-            } else {
-                Box(
-                    Modifier.fillMaxSize().background(Brush.linearGradient(listOf(C.Accent.copy(alpha = 0.35f), C.SurfaceHigh, C.Surface))),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                        Icon(Icons.Filled.Wallpaper, null, tint = C.TextDim, modifier = Modifier.size(28.dp))
-                        Spacer(Modifier.height(6.dp))
-                        Text("Здесь будет твой баннер", color = C.TextDim, fontSize = 13.sp)
-                    }
-                }
+        Box(Modifier.fillMaxWidth().height(210.dp)) {
+            ProfileMediaView(settings.bannerUrl, Modifier.fillMaxSize()) {
+                Box(Modifier.fillMaxSize().background(Brush.linearGradient(listOf(C.Accent.copy(alpha = 0.45f), C.SurfaceHigh, Color(0xFF1B1530)))))
             }
-            Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0f to Color(0x550E0E11), 0.4f to Color.Transparent, 1f to C.Bg)))
+            Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0f to Color(0x550E0E11), 0.45f to Color.Transparent, 1f to C.Bg)))
             Row(
                 Modifier.align(Alignment.TopEnd).statusBarsPadding().padding(12.dp),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                if (banner != null) {
-                    IconCircleButton(Icons.Filled.Delete, "Убрать баннер", { settings.removeImage("banner") }, background = C.Scrim, size = 40.dp)
+                Box {
+                    IconCircleButton(Icons.Filled.Group, "Друзья", onFriends, background = C.Scrim, size = 40.dp)
+                    val incoming = Social.incoming.size
+                    if (incoming > 0) {
+                        Text(
+                            "$incoming", color = Color.White, fontSize = 10.sp, fontWeight = FontWeight.Bold,
+                            modifier = Modifier.align(Alignment.TopEnd).clip(CircleShape).background(C.Accent).padding(horizontal = 5.dp, vertical = 1.dp),
+                        )
+                    }
                 }
                 Row(
-                    Modifier
-                        .height(40.dp)
-                        .clip(RoundedCornerShape(50))
-                        .background(C.Scrim)
-                        .clickable(onClick = pickBanner)
-                        .padding(horizontal = 14.dp),
+                    Modifier.height(40.dp).clip(RoundedCornerShape(50)).background(C.Scrim).clickable(onClick = onShop).padding(start = 6.dp, end = 14.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Icon(Icons.Filled.Wallpaper, null, tint = C.Text, modifier = Modifier.size(18.dp))
-                    Spacer(Modifier.width(8.dp))
-                    Text(if (banner == null) "Загрузить баннер" else "Сменить баннер", color = C.Text, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                    RaccoonCoin(28.dp)
+                    Spacer(Modifier.width(6.dp))
+                    Text("Лавка", color = C.Text, fontSize = 13.sp, fontWeight = FontWeight.Bold)
                 }
             }
         }
 
-        Column(Modifier.fillMaxWidth().offset(y = (-56).dp), horizontalAlignment = Alignment.CenterHorizontally) {
-            Box {
-                UserAvatar(settings.avatarPath, 112.dp, Modifier.clickable(onClick = pickAvatar))
-                Box(
-                    Modifier
-                        .align(Alignment.BottomEnd)
-                        .size(34.dp)
-                        .clip(CircleShape)
-                        .background(C.Accent)
-                        .border(3.dp, C.Bg, CircleShape)
-                        .clickable(onClick = pickAvatar),
-                    contentAlignment = Alignment.Center,
-                ) { Icon(Icons.Filled.PhotoCamera, "Сменить аватар", tint = Color.White, modifier = Modifier.size(16.dp)) }
-            }
-            Spacer(Modifier.height(12.dp))
-            Game.prefix(Game.activePrefix)?.let { p ->
-                PrefixChip(p, Modifier.clickable(onClick = onShop), fontSize = 13.sp)
+        Column(Modifier.fillMaxWidth().offset(y = (-58).dp), horizontalAlignment = Alignment.CenterHorizontally) {
+            UserAvatar(settings.avatarUrl, 118.dp)
+            Spacer(Modifier.height(10.dp))
+            Game.title()?.let { t ->
+                TitleChip(t, Modifier.clickable(onClick = onShop), fontSize = 13.sp)
                 Spacer(Modifier.height(6.dp))
             }
-            Text(settings.nickname, color = C.Text, fontSize = 24.sp, fontWeight = FontWeight.ExtraBold)
-            if (Account.user != null && Account.badge != null) {
+            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(horizontal = 24.dp)) {
+                Text(
+                    user?.nickname ?: settings.nickname, color = C.Text, fontSize = 24.sp, fontWeight = FontWeight.ExtraBold,
+                    maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false),
+                )
+                Spacer(Modifier.width(8.dp))
+                LevelBadge(Game.level, onClick = onLevels)
+            }
+            val handle = listOfNotNull(user?.username?.let { "@$it" }, Account.publicId?.let { "ID $it" }).joinToString(" · ")
+            if (handle.isNotEmpty()) {
+                Text(
+                    handle, color = C.TextMuted, fontSize = 13.sp,
+                    modifier = Modifier.padding(top = 2.dp).clip(RoundedCornerShape(8.dp)).clickable {
+                        val clip = context.getSystemService(android.content.Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
+                        clip.setPrimaryClip(android.content.ClipData.newPlainText("Animedroch", Account.publicId?.toString() ?: user?.username.orEmpty()))
+                        Toast.makeText(context, "ID скопирован — отправь его другу", Toast.LENGTH_SHORT).show()
+                    }.padding(horizontal = 6.dp, vertical = 2.dp),
+                )
+            }
+            if (Account.badge != null) {
                 Spacer(Modifier.height(6.dp))
                 AccountBadge(Account.badge)
-                Spacer(Modifier.height(4.dp))
             }
             if (settings.bio.isNotBlank()) {
+                Spacer(Modifier.height(4.dp))
                 Text(settings.bio, color = C.TextDim, fontSize = 14.sp, textAlign = TextAlign.Center, modifier = Modifier.padding(horizontal = 32.dp))
             }
-            Spacer(Modifier.height(14.dp))
-            SecondaryButton("Редактировать профиль", Icons.Filled.Edit, onClick = { editing = true })
-        }
-
-        Column(Modifier.offset(y = (-36).dp).padding(horizontal = 16.dp)) {
-            LevelCard(onShop = onShop, onAchievements = onAchievements)
             Spacer(Modifier.height(12.dp))
-            ProfileStats(library, progress)
-            if (Account.user == null) {
-                Spacer(Modifier.height(12.dp))
-                Row(
-                    Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(C.Surface).clickable(onClick = onAccount).padding(14.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    MenuIcon(Icons.AutoMirrored.Filled.Login)
-                    Spacer(Modifier.width(14.dp))
-                    Column(Modifier.weight(1f)) {
-                        Text("Войти или создать аккаунт", color = C.Text, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
-                        Text("Списки и прогресс сохранятся и перенесутся на другие телефоны", color = C.TextMuted, fontSize = 12.sp)
+            // Компактно: опыт до следующего уровня и монетки. Нажатие — уровни и награды.
+            Row(
+                Modifier.padding(horizontal = 16.dp).fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(C.Surface)
+                    .clickable(onClick = onLevels).padding(horizontal = 14.dp, vertical = 10.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Column(Modifier.weight(1f)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text("Ур. ${Game.level} · ${Game.rank()}", color = C.Text, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                        Spacer(Modifier.weight(1f))
+                        Text("${Game.levelXp}/${Game.xpToNext(Game.level)} XP", color = C.TextMuted, fontSize = 11.sp)
                     }
-                    Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null, tint = C.TextMuted)
+                    Spacer(Modifier.height(6.dp))
+                    XpBar(Modifier.fillMaxWidth())
+                }
+                Spacer(Modifier.width(14.dp))
+                CoinAmount(Game.coins, fontSize = 15.sp)
+                if (Game.dailyAvailable) {
+                    Spacer(Modifier.width(8.dp))
+                    Icon(Icons.Filled.CardGiftcard, "Награда дня", tint = CoinGold, modifier = Modifier.size(22.dp))
                 }
             }
+            Spacer(Modifier.height(10.dp))
+            Row(Modifier.padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                SecondaryButton("Друзья ${Social.accepted.size}", Icons.Filled.Group, onClick = onFriends, modifier = Modifier.weight(1f))
+                SecondaryButton(
+                    "${Game.unlockedCount}/${Game.ACHIEVEMENTS.size}", Icons.Filled.EmojiEvents,
+                    onClick = onAchievements, modifier = Modifier.weight(1f), iconTint = CoinGold,
+                )
+            }
+            Spacer(Modifier.height(8.dp))
+            PrimaryButton("Редактировать профиль", Icons.Filled.Edit, onClick = onEdit, modifier = Modifier.padding(horizontal = 16.dp).fillMaxWidth())
+        }
+
+        Column(Modifier.offset(y = (-40).dp).padding(horizontal = 16.dp)) {
+            ProfileStats(library, progress)
             Spacer(Modifier.height(24.dp))
             Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) { AppLogo(emblem = 32.dp, textSize = 17.sp) }
         }
     }
+}
 
-    if (editing) {
-        // С аккаунтом никнейм меняется отдельно (он уникален и проверяется на сервере).
-        val withAccount = Account.loggedIn
-        EditProfileDialog(settings.nickname, settings.bio, nameEditable = !withAccount, onDismiss = { editing = false }) { n, b ->
-            settings.updateProfile(if (withAccount) settings.nickname else n, b)
-            editing = false
-        }
+/** Без аккаунта: только приглашение войти (статистики, уровней и аватарки нет). */
+@Composable
+private fun LoggedOutProfile(onAccount: () -> Unit) {
+    Column(
+        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).statusBarsPadding().padding(horizontal = 24.dp).padding(bottom = 110.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Spacer(Modifier.height(56.dp))
+        RaccoonEmblem(110.dp)
+        Spacer(Modifier.height(20.dp))
+        Text("Профиль", color = C.Text, fontSize = 26.sp, fontWeight = FontWeight.ExtraBold)
+        Spacer(Modifier.height(8.dp))
+        Text(
+            "Войди в аккаунт, чтобы смотреть аниме, ставить аватарку и баннер, получать уровни, монетки, титулы и достижения, добавлять друзей.",
+            color = C.TextDim, fontSize = 14.sp, textAlign = TextAlign.Center,
+        )
+        Spacer(Modifier.height(22.dp))
+        PrimaryButton("Войти или создать аккаунт", Icons.AutoMirrored.Filled.Login, onClick = onAccount, modifier = Modifier.fillMaxWidth())
+        Spacer(Modifier.height(28.dp))
+        AppLogo(emblem = 32.dp, textSize = 17.sp)
     }
 }
 
@@ -246,44 +265,11 @@ internal fun MenuRow(icon: ImageVector, title: String, value: String?, onClick: 
     }
 }
 
-@Composable
-private fun EditProfileDialog(name: String, bio: String, nameEditable: Boolean, onDismiss: () -> Unit, onSave: (String, String) -> Unit) {
-    var n by remember { mutableStateOf(name) }
-    var b by remember { mutableStateOf(bio) }
-    val colors = OutlinedTextFieldDefaults.colors(
-        focusedBorderColor = C.Accent,
-        unfocusedBorderColor = C.Stroke,
-        focusedLabelColor = C.Accent,
-        cursorColor = C.Accent,
-        focusedTextColor = C.Text,
-        unfocusedTextColor = C.Text,
-    )
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        containerColor = C.Surface,
-        title = { Text("Профиль", color = C.Text, fontWeight = FontWeight.Bold) },
-        text = {
-            Column {
-                if (nameEditable) {
-                    OutlinedTextField(n, { n = it.take(30) }, label = { Text("Имя") }, singleLine = true, colors = colors)
-                    Spacer(Modifier.height(10.dp))
-                } else {
-                    Text("Никнейм меняется в разделе «Аккаунт»", color = C.TextMuted, fontSize = 12.sp)
-                    Spacer(Modifier.height(10.dp))
-                }
-                OutlinedTextField(b, { b = it.take(80) }, label = { Text("Статус") }, colors = colors)
-            }
-        },
-        confirmButton = { TextButton(onClick = { onSave(n, b) }) { Text("Сохранить", color = C.Accent, fontWeight = FontWeight.Bold) } },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Отмена", color = C.TextDim) } },
-    )
-}
-
 /** Статистика: списки, просмотренные серии и время просмотра. */
 @Composable
 private fun ProfileStats(library: Library, progress: WatchProgress) {
     val watchedEpisodes = progress.items.values.count { it.watched }
-    val hours = progress.items.values.sumOf { it.positionSec.toLong() } / 3600.0
+    val hours = Game.watchSeconds / 3600.0
     Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(C.Surface).padding(vertical = 14.dp)) {
         Row(Modifier.fillMaxWidth()) {
             StatCell("${library.count(ListStatus.WATCHING)}", "Смотрю", Modifier.weight(1f))

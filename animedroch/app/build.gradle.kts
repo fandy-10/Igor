@@ -12,8 +12,8 @@ android {
         applicationId = "com.animedroch.app"
         minSdk = 24
         targetSdk = 35
-        versionCode = 16
-        versionName = "5.2"
+        versionCode = 17
+        versionName = "5.3"
 
         // Сервер аккаунтов (Supabase). Значения берутся из секретов GitHub Actions
         // SUPABASE_URL и SUPABASE_ANON_KEY, если они заданы, иначе — из gradle.properties.
@@ -59,6 +59,8 @@ dependencies {
     implementation("androidx.lifecycle:lifecycle-runtime-ktx:2.8.7")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.9.0")
     implementation("io.coil-kt:coil-compose:2.7.0")
+    implementation("io.coil-kt:coil-gif:2.7.0")
+    implementation("io.coil-kt:coil-video:2.7.0")
 
     // Плеер для прямых ссылок (MP4/HLS) на собственные или лицензированные видео.
     val media3 = "1.4.1"

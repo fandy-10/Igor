@@ -59,7 +59,7 @@ import kotlinx.coroutines.launch
 fun AccountScreen(onClose: () -> Unit) {
     val scope = rememberCoroutineScope()
     var register by rememberSaveable { mutableStateOf(false) }
-    var nickname by rememberSaveable { mutableStateOf("") }
+    var username by rememberSaveable { mutableStateOf("") }
     var email by rememberSaveable { mutableStateOf("") }
     var password by remember { mutableStateOf("") }
     var password2 by remember { mutableStateOf("") }
@@ -70,9 +70,14 @@ fun AccountScreen(onClose: () -> Unit) {
 
     BackHandler(enabled = !busy) { onClose() }
 
-    // Вход через Google завершается в MainActivity (возврат из браузера) — закрываем экран.
+    // Вход через Google завершается в MainActivity (возврат из браузера) — закрываем экран,
+    // когда вошли в новый аккаунт (при «Добавить аккаунт» текущий уже есть).
     val context = androidx.compose.ui.platform.LocalContext.current
-    androidx.compose.runtime.LaunchedEffect(Account.user) { if (Account.user != null) onClose() }
+    val startId = remember { Account.user?.id }
+    androidx.compose.runtime.LaunchedEffect(Account.user?.id) {
+        val id = Account.user?.id
+        if (id != null && id != startId) onClose()
+    }
 
     fun google() {
         if (busy) return
@@ -80,6 +85,8 @@ fun AccountScreen(onClose: () -> Unit) {
         info = null
         try {
             val url = Account.googleSignInUrl()
+            // Текущий аккаунт (если добавляем ещё один) — сначала сохраняем его данные.
+            if (Account.loggedIn) scope.launch { runCatching { CloudSync.pushNow() } }
             context.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(url)))
         } catch (e: Account.AuthException) {
             error = e.message
@@ -90,8 +97,14 @@ fun AccountScreen(onClose: () -> Unit) {
 
     fun validate(): String? {
         val mail = email.trim()
-        if (register) Account.nicknameProblem(nickname)?.let { return it }
-        if (!android.util.Patterns.EMAIL_ADDRESS.matcher(mail).matches()) return "Введите корректную почту"
+        if (register) {
+            Account.usernameProblem(username)?.let { return it }
+            if (!android.util.Patterns.EMAIL_ADDRESS.matcher(mail).matches()) return "Введите корректную почту"
+        } else if ('@' in mail) {
+            if (!android.util.Patterns.EMAIL_ADDRESS.matcher(mail).matches()) return "Введите корректную почту"
+        } else {
+            Account.usernameProblem(mail)?.let { return "Введите почту или юзернейм" }
+        }
         if (password.length < 6) return "Пароль — минимум 6 символов"
         if (register && password != password2) return "Пароли не совпадают"
         return null
@@ -105,10 +118,12 @@ fun AccountScreen(onClose: () -> Unit) {
         busy = true
         scope.launch {
             try {
+                val previous = Account.user?.id
+                if (previous != null) runCatching { CloudSync.pushNow() }
                 if (register) {
-                    when (val r = Account.signUp(email, password, nickname)) {
+                    when (val r = Account.signUp(email, username, password)) {
                         Account.SignUpResult.LoggedIn -> {
-                            CloudSync.syncNow()
+                            CloudSync.afterLogin(previous)
                             onClose()
                         }
                         is Account.SignUpResult.ConfirmEmail -> {
@@ -119,7 +134,7 @@ fun AccountScreen(onClose: () -> Unit) {
                     }
                 } else {
                     Account.signIn(email, password)
-                    CloudSync.syncNow()
+                    CloudSync.afterLogin(previous)
                     onClose()
                 }
             } catch (e: kotlinx.coroutines.CancellationException) {
@@ -171,7 +186,8 @@ fun AccountScreen(onClose: () -> Unit) {
                 modifier = Modifier.fillMaxWidth(), textAlign = TextAlign.Center,
             )
             Text(
-                "Списки, прогресс просмотра и профиль сохраняются в аккаунте и доступны на любом телефоне",
+                if (Account.loggedIn) "Добавь ещё один аккаунт — переключаться можно в «Меню»"
+                else "Аккаунт нужен, чтобы смотреть аниме, получать уровни, монетки и титулы, добавлять друзей",
                 color = C.TextDim, fontSize = 13.sp, textAlign = TextAlign.Center,
                 modifier = Modifier.fillMaxWidth().padding(top = 6.dp, start = 8.dp, end = 8.dp),
             )
@@ -210,10 +226,11 @@ fun AccountScreen(onClose: () -> Unit) {
 
             if (register) {
                 OutlinedTextField(
-                    nickname, { nickname = it.trim().take(Account.NICK_MAX) },
-                    label = { Text("Никнейм") }, singleLine = true, colors = fieldColors,
+                    username, { username = it.trim().take(Account.USER_MAX) },
+                    label = { Text("Юзернейм") }, singleLine = true, colors = fieldColors,
+                    prefix = { Text("@", color = C.TextMuted) },
                     supportingText = {
-                        Text("От ${Account.NICK_MIN} символов: буквы, цифры, _ . -  Никнейм уникален", color = C.TextMuted, fontSize = 11.sp)
+                        Text("Логин для входа и поиска друзей: от ${Account.USER_MIN} символов, латиница, цифры, _ и .  Ник выдадим случайный — сменишь в профиле", color = C.TextMuted, fontSize = 11.sp)
                     },
                     keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next),
                     modifier = Modifier.fillMaxWidth(),
@@ -222,7 +239,7 @@ fun AccountScreen(onClose: () -> Unit) {
             }
             OutlinedTextField(
                 email, { email = it.trim().take(120) },
-                label = { Text("Почта") }, singleLine = true, colors = fieldColors,
+                label = { Text(if (register) "Почта" else "Почта или юзернейм") }, singleLine = true, colors = fieldColors,
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email, imeAction = ImeAction.Next),
                 modifier = Modifier.fillMaxWidth(),
             )

@@ -24,9 +24,6 @@ class WatchProgress(context: Context) {
     /** Вызывается после каждого изменения (синхронизация с аккаунтом). */
     var onChange: (() -> Unit)? = null
 
-    /** Для уровней: (секунд просмотра с прошлой отметки, серия только что досмотрена). */
-    var onWatch: ((Int, Boolean) -> Unit)? = null
-
     init {
         prefs.getString("items", null)?.let { raw ->
             runCatching {
@@ -53,10 +50,12 @@ class WatchProgress(context: Context) {
         items[key(animeId, ep)] = updated
         save()
         onChange?.invoke()
-        // Опыт только за реальный просмотр: прирост позиции за одну отметку (раз в ~3 с), без перемотки.
-        val delta = if (old != null) (positionSec - old.positionSec).takeIf { it in 1..20 } ?: 0 else 0
-        val completed = old?.watched != true && updated.watched
-        if (delta > 0 || completed) onWatch?.invoke(delta, completed)
+    }
+
+    /** Смена аккаунта / выход. */
+    fun clearAll() {
+        items.clear()
+        save()
     }
 
     /** Последняя открытая серия тайтла. */

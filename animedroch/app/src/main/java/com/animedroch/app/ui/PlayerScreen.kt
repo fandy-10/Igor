@@ -77,7 +77,9 @@ import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.ui.PlayerView
+import com.animedroch.app.data.Game
 import com.animedroch.app.data.PipController
+import com.animedroch.app.data.WatchSession
 import com.animedroch.app.data.StreamQuality
 import com.animedroch.app.data.Anime
 import com.animedroch.app.data.Episode
@@ -143,6 +145,7 @@ fun PlayerScreen(
         }
     }
     BackHandler { if (fullscreen) fullscreen = false else onClose() }
+    LaunchedEffect(Unit) { WatchSession.reset() }
 
     val ep = current
     val trailer = request.trailerId
@@ -223,6 +226,16 @@ fun PlayerScreen(
                             quality = q
                             StreamQuality.preferred = q
                         },
+                        voices = Episodes.all(anime.id).map { it.source },
+                        voice = source?.source,
+                        onVoice = { name ->
+                            Episodes.select(anime.id, name)
+                            Episodes.get(anime.id)?.let { src ->
+                                (src.episodes.firstOrNull { it.number == current?.number } ?: src.episodes.firstOrNull())?.let(::select)
+                            }
+                        },
+                        onWatchTime = { sec -> Game.addWatchTime(sec) },
+                        onFinished = { real, dur -> le?.let { e -> Game.onEpisodeFinished("${anime.id}:${e.number}", real, dur) } },
                         onPrev = { prev() },
                         onNext = { next() },
                         onProgress = { p, d -> onProgress(p, d, -1) },

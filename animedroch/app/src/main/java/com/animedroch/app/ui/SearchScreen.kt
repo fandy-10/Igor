@@ -48,30 +48,43 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.animedroch.app.data.Anime
 import com.animedroch.app.data.Catalog
-import com.animedroch.app.data.OnlineCatalog
+import com.animedroch.app.data.SearchHistory
+import com.animedroch.app.data.SmartSearch
 import com.animedroch.app.data.Library
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
-class SearchState(private val scope: CoroutineScope) {
-    var query by mutableStateOf("")
+/** Состояние поиска. [key] — под каким именем сохранять введённый текст между запусками. */
+class SearchState(private val scope: CoroutineScope, private val key: String) {
+    var query by mutableStateOf(SearchHistory.savedQuery(key))
     var genre by mutableStateOf<String?>(null)
     var online by mutableStateOf<List<Anime>>(emptyList())
     var onlineLoading by mutableStateOf(false)
     var onlineFailed by mutableStateOf(false)
     private var job: Job? = null
 
+    init {
+        if (query.isNotBlank()) searchOnline()
+    }
+
     fun onQueryChange(value: String) {
         query = value
+        SearchHistory.saveQuery(key, value)
         if (value.isNotBlank()) genre = null
         searchOnline(debounce = 700)
+    }
+
+    /** Запомнить запрос в «Недавних» (поиск с клавиатуры или открытие результата). */
+    fun commit() {
+        SearchHistory.add(query)
     }
 
     fun pickGenre(g: String?) {
         genre = g
         query = ""
+        SearchHistory.saveQuery(key, "")
         online = emptyList()
         job?.cancel()
     }
@@ -90,7 +103,7 @@ class SearchState(private val scope: CoroutineScope) {
             onlineFailed = false
             try {
                 val localIds = Catalog.search(q).map { it.id }.toSet()
-                online = OnlineCatalog.search(q).filter { it.id !in localIds }
+                online = SmartSearch.online(q).filter { it.id !in localIds }
             } catch (e: kotlinx.coroutines.CancellationException) {
                 throw e
             } catch (e: Exception) {
@@ -106,6 +119,10 @@ private val popularQueries = listOf("Наруто", "Ван-Пис", "Фрире
 
 @Composable
 fun SearchScreen(state: SearchState, library: Library, onOpen: (Anime) -> Unit, onBack: (() -> Unit)? = null) {
+    val openResult: (Anime) -> Unit = { a ->
+        state.commit()
+        onOpen(a)
+    }
     val local = when {
         state.query.isNotBlank() -> Catalog.search(state.query)
         state.genre != null -> Catalog.byGenre(state.genre!!)
@@ -133,13 +150,34 @@ fun SearchScreen(state: SearchState, library: Library, onOpen: (Anime) -> Unit, 
         }
 
         if (idle) {
+            if (SearchHistory.recent.isNotEmpty()) {
+                item {
+                    Column {
+                        Spacer(Modifier.height(6.dp))
+                        SectionHeader("Недавние", action = "Очистить", onAction = { SearchHistory.clear() })
+                        Spacer(Modifier.height(4.dp))
+                    }
+                }
+                items(SearchHistory.recent.toList(), key = { "r$it" }) { q ->
+                    Row(
+                        Modifier.padding(horizontal = 16.dp).fillMaxWidth().clip(RoundedCornerShape(12.dp))
+                            .clickable { state.onQueryChange(q); state.commit() }.padding(horizontal = 8.dp, vertical = 10.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Icon(Icons.Filled.History, null, tint = C.TextMuted, modifier = Modifier.size(20.dp))
+                        Spacer(Modifier.width(12.dp))
+                        Text(q, color = C.Text, fontSize = 15.sp, maxLines = 1, modifier = Modifier.weight(1f))
+                        IconCircleButton(Icons.Filled.Close, "Убрать", { SearchHistory.remove(q) }, background = C.Bg, size = 30.dp, tint = C.TextMuted)
+                    }
+                }
+            }
             item {
                 Column {
                     Spacer(Modifier.height(6.dp))
                     SectionHeader("Часто ищут")
                     Spacer(Modifier.height(10.dp))
                     LazyRow(contentPadding = PaddingValues(horizontal = 20.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        items(popularQueries) { q -> Chip(q, false, { state.onQueryChange(q) }, icon = Icons.Filled.History) }
+                        items(popularQueries) { q -> Chip(q, false, { state.onQueryChange(q) }, icon = Icons.Filled.Search) }
                     }
                     Spacer(Modifier.height(18.dp))
                     SectionHeader("Жанры")
@@ -148,18 +186,18 @@ fun SearchScreen(state: SearchState, library: Library, onOpen: (Anime) -> Unit, 
             items(Catalog.genres) { g -> GenreRow(g) { state.pickGenre(g) } }
         } else {
             item {
-                SectionHeader(state.genre ?: "В приложении", action = "${local.size}")
+                SectionHeader(state.genre ?: "Найдено", action = "${local.size}")
             }
             if (local.isEmpty()) {
                 item {
-                    Text("Во встроенном каталоге не нашлось", color = C.TextMuted, fontSize = 13.sp, modifier = Modifier.padding(horizontal = 20.dp))
+                    Text("В подборке приложения нет — смотри результаты ниже", color = C.TextMuted, fontSize = 13.sp, modifier = Modifier.padding(horizontal = 20.dp))
                 }
             }
             items(local, key = { "l${it.id}" }) { a ->
                 val e = library.entry(a.id)
-                WideAnimeCard(a, onClick = { onOpen(a) }, modifier = Modifier.padding(horizontal = 16.dp), status = e?.status, favorite = e?.favorite ?: false)
+                WideAnimeCard(a, onClick = { openResult(a) }, modifier = Modifier.padding(horizontal = 16.dp), status = e?.status, favorite = e?.favorite ?: false)
             }
-            if (state.query.isNotBlank()) onlineResults(state, onOpen)
+            if (state.query.isNotBlank()) onlineResults(state, openResult)
         }
     }
 }
@@ -189,7 +227,7 @@ fun SearchField(state: SearchState, placeholder: String = "Название по
                 textStyle = TextStyle(color = C.Text, fontSize = 16.sp),
                 cursorBrush = SolidColor(C.Accent),
                 keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-                keyboardActions = KeyboardActions(onSearch = { focus.clearFocus(); state.searchOnline() }),
+                keyboardActions = KeyboardActions(onSearch = { focus.clearFocus(); state.commit(); state.searchOnline() }),
                 modifier = Modifier.fillMaxWidth(),
             )
         }
@@ -201,7 +239,7 @@ fun SearchField(state: SearchState, placeholder: String = "Название по
 
 /** Результаты онлайн-поиска Shikimori (сеткой по 3). */
 fun androidx.compose.foundation.lazy.LazyListScope.onlineResults(state: SearchState, onOpen: (Anime) -> Unit) {
-                item { Column { Spacer(Modifier.height(10.dp)); SectionHeader("В базе Shikimori") } }
+                item { Spacer(Modifier.height(10.dp)) }
                 when {
                     state.onlineLoading -> item {
                         Row(Modifier.padding(horizontal = 20.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {

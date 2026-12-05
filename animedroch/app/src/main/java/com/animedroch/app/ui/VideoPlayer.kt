@@ -48,7 +48,9 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.List
+import androidx.compose.material.icons.filled.Bedtime
 import androidx.compose.material.icons.filled.BrightnessMedium
+import androidx.compose.material.icons.filled.Mic
 import androidx.compose.material.icons.filled.FastForward
 import androidx.compose.material.icons.filled.FastRewind
 import androidx.compose.material.icons.filled.Forward10
@@ -117,6 +119,7 @@ import com.animedroch.app.data.NetworkMonitor
 import com.animedroch.app.data.PipController
 import com.animedroch.app.data.PlayerSettings
 import com.animedroch.app.data.SleepTimer
+import com.animedroch.app.data.WatchSession
 import kotlinx.coroutines.delay
 import kotlin.math.abs
 import kotlin.math.roundToInt
@@ -160,6 +163,11 @@ fun AnimedrochVideoPlayer(
     currentEpisode: Int?,
     onEpisode: (Int) -> Unit,
     onQuality: (Int) -> Unit,
+    voices: List<String>,
+    voice: String?,
+    onVoice: (String) -> Unit,
+    onWatchTime: (Int) -> Unit,
+    onFinished: (Int, Int) -> Unit,
     onPrev: () -> Unit,
     onNext: () -> Unit,
     onProgress: (Int, Int) -> Unit,
@@ -173,6 +181,11 @@ fun AnimedrochVideoPlayer(
     val errorCb by rememberUpdatedState(onError)
     val nextCb by rememberUpdatedState(onNext)
     val hasNextNow by rememberUpdatedState(hasNext)
+    val watchCb by rememberUpdatedState(onWatchTime)
+    val finishedCb by rememberUpdatedState(onFinished)
+    // Реальное время просмотра этой серии (мс) и ещё не отправленный остаток для опыта.
+    val watch = remember(url) { longArrayOf(0L, 0L) }
+    var finishedReported by remember(url) { mutableStateOf(false) }
 
     val player = remember(url) {
         ExoPlayer.Builder(context)
@@ -302,6 +315,8 @@ fun AnimedrochVideoPlayer(
         lifecycle?.addObserver(observer)
         onDispose {
             reportProgress()
+            if (watch[1] >= 1000L) watchCb((watch[1] / 1000L).toInt())
+            watch[1] = 0L
             lifecycle?.removeObserver(observer)
             if (PipController.enter != null) PipController.enter = null
             PipController.videoPlaying = false
@@ -320,9 +335,27 @@ fun AnimedrochVideoPlayer(
     // Позиция, буфер, длительность; прогресс сохраняем раз в 3 секунды; автопропуск опенинга; таймер сна.
     LaunchedEffect(player) {
         var ticks = 0
+        var lastTick = android.os.SystemClock.elapsedRealtime()
         while (true) {
+            // Опыт — только за реальное время воспроизведения (перемотка не считается).
+            val nowTick = android.os.SystemClock.elapsedRealtime()
+            val dt = (nowTick - lastTick).coerceIn(0L, 2_000L)
+            lastTick = nowTick
+            if (player.isPlaying && !scrubbing) {
+                watch[0] += dt
+                watch[1] += dt
+                WatchSession.add(dt)
+                if (watch[1] >= 10_000L) {
+                    watchCb((watch[1] / 1000L).toInt())
+                    watch[1] %= 1000L
+                }
+            }
             if (!scrubbing) position = player.currentPosition
             duration = player.duration.takeIf { it > 0 } ?: 0L
+            if (!finishedReported && duration > 0 && position >= duration * 9 / 10) {
+                finishedReported = true
+                finishedCb((watch[0] / 1000L).toInt(), (duration / 1000L).toInt())
+            }
             buffered = player.bufferedPosition
             val sec = (position / 1000).toInt()
             if (openingSec != null && PlayerSettings.autoSkipOpening && !openingSkipped &&
@@ -579,8 +612,9 @@ fun AnimedrochVideoPlayer(
                             )
                         }
                     }
+                    WatchTimerPill { settingsOpen = true }
+                    if (voices.size > 1) PlayerIcon(Icons.Filled.Mic, "Озвучка", { settingsOpen = true })
                     if (episodeNumbers.size > 1) PlayerIcon(Icons.AutoMirrored.Filled.List, "Серии", { episodesOpen = true })
-                    if (SleepTimer.active) PlayerIcon(Icons.Filled.Timer, "Таймер сна", { settingsOpen = true }, tint = C.Accent)
                     SpeedPill(PlayerSettings.speed) {
                         val i = PlayerSettings.SPEEDS.indexOf(PlayerSettings.speed)
                         PlayerSettings.updateSpeed(PlayerSettings.SPEEDS[(i + 1).mod(PlayerSettings.SPEEDS.size)])
@@ -824,6 +858,13 @@ fun AnimedrochVideoPlayer(
             containerColor = C.Surface,
         ) {
             PlayerSettingsSheet(
+                voices = voices,
+                voice = voice,
+                onVoice = { v ->
+                    reportProgress()
+                    settingsOpen = false
+                    onVoice(v)
+                },
                 qualities = qualities,
                 quality = quality,
                 onQuality = { q ->
@@ -836,10 +877,17 @@ fun AnimedrochVideoPlayer(
 }
 
 @Composable
-private fun PlayerSettingsSheet(qualities: List<Int>, quality: Int?, onQuality: (Int) -> Unit) {
+private fun PlayerSettingsSheet(voices: List<String>, voice: String?, onVoice: (String) -> Unit, qualities: List<Int>, quality: Int?, onQuality: (Int) -> Unit) {
     Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp).padding(bottom = 24.dp).navigationBarsPadding()) {
         Text("Настройки плеера", color = C.Text, fontSize = 19.sp, fontWeight = FontWeight.Bold)
         Spacer(Modifier.height(16.dp))
+
+        if (voices.size > 1) {
+            SheetLabel(Icons.Filled.Mic, "Озвучка")
+            ChipRow {
+                voices.forEach { v -> SelectChip(v, selected = v == voice) { if (v != voice) onVoice(v) } }
+            }
+        }
 
         SheetLabel(Icons.Filled.Speed, "Скорость")
         ChipRow {
@@ -862,13 +910,42 @@ private fun PlayerSettingsSheet(qualities: List<Int>, quality: Int?, onQuality: 
         SheetLabel(Icons.Filled.Timer, "Таймер сна" + sleepLeft())
         ChipRow {
             SelectChip("Выкл", selected = !SleepTimer.active) { SleepTimer.clear() }
-            listOf(15, 30, 45, 60).forEach { m -> SelectChip("$m мин", selected = false) { SleepTimer.setMinutes(m) } }
+            listOf(10, 15, 20, 30, 45, 60, 90).forEach { m -> SelectChip("$m мин", selected = false) { SleepTimer.setMinutes(m) } }
             SelectChip("Конец серии", selected = SleepTimer.endOfEpisode) { SleepTimer.setEndOfEpisode() }
         }
         Spacer(Modifier.height(10.dp))
         SettingSwitchRow("Следующая серия автоматически", PlayerSettings.autoNext) { PlayerSettings.updateAutoNext(it) }
         SettingSwitchRow("Пропускать опенинг", PlayerSettings.autoSkipOpening) { PlayerSettings.updateAutoSkipOpening(it) }
         SettingSwitchRow("Пропускать эндинг", PlayerSettings.autoSkipEnding) { PlayerSettings.updateAutoSkipEnding(it) }
+    }
+}
+
+/** Таймер в верхней панели: сколько смотришь сейчас; при таймере сна — сколько осталось. */
+@Composable
+private fun WatchTimerPill(onClick: () -> Unit) {
+    val end = SleepTimer.endAt
+    var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
+    LaunchedEffect(end) {
+        while (end != null) {
+            now = System.currentTimeMillis()
+            delay(1000)
+        }
+    }
+    val sleeping = SleepTimer.active
+    val text = when {
+        end != null -> formatTime((end - now).coerceAtLeast(0L))
+        SleepTimer.endOfEpisode -> "до конца серии"
+        else -> formatTime(WatchSession.ms)
+    }
+    Row(
+        Modifier.padding(horizontal = 4.dp).clip(RoundedCornerShape(50))
+            .background(if (sleeping) C.Accent.copy(alpha = 0.45f) else Color(0x33FFFFFF))
+            .clickable(onClick = onClick).padding(horizontal = 9.dp, vertical = 5.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(if (sleeping) Icons.Filled.Bedtime else Icons.Filled.Timer, if (sleeping) "Таймер сна" else "Время просмотра", tint = Color.White, modifier = Modifier.size(14.dp))
+        Spacer(Modifier.width(4.dp))
+        Text(text, color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Bold)
     }
 }
 

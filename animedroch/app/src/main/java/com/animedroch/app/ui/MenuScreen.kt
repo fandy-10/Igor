@@ -15,7 +15,9 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
@@ -26,6 +28,12 @@ import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.automirrored.filled.Login
 import androidx.compose.material.icons.automirrored.filled.Logout
 import androidx.compose.material.icons.filled.Badge
+import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.Group
+import androidx.compose.material.icons.filled.PersonAdd
+import androidx.compose.material.icons.filled.SwitchAccount
 import androidx.compose.material.icons.filled.CardGiftcard
 import androidx.compose.material.icons.filled.EmojiEvents
 import androidx.compose.material.icons.filled.SkipNext
@@ -47,6 +55,7 @@ import androidx.compose.material.icons.filled.TouchApp
 import androidx.compose.material.icons.filled.VideoLibrary
 import androidx.compose.material.icons.filled.Wallpaper
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
@@ -73,11 +82,13 @@ import com.animedroch.app.data.Catalog
 import com.animedroch.app.data.CloudSync
 import com.animedroch.app.data.Game
 import com.animedroch.app.data.PlayerSettings
+import com.animedroch.app.data.Social
 import com.animedroch.app.data.Settings
 import com.animedroch.app.data.StreamQuality
 import kotlinx.coroutines.launch
 
-/** «Меню» (кнопка по центру нижней панели): аккаунт, плеер, оформление, уведомления, о приложении. */
+/** «Меню» (кнопка по центру нижней панели): прогресс, аккаунты, плеер, оформление, уведомления, о приложении. */
+@OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
 @Composable
 fun MenuScreen(
     settings: Settings,
@@ -85,24 +96,17 @@ fun MenuScreen(
     onEditTabs: () -> Unit,
     onShop: () -> Unit,
     onAchievements: () -> Unit,
+    onLevels: () -> Unit,
+    onFriends: () -> Unit,
+    onEditProfile: () -> Unit,
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var confirmLogout by remember { mutableStateOf(false) }
     var confirmDelete by remember { mutableStateOf(false) }
-    var editNickname by remember { mutableStateOf(false) }
+    var switcher by remember { mutableStateOf(false) }
+    var switching by remember { mutableStateOf(false) }
     var quality by remember { mutableIntStateOf(StreamQuality.preferred) }
-
-    val bannerPicker = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
-        if (uri != null) scope.launch {
-            if (!settings.saveImage(uri, "banner")) Toast.makeText(context, "Не удалось загрузить картинку", Toast.LENGTH_SHORT).show()
-        }
-    }
-    val avatarPicker = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
-        if (uri != null) scope.launch {
-            if (!settings.saveImage(uri, "avatar")) Toast.makeText(context, "Не удалось загрузить картинку", Toast.LENGTH_SHORT).show()
-        }
-    }
 
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).statusBarsPadding().padding(bottom = 110.dp)) {
         ScreenTitle("Меню", "Настройки приложения и аккаунта", Modifier.padding(horizontal = 20.dp, vertical = 12.dp))
@@ -115,23 +119,27 @@ fun MenuScreen(
                 .fillMaxWidth()
                 .clip(RoundedCornerShape(18.dp))
                 .background(C.Surface)
-                .then(if (user == null) Modifier.clickable(onClick = onAccount) else Modifier)
+                .clickable(onClick = if (user == null) onAccount else onEditProfile)
                 .padding(14.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            UserAvatar(settings.avatarPath, 52.dp)
+            if (user == null) RaccoonEmblem(52.dp) else UserAvatar(settings.avatarUrl, 56.dp, playVideo = false)
             Spacer(Modifier.width(14.dp))
             Column(Modifier.weight(1f)) {
                 if (user == null) {
                     Text("Войти или создать аккаунт", color = C.Text, fontSize = 16.sp, fontWeight = FontWeight.Bold)
-                    Text("Синхронизация списков и прогресса", color = C.TextMuted, fontSize = 12.sp)
+                    Text("Нужен, чтобы смотреть аниме и получать награды", color = C.TextMuted, fontSize = 12.sp)
                 } else {
-                    Game.prefix(Game.activePrefix)?.let { p ->
-                        PrefixChip(p, fontSize = 11.sp)
+                    Game.title()?.let { t ->
+                        TitleChip(t, fontSize = 10.sp)
                         Spacer(Modifier.height(4.dp))
                     }
-                    Text(user.nickname ?: settings.nickname, color = C.Text, fontSize = 17.sp, fontWeight = FontWeight.Bold)
-                    Text(user.email, color = C.TextMuted, fontSize = 12.sp, maxLines = 1)
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(user.nickname ?: settings.nickname, color = C.Text, fontSize = 17.sp, fontWeight = FontWeight.Bold, maxLines = 1, modifier = Modifier.weight(1f, fill = false))
+                        Spacer(Modifier.width(6.dp))
+                        LevelBadge(Game.level)
+                    }
+                    Text(user.username?.let { "@$it" } ?: user.email, color = C.TextMuted, fontSize = 12.sp, maxLines = 1)
                     if (Account.badge != null) {
                         Spacer(Modifier.height(6.dp))
                         AccountBadge(Account.badge, fontSize = 12.sp)
@@ -139,31 +147,36 @@ fun MenuScreen(
                 }
             }
             if (user == null) Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null, tint = C.TextMuted)
-            else Column(horizontalAlignment = Alignment.End) {
-                Text("${Game.level} ур.", color = C.Accent, fontSize = 14.sp, fontWeight = FontWeight.ExtraBold)
-                TokenAmount(Game.tokens, fontSize = 13.sp)
-            }
+            else CoinAmount(Game.coins, fontSize = 14.sp)
         }
 
-        MenuGroup("Прогресс") {
-            MenuRow(Icons.Filled.Star, "Уровень ${Game.level} · ${Game.rank()}", "${Game.levelXp}/${Game.xpToNext(Game.level)} XP", onAchievements)
-            MenuDivider()
-            MenuRow(Icons.Filled.Storefront, "Магазин префиксов", formatTokens(Game.tokens) + " ток.", onShop)
-            MenuDivider()
-            MenuRow(Icons.Filled.EmojiEvents, "Достижения", "${Game.achievements.size}/${Game.ACHIEVEMENTS.size}", onAchievements)
-            if (Game.dailyAvailable) {
+        if (user != null) {
+            MenuGroup("Прогресс") {
+                MenuRow(Icons.Filled.Star, "Уровень ${Game.level} · ${Game.rank()}", "${Game.levelXp}/${Game.xpToNext(Game.level)} XP", onLevels)
                 MenuDivider()
-                MenuRow(Icons.Filled.CardGiftcard, "Ежедневная награда", "+${Game.nextDailyReward()}") { Game.claimDaily() }
+                MenuRow(Icons.Filled.Storefront, "Лавка", formatCoins(Game.coins) + " мон.", onShop)
+                MenuDivider()
+                MenuRow(Icons.Filled.EmojiEvents, "Достижения", "${Game.unlockedCount}/${Game.ACHIEVEMENTS.size}", onAchievements)
+                MenuDivider()
+                MenuRow(Icons.Filled.Group, "Друзья", "${Social.accepted.size}" + (Social.incoming.size.takeIf { it > 0 }?.let { " · заявок $it" } ?: ""), onFriends)
+                if (Game.dailyAvailable) {
+                    MenuDivider()
+                    MenuRow(Icons.Filled.CardGiftcard, "Награда дня", "+${Game.nextDailyReward()}") { Game.claimDaily() }
+                }
             }
         }
 
-        if (user == null) {
-            MenuGroup("Аккаунт") {
+        MenuGroup("Аккаунт") {
+            if (user == null) {
                 MenuRow(Icons.AutoMirrored.Filled.Login, "Войти или создать аккаунт", null, onAccount)
-            }
-        } else {
-            MenuGroup("Аккаунт") {
-                MenuRow(Icons.Filled.Badge, "Никнейм", user.nickname ?: "Задать") { editNickname = true }
+                if (Account.accounts.isNotEmpty()) {
+                    MenuDivider()
+                    MenuRow(Icons.Filled.SwitchAccount, "Сохранённые аккаунты", "${Account.accounts.size}") { switcher = true }
+                }
+            } else {
+                MenuRow(Icons.Filled.Edit, "Редактировать профиль", null, onEditProfile)
+                MenuDivider()
+                MenuRow(Icons.Filled.SwitchAccount, "Сменить аккаунт", if (Account.accounts.size > 1) "${Account.accounts.size}" else null) { switcher = true }
                 MenuDivider()
                 val syncText = when {
                     CloudSync.syncing -> "Синхронизация…"
@@ -211,22 +224,6 @@ fun MenuScreen(
 
         MenuGroup("Оформление") {
             MenuRow(Icons.Filled.SwapHoriz, "Порядок кнопок меню", null, onEditTabs)
-            MenuDivider()
-            MenuRow(Icons.Filled.Wallpaper, "Баннер профиля", if (settings.bannerPath == null) "Загрузить" else "Сменить") {
-                bannerPicker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
-            }
-            if (settings.bannerPath != null) {
-                MenuDivider()
-                MenuRow(Icons.Filled.Delete, "Убрать баннер", null) { settings.removeImage("banner") }
-            }
-            MenuDivider()
-            MenuRow(Icons.Filled.PhotoCamera, "Аватар", if (settings.avatarPath == null) "Загрузить" else "Сменить") {
-                avatarPicker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
-            }
-            if (settings.avatarPath != null) {
-                MenuDivider()
-                MenuRow(Icons.Filled.Delete, "Вернуть стандартный аватар", null) { settings.removeImage("avatar") }
-            }
         }
 
         MenuGroup("Уведомления") {
@@ -245,8 +242,54 @@ fun MenuScreen(
         Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) { AppLogo(emblem = 32.dp, textSize = 17.sp) }
     }
 
-    if (editNickname) {
-        NicknameDialog(initial = Account.user?.nickname ?: "", required = false, onDismiss = { editNickname = false })
+    if (switcher) {
+        androidx.compose.material3.ModalBottomSheet(onDismissRequest = { if (!switching) switcher = false }, containerColor = C.Surface) {
+            Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp).padding(bottom = 24.dp).navigationBarsPadding()) {
+                Text("Аккаунты", color = C.Text, fontSize = 19.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(start = 6.dp, bottom = 10.dp))
+                Account.accounts.forEach { a ->
+                    val current = a.id == Account.user?.id
+                    Row(
+                        Modifier.padding(vertical = 3.dp).fillMaxWidth().clip(RoundedCornerShape(14.dp))
+                            .background(if (current) C.SurfaceHigh else C.Bg)
+                            .clickable(enabled = !current && !switching) {
+                                switching = true
+                                scope.launch {
+                                    runCatching { CloudSync.switchAccount(a.id) }
+                                        .onSuccess {
+                                            switcher = false
+                                            Toast.makeText(context, "Аккаунт: ${a.nickname ?: a.username ?: a.email}", Toast.LENGTH_SHORT).show()
+                                        }
+                                        .onFailure { Toast.makeText(context, it.message ?: "Не удалось переключиться", Toast.LENGTH_LONG).show() }
+                                    switching = false
+                                }
+                            }
+                            .padding(12.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        UserAvatar(a.avatarUrl, 44.dp, frame = null, playVideo = false)
+                        Spacer(Modifier.width(12.dp))
+                        Column(Modifier.weight(1f)) {
+                            Text(a.nickname ?: a.username ?: a.email, color = C.Text, fontSize = 15.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+                            Text(a.username?.let { "@$it" } ?: a.email, color = C.TextMuted, fontSize = 12.sp, maxLines = 1)
+                        }
+                        when {
+                            current -> Icon(Icons.Filled.CheckCircle, "Текущий", tint = C.Accent)
+                            else -> IconCircleButton(Icons.Filled.Close, "Убрать с телефона", { Account.removeSaved(a.id) }, background = C.Surface, size = 32.dp, tint = C.TextMuted)
+                        }
+                    }
+                }
+                if (switching) {
+                    Box(Modifier.fillMaxWidth().padding(10.dp), contentAlignment = Alignment.Center) {
+                        CircularProgressIndicator(color = C.Accent, strokeWidth = 3.dp, modifier = Modifier.size(26.dp))
+                    }
+                }
+                Spacer(Modifier.height(8.dp))
+                SecondaryButton("Добавить аккаунт", Icons.Filled.PersonAdd, onClick = {
+                    switcher = false
+                    onAccount()
+                }, modifier = Modifier.fillMaxWidth())
+            }
+        }
     }
 
     if (confirmLogout) {
@@ -254,14 +297,11 @@ fun MenuScreen(
             onDismissRequest = { confirmLogout = false },
             containerColor = C.Surface,
             title = { Text("Выйти из аккаунта?", color = C.Text, fontWeight = FontWeight.Bold) },
-            text = { Text("Списки и прогресс останутся на телефоне и в аккаунте.", color = C.TextDim) },
+            text = { Text("Списки, прогресс и награды сохранятся в аккаунте и вернутся при следующем входе.", color = C.TextDim) },
             confirmButton = {
                 TextButton(onClick = {
                     confirmLogout = false
-                    scope.launch {
-                        CloudSync.reset()
-                        Account.signOut()
-                    }
+                    scope.launch { CloudSync.signOut() }
                 }) { Text("Выйти", color = C.Accent, fontWeight = FontWeight.Bold) }
             },
             dismissButton = { TextButton(onClick = { confirmLogout = false }) { Text("Отмена", color = C.TextDim) } },
@@ -273,13 +313,12 @@ fun MenuScreen(
             onDismissRequest = { confirmDelete = false },
             containerColor = C.Surface,
             title = { Text("Удалить аккаунт?", color = C.Text, fontWeight = FontWeight.Bold) },
-            text = { Text("Аккаунт и сохранённые в нём данные будут удалены с сервера навсегда. На телефоне списки останутся.", color = C.TextDim) },
+            text = { Text("Аккаунт и все его данные (списки, прогресс, уровни, монетки, друзья) будут удалены с сервера навсегда.", color = C.TextDim) },
             confirmButton = {
                 TextButton(onClick = {
                     confirmDelete = false
                     scope.launch {
-                        CloudSync.reset()
-                        runCatching { Account.deleteAccount() }
+                        runCatching { CloudSync.deleteAccount() }
                             .onSuccess { Toast.makeText(context, "Аккаунт удалён", Toast.LENGTH_SHORT).show() }
                             .onFailure { Toast.makeText(context, it.message ?: "Не удалось удалить аккаунт", Toast.LENGTH_LONG).show() }
                     }

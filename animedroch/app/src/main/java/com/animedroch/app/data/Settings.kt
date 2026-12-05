@@ -1,13 +1,10 @@
 package com.animedroch.app.data
 
 import android.content.Context
-import android.net.Uri
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
 import java.io.File
 
 /** Вкладки нижнего меню. Порядок пользователь может менять. */
@@ -26,9 +23,10 @@ class Settings(private val context: Context) {
         private set
     var bio by mutableStateOf(prefs.getString("bio", null) ?: "Смотрю аниме и не стыжусь")
         private set
-    var bannerPath by mutableStateOf(prefs.getString("banner", null)?.takeIf { File(it).exists() })
+    /** Аватарка и баннер аккаунта: адрес файла в хранилище, «preset:…» или null. */
+    var avatarUrl by mutableStateOf(prefs.getString("avatar_url", null))
         private set
-    var avatarPath by mutableStateOf(prefs.getString("avatar", null)?.takeIf { File(it).exists() })
+    var bannerUrl by mutableStateOf(prefs.getString("banner_url", null))
         private set
     var notifications by mutableStateOf(prefs.getBoolean("notifications", true))
         private set
@@ -79,28 +77,26 @@ class Settings(private val context: Context) {
         prefs.edit().putBoolean("notifications", on).apply()
     }
 
-    /** Копирует выбранную картинку во внутреннее хранилище приложения. kind = "banner" или "avatar". */
-    suspend fun saveImage(uri: Uri, kind: String): Boolean {
-        val file = withContext(Dispatchers.IO) {
-            runCatching {
-                val f = File(context.filesDir, "${kind}_${System.currentTimeMillis()}.img")
-                context.contentResolver.openInputStream(uri)!!.use { input ->
-                    f.outputStream().use { input.copyTo(it) }
-                }
-                f
-            }.getOrNull()
-        } ?: return false
-        val old = if (kind == "banner") bannerPath else avatarPath
-        old?.let { runCatching { File(it).delete() } }
-        if (kind == "banner") bannerPath = file.absolutePath else avatarPath = file.absolutePath
-        prefs.edit().putString(kind, file.absolutePath).apply()
-        return true
+    fun applyMedia(avatar: String?, banner: String?) {
+        avatarUrl = avatar
+        bannerUrl = banner
+        prefs.edit().putString("avatar_url", avatar).putString("banner_url", banner).apply()
     }
 
-    fun removeImage(kind: String) {
-        val old = if (kind == "banner") bannerPath else avatarPath
-        old?.let { runCatching { File(it).delete() } }
-        if (kind == "banner") bannerPath = null else avatarPath = null
-        prefs.edit().remove(kind).apply()
+    /** Смена аккаунта / выход: профиль следующего аккаунта придёт с сервера. */
+    fun resetProfile() {
+        nickname = "Отаку"
+        bio = ""
+        avatarUrl = null
+        bannerUrl = null
+        prefs.edit().remove("nickname").remove("bio").remove("avatar_url").remove("banner_url").apply()
+    }
+
+    init {
+        // До 5.3 картинки хранились только на телефоне — убираем старые файлы.
+        listOf("banner", "avatar").forEach { k ->
+            prefs.getString(k, null)?.let { runCatching { File(it).delete() } }
+        }
+        prefs.edit().remove("banner").remove("avatar").apply()
     }
 }

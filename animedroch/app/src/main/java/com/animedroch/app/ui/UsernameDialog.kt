@@ -28,24 +28,24 @@ import com.animedroch.app.data.CloudSync
 import kotlinx.coroutines.launch
 
 /**
- * Выбор никнейма аккаунта: уникальный, от 5 символов. Показывается после входа через Google
- * (и для старых аккаунтов без никнейма) — без никнейма закрыть окно можно только выходом из аккаунта.
+ * Выбор юзернейма (уникальный логин, задаётся один раз). Показывается после входа через Google
+ * и для старых аккаунтов — закрыть окно без юзернейма можно только выходом из аккаунта.
  */
 @Composable
-fun NicknameDialog(initial: String = "", required: Boolean, onDismiss: () -> Unit) {
+fun UsernameDialog(onDismiss: () -> Unit) {
     val scope = rememberCoroutineScope()
-    var name by remember { mutableStateOf(initial) }
+    var name by remember { mutableStateOf("") }
     var error by remember { mutableStateOf<String?>(null) }
     var busy by remember { mutableStateOf(false) }
 
     fun save() {
         if (busy) return
-        error = Account.nicknameProblem(name)
+        error = Account.usernameProblem(name)
         if (error != null) return
         busy = true
         scope.launch {
             try {
-                CloudSync.changeNickname(name)
+                CloudSync.setUsername(name)
                 CloudSync.syncNow()
                 onDismiss()
             } catch (e: kotlinx.coroutines.CancellationException) {
@@ -61,20 +61,22 @@ fun NicknameDialog(initial: String = "", required: Boolean, onDismiss: () -> Uni
     }
 
     AlertDialog(
-        onDismissRequest = { if (!required && !busy) onDismiss() },
-        properties = DialogProperties(dismissOnBackPress = !required, dismissOnClickOutside = !required),
+        onDismissRequest = {},
+        properties = DialogProperties(dismissOnBackPress = false, dismissOnClickOutside = false),
         containerColor = C.Surface,
-        title = { Text(if (required) "Придумайте никнейм" else "Никнейм", color = C.Text, fontWeight = FontWeight.Bold) },
+        title = { Text("Придумайте юзернейм", color = C.Text, fontWeight = FontWeight.Bold) },
         text = {
             Column {
                 Text(
-                    "Никнейм привязан к аккаунту и не может повторяться. От ${Account.NICK_MIN} до ${Account.NICK_MAX} символов: буквы, цифры, _ . -",
+                    "Юзернейм — уникальный логин: по нему тебя найдут друзья и по нему можно входить вместо почты. " +
+                        "От ${Account.USER_MIN} до ${Account.USER_MAX} символов: латинские буквы, цифры, _ и . — потом его не поменять.",
                     color = C.TextDim, fontSize = 13.sp,
                 )
                 Spacer(Modifier.height(12.dp))
                 OutlinedTextField(
-                    name, { name = it.trim().take(Account.NICK_MAX); error = null },
-                    label = { Text("Никнейм") }, singleLine = true,
+                    name, { name = it.trim().take(Account.USER_MAX); error = null },
+                    label = { Text("Юзернейм") }, singleLine = true,
+                    prefix = { Text("@", color = C.TextMuted) },
                     isError = error != null,
                     colors = OutlinedTextFieldDefaults.colors(
                         focusedBorderColor = C.Accent,
@@ -99,13 +101,10 @@ fun NicknameDialog(initial: String = "", required: Boolean, onDismiss: () -> Uni
             TextButton(
                 enabled = !busy,
                 onClick = {
-                    if (required) scope.launch {
-                        CloudSync.reset()
-                        Account.signOut()
-                    }
+                    scope.launch { CloudSync.signOut() }
                     onDismiss()
                 },
-            ) { Text(if (required) "Выйти из аккаунта" else "Отмена", color = C.TextDim) }
+            ) { Text("Выйти из аккаунта", color = C.TextDim) }
         },
     )
 }

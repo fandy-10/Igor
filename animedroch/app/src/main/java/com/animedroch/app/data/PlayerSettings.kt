@@ -3,6 +3,7 @@ package com.animedroch.app.data
 import android.content.Context
 import android.content.SharedPreferences
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 
@@ -111,4 +112,14 @@ object SleepTimer {
         endAt = null
         endOfEpisode = false
     }
+}
+
+/** Сколько времени смотрим в текущем заходе в плеер (таймер в верхней панели). */
+object WatchSession {
+    var ms by mutableLongStateOf(0L)
+        private set
+
+    fun reset() { ms = 0L }
+
+    fun add(delta: Long) { ms += delta }
 }

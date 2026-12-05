@@ -25,7 +25,7 @@ object NetworkMonitor {
         if (cm != null) return
         val manager = context.getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
         cm = manager
-        online = check()
+        update()
         runCatching {
             manager.registerDefaultNetworkCallback(object : ConnectivityManager.NetworkCallback() {
                 override fun onAvailable(network: Network) = update()
@@ -40,9 +40,25 @@ object NetworkMonitor {
         online = check()
     }
 
+    private val confirmOffline = Runnable { if (!check()) online = false }
+
+    /**
+     * Сеть появилась — сразу «онлайн». Пропала — ждём пару секунд: при возврате в приложение
+     * Android ненадолго сообщает «нет сети», и заглушка не должна мигать.
+     */
     private fun update() {
-        main.post { online = check() }
+        main.post {
+            if (check()) {
+                main.removeCallbacks(confirmOffline)
+                online = true
+            } else {
+                main.removeCallbacks(confirmOffline)
+                main.postDelayed(confirmOffline, OFFLINE_GRACE_MS)
+            }
+        }
     }
+
+    private const val OFFLINE_GRACE_MS = 2_500L
 
     private fun check(): Boolean {
         val manager = cm ?: return true

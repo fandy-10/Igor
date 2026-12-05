@@ -14,11 +14,12 @@ import kotlinx.coroutines.sync.withLock
 import org.json.JSONObject
 
 /**
- * Синхронизация «Моих списков», прогресса просмотра и профиля с аккаунтом (таблица user_data).
+ * Синхронизация «Моих списков», прогресса, уровней и профиля с аккаунтом (таблица user_data).
  *
  * При входе и запуске приложения данные сервера сливаются с локальными (побеждает более позднее
  * изменение), затем общий результат отправляется обратно. Изменения на телефоне отправляются
  * с небольшой задержкой, прогресс просмотра — не чаще раза в 30 секунд.
+ * При смене аккаунта и выходе локальные данные очищаются: они принадлежат аккаунту.
  */
 object CloudSync {
     private const val QUICK_MS = 2_000L
@@ -43,16 +44,9 @@ object CloudSync {
     var error by mutableStateOf<String?>(null)
         private set
 
-    /** У аккаунта ещё нет никнейма (вход через Google или старый аккаунт) — нужно его задать. */
-    var needsNickname by mutableStateOf(false)
+    /** У аккаунта ещё нет юзернейма (вход через Google) — нужно его задать. */
+    var needsUsername by mutableStateOf(false)
         private set
-
-    /** Задать / сменить никнейм аккаунта (уникальный, от 5 символов). Бросает Account.AuthException. */
-    suspend fun changeNickname(name: String) {
-        Account.setNickname(name)
-        settings.applyProfile(name.trim(), settings.bio)
-        needsNickname = false
-    }
 
     fun attach(library: Library, progress: WatchProgress, settings: Settings) {
         this.library = library
@@ -64,8 +58,20 @@ object CloudSync {
         }
         settings.onProfileChange = { schedule(QUICK_MS) }
         progress.onChange = { schedule(PROGRESS_MS) }
-        progress.onWatch = { delta, completed -> Game.onWatch(delta, completed) }
         Game.onChange = { schedule(PROGRESS_MS) }
+    }
+
+    /** Задать юзернейм (один раз). Бросает Account.AuthException. */
+    suspend fun setUsername(name: String) {
+        Account.setUsername(name)
+        needsUsername = false
+        Account.user?.nickname?.let { settings.applyProfile(it, settings.bio) }
+    }
+
+    /** Сменить ник (раз в 7 дней). */
+    suspend fun changeNickname(name: String) {
+        Account.setNickname(name)
+        settings.applyProfile(name.trim(), settings.bio)
     }
 
     /** Полная синхронизация: скачать, слить, отправить. */
@@ -82,12 +88,56 @@ object CloudSync {
         scope.launch { runSync(pull = false) }
     }
 
-    fun reset() {
+    /** Отправить всё прямо сейчас и дождаться (перед сменой аккаунта или выходом). */
+    suspend fun pushNow() {
+        pushJob?.cancel()
+        pushJob = null
+        if (Account.loggedIn) runSync(pull = false)
+    }
+
+    /** Вход выполнен. Если до этого был другой аккаунт — его данные убираем с телефона. */
+    fun afterLogin(previousId: String?) {
+        if (previousId != null && previousId != Account.user?.id) clearLocal()
+        Game.refresh()
+        syncNow()
+        scope.launch { Social.refreshFriends() }
+    }
+
+    /** Переключиться на сохранённый аккаунт. */
+    suspend fun switchAccount(id: String) {
+        if (id == Account.user?.id) return
+        pushNow()
+        val previous = Account.user?.id
+        Account.switchTo(id)
+        clearLocal()
+        if (previous == Account.user?.id) return
+        runSync(pull = true)
+        Social.refreshFriends()
+    }
+
+    /** Выход из аккаунта: отправляем изменения, затем убираем данные аккаунта с телефона. */
+    suspend fun signOut() {
+        runCatching { pushNow() }
+        Account.signOut()
+        clearLocal()
+    }
+
+    suspend fun deleteAccount() {
+        Account.deleteAccount()
+        clearLocal()
+    }
+
+    private fun clearLocal() {
         pushJob?.cancel()
         pushJob = null
         lastSync = null
         error = null
-        needsNickname = false
+        needsUsername = false
+        library.clearAll()
+        progress.clearAll()
+        Game.reset()
+        Social.reset()
+        settings.resetProfile()
     }
 
     private fun schedule(delayMs: Long) {
@@ -107,25 +157,41 @@ object CloudSync {
             .apply { timeZone = java.util.TimeZone.getTimeZone("UTC") }
             .format(java.util.Date())
 
+    private fun parseIso(s: String?): Long? {
+        if (s.isNullOrBlank()) return null
+        val clean = s.replace(Regex("\\.\\d+"), "").replace(Regex("([+-]\\d\\d):(\\d\\d)$"), "$1$2").replace("Z", "+0000")
+        return runCatching {
+            java.text.SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ssZ", java.util.Locale.US).parse(clean)?.time
+        }.getOrNull()
+    }
+
     private suspend fun runSync(pull: Boolean) = lock.withLock {
         if (!Account.loggedIn) return@withLock
+        val owner = Account.user?.id
         syncing = true
         try {
             if (pull) {
                 val row = Account.loadUserData()
+                if (owner != Account.user?.id) return@withLock
                 library.mergeJson(row?.optJSONObject("library"))
                 Game.mergeJson(row?.optJSONObject("library")?.optJSONObject("game"))
                 progress.mergeJson(row?.optJSONArray("progress"))
-                // Никнейм — только с сервера: он уникален и задаётся при регистрации или в окне «Никнейм».
-                val name = row?.takeIf { !it.isNull("nickname") }?.optString("nickname")?.trim()?.takeIf { it.isNotEmpty() }
-                val bio = row?.takeIf { !it.isNull("bio") }?.optString("bio") ?: settings.bio
-                Account.updateBadge(row?.takeIf { !it.isNull("badge") }?.optString("badge"))
-                if (name != null && Account.nicknameProblem(name) == null) {
-                    settings.applyProfile(name, bio)
-                    Account.updateNickname(name)
-                    needsNickname = false
-                } else {
-                    needsNickname = true
+                fun str(k: String) = row?.takeIf { !it.isNull(k) }?.optString(k)?.trim()?.takeIf { it.isNotEmpty() }
+                val username = str("username")
+                val nickname = str("nickname")
+                Account.applyBadge(str("badge"))
+                Account.applyPublicId(row?.takeIf { !it.isNull("public_id") }?.optLong("public_id"))
+                Account.applyNicknameChangedAt(parseIso(str("nickname_changed_at")))
+                if (username != null) Account.applyUsername(username)
+                if (nickname != null) Account.applyNickname(nickname)
+                settings.applyProfile(nickname ?: Account.user?.nickname ?: settings.nickname, str("bio") ?: settings.bio)
+                settings.applyMedia(str("avatar_url"), str("banner_url"))
+                Account.updateSavedAvatar(settings.avatarUrl)
+                needsUsername = username == null
+                // У старых аккаунтов и входа через Google ника может не быть — выдаём случайный.
+                if (username != null && nickname == null) {
+                    runCatching { Account.setNickname(Nicknames.random(), initial = true) }
+                    Account.user?.nickname?.let { settings.applyProfile(it, settings.bio) }
                 }
             }
             Account.saveUserData(
@@ -133,6 +199,9 @@ object CloudSync {
                     .put("bio", settings.bio)
                     .put("library", library.exportJson().put("game", Game.exportJson()))
                     .put("progress", progress.exportJson())
+                    .put("level", Game.level)
+                    .put("title", Game.activeTitle ?: JSONObject.NULL)
+                    .put("frame", Game.activeFrame ?: JSONObject.NULL)
                     .put("updated_at", isoNow()),
             )
             lastSync = System.currentTimeMillis()

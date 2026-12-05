@@ -85,6 +85,13 @@ class Library(context: Context) {
         onChange?.invoke()
     }
 
+    /** Смена аккаунта / выход: списки принадлежат аккаунту и придут с сервера. */
+    fun clearAll() {
+        entries.clear()
+        removed.clear()
+        save()
+    }
+
     private fun save() {
         val arr = JSONArray()
         entries.values.forEach { arr.put(toJson(it)) }

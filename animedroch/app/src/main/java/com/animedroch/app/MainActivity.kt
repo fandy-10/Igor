@@ -22,6 +22,9 @@ import com.animedroch.app.data.NetworkMonitor
 import com.animedroch.app.data.PipController
 import com.animedroch.app.data.PlayerSettings
 import com.animedroch.app.data.PosterResolver
+import com.animedroch.app.data.ProfileMedia
+import com.animedroch.app.data.SearchHistory
+import com.animedroch.app.data.Social
 import com.animedroch.app.data.Settings
 import com.animedroch.app.data.StreamQuality
 import com.animedroch.app.data.WatchProgress
@@ -36,31 +39,17 @@ class MainActivity : ComponentActivity() {
             navigationBarStyle = SystemBarStyle.dark(Color.TRANSPARENT),
         )
         super.onCreate(savedInstanceState)
-        Catalog.load(applicationContext)
-        PosterResolver.init(applicationContext)
-        val library = Library(applicationContext)
-        val settings = Settings(applicationContext)
-        Episodes.load(applicationContext)
-        StreamQuality.init(applicationContext)
-        PlayerSettings.init(applicationContext)
-        AniLibria.init(applicationContext)
-        Animevost.init(applicationContext)
-        val progress = WatchProgress(applicationContext)
-        NetworkMonitor.init(applicationContext)
-        Account.init(applicationContext)
-        Game.init(applicationContext, library, progress)
-        CloudSync.attach(library, progress, settings)
-        Game.onLibraryChanged()
-        // Подтягиваем списки и прогресс из аккаунта (если вход выполнен).
-        CloudSync.syncNow()
-        // Подтягиваем свежий список официальных серий из репозитория (без обновления APK).
-        // Серии AniLibria загружаются на странице тайтла (см. AniLibria.load).
-        lifecycleScope.launch { runCatching { Episodes.refresh() } }
-        clearAnime365Session()
+        val app = AppGraph.get(applicationContext)
+        if (app.fresh) {
+            // Подтягиваем свежий список официальных серий из репозитория (без обновления APK).
+            // Серии AniLibria загружаются на странице тайтла (см. AniLibria.load).
+            app.scope.launch { runCatching { Episodes.refresh() } }
+            clearAnime365Session()
+        }
         handleAuthIntent(intent)
         setContent {
             AnimedrochTheme {
-                AnimedrochApp(library, settings, progress)
+                AnimedrochApp(app.library, app.settings, app.progress)
             }
         }
     }
@@ -76,8 +65,9 @@ class MainActivity : ComponentActivity() {
         val uri = i.data ?: return
         if (uri.scheme != "animedroch" || uri.host != "auth") return
         i.data = null
+        val previous = Account.user?.id
         lifecycleScope.launch {
-            if (Account.handleOAuthRedirect(uri)) CloudSync.syncNow()
+            if (Account.handleOAuthRedirect(uri)) CloudSync.afterLogin(previous)
         }
     }
 
@@ -107,6 +97,55 @@ class MainActivity : ComponentActivity() {
                 cm.setCookie(site, "$name=; Max-Age=0; Path=/")
             }
             cm.flush()
+        }
+    }
+}
+
+/**
+ * Данные приложения создаются один раз на процесс: при повторном открытии окна (после «Назад»
+ * или поворота) ничего не загружается заново и не мигает.
+ */
+class AppGraph private constructor(context: android.content.Context) {
+    val scope = kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.SupervisorJob() + kotlinx.coroutines.Dispatchers.Main)
+    val library: Library
+    val settings: Settings
+    val progress: WatchProgress
+
+    /** true — только что создан (первый запуск процесса). */
+    var fresh = true
+        private set
+
+    init {
+        Catalog.load(context)
+        PosterResolver.init(context)
+        library = Library(context)
+        settings = Settings(context)
+        Episodes.load(context)
+        StreamQuality.init(context)
+        PlayerSettings.init(context)
+        AniLibria.init(context)
+        Animevost.init(context)
+        progress = WatchProgress(context)
+        NetworkMonitor.init(context)
+        Account.init(context)
+        SearchHistory.init(context)
+        Game.init(context, library)
+        ProfileMedia.attach(settings)
+        CloudSync.attach(library, progress, settings)
+        // Подтягиваем списки, прогресс, уровни и друзей из аккаунта (если вход выполнен).
+        CloudSync.syncNow()
+        scope.launch { Social.refreshFriends() }
+    }
+
+    companion object {
+        private var instance: AppGraph? = null
+
+        fun get(context: android.content.Context): AppGraph {
+            instance?.let {
+                it.fresh = false
+                return it
+            }
+            return AppGraph(context.applicationContext).also { instance = it }
         }
     }
 }

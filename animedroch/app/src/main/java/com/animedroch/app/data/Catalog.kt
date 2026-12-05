@@ -98,13 +98,8 @@ object Catalog {
         trailerUrl = local.trailerUrl ?: remote.trailerUrl,
     )
 
-    fun search(query: String): List<Anime> {
-        val q = query.trim().lowercase()
-        if (q.isEmpty()) return emptyList()
-        return all.filter {
-            it.title.lowercase().contains(q) || (it.altTitle?.lowercase()?.contains(q) == true)
-        }
-    }
+    /** Поиск с учётом опечаток, раскладки и транслита (см. SmartSearch). */
+    fun search(query: String): List<Anime> = SmartSearch.local(query)
 
     fun byGenre(genre: String): List<Anime> = all.filter { genre in it.genres }
 
