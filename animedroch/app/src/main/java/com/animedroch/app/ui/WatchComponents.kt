@@ -149,7 +149,7 @@ fun EpisodesBlock(anime: Anime, progress: WatchProgress, onPlay: (Episode) -> Un
             Column(Modifier.weight(1f)) {
                 Text("Серий пока нет", color = C.Text, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
                 Text(
-                    "Не нашли серии ни в официальных источниках, ни в озвучках AniLibria и AnimeVost. Загляните позже.",
+                    "Не нашли серии ни в официальных источниках, ни в озвучках AniLibria, AnimeVost и Kodik. Загляните позже.",
                     color = C.TextMuted,
                     fontSize = 12.sp,
                     lineHeight = 17.sp,
@@ -187,7 +187,11 @@ fun EpisodesBlock(anime: Anime, progress: WatchProgress, onPlay: (Episode) -> Un
 
 /** Подпись источника серий: официальный канал или сторонняя озвучка. */
 fun sourceLabel(source: EpisodeSource): String =
-    if (source.official) "Официально: ${source.source} · YouTube" else "Озвучка ${source.source}"
+    when {
+        source.official -> "Официально: ${source.source} · YouTube"
+        source.provider.isNotEmpty() -> "Озвучка ${source.source} · ${source.provider}"
+        else -> "Озвучка ${source.source}"
+    }
 
 /** Переключатель озвучки / источника серий. Показывается, если у тайтла больше одного источника. */
 @Composable

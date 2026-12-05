@@ -231,7 +231,7 @@ fun PlayerScreen(
         ) {
             val le = loaded
             val playUrl = le?.streams?.takeIf { it.isNotEmpty() }?.let { StreamQuality.pick(it, quality) } ?: le?.url
-            val videoKey = trailer ?: "${le?.number}:${le?.youtubeId}:${le?.playlistId}:$playUrl"
+            val videoKey = trailer ?: "${le?.number}:${le?.youtubeId}:${le?.playlistId}:$playUrl:${le?.iframeUrl}"
             key(videoKey) {
                 val startSec = remember { le?.let { e -> progress.get(anime.id, e.number)?.takeIf { !it.watched }?.positionSec } ?: 0 }
                 val progressCb: (Int, Int, Int) -> Unit = { p, d, i -> onProgress(p, d, i) }
@@ -273,6 +273,14 @@ fun PlayerScreen(
                         onError = { recover(it) },
                         onFullscreen = { fullscreen = it },
                         onBack = { if (fullscreen) fullscreen = false else onClose() },
+                    )
+                    // Kodik: ссылка ведёт на веб-плеер (iframe) — открываем во WebView.
+                    le?.iframeUrl != null -> KodikWebPlayer(
+                        url = le.iframeUrl.orEmpty(),
+                        startSec = startSec,
+                        onProgress = { p, d -> onProgress(p, d, -1) },
+                        onEnded = { next() },
+                        onFullscreen = { fullscreen = it },
                     )
                     le != null -> YouTubeWebPlayer(le.youtubeId, le.playlistId, le.playlistIndex, startSec, progressCb, { error = it }) {
                         if (le.playlistId == null) next()

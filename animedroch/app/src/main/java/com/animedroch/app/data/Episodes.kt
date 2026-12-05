@@ -25,6 +25,8 @@ data class Episode(
     /** Опенинг / эндинг в секундах — для кнопки «Пропустить». */
     val openingSec: IntRange? = null,
     val endingSec: IntRange? = null,
+    /** Ссылка на веб-плеер (iframe Kodik): открывается во WebView, а не в ExoPlayer. */
+    val iframeUrl: String? = null,
 )
 
 data class EpisodeSource(
@@ -33,6 +35,8 @@ data class EpisodeSource(
     val episodes: List<Episode>,
     /** true — официальный канал правообладателя; false — сторонняя озвучка (AniLibria, AnimeVost). */
     val official: Boolean = true,
+    /** Откуда озвучка: "" — свой источник, "Kodik" — студия из Kodik API. */
+    val provider: String = "",
 )
 
 /** Выбор качества для источников с несколькими потоками. Значение хранится на телефоне. */
@@ -79,6 +83,7 @@ object EpisodeCache {
                     .put("t", e.title ?: JSONObject.NULL)
                     .put("p", e.previewUrl ?: JSONObject.NULL)
                     .put("s", streams)
+                    .put("i", e.iframeUrl ?: JSONObject.NULL)
                     .put("op", e.openingSec?.let { JSONArray().put(it.first).put(it.last) } ?: JSONObject.NULL)
                     .put("ed", e.endingSec?.let { JSONArray().put(it.first).put(it.last) } ?: JSONObject.NULL),
             )
@@ -86,14 +91,15 @@ object EpisodeCache {
         return JSONObject().put("episodes", arr).toString()
     }
 
-    fun fromJson(text: String, sourceName: String): EpisodeSource? {
+    fun fromJson(text: String, sourceName: String, provider: String = ""): EpisodeSource? {
         val arr = JSONObject(text).getJSONArray("episodes")
         val list = (0 until arr.length()).mapNotNull { i ->
             val o = arr.getJSONObject(i)
             // "hls" — ключ кэша версии 4.1.
-            val s = o.optJSONObject("s") ?: o.optJSONObject("hls") ?: return@mapNotNull null
+            val s = o.optJSONObject("s") ?: o.optJSONObject("hls") ?: JSONObject()
             val streams = buildMap<Int, String> { s.keys().forEach { k -> k.toIntOrNull()?.let { put(it, s.getString(k)) } } }
-            if (streams.isEmpty()) return@mapNotNull null
+            val iframe = if (o.isNull("i")) null else o.optString("i").ifBlank { null }
+            if (streams.isEmpty() && iframe == null) return@mapNotNull null
             fun range(key: String) = o.optJSONArray(key)?.let { a -> a.optInt(0)..a.optInt(1) }
             Episode(
                 number = o.getInt("n"),
@@ -103,9 +109,10 @@ object EpisodeCache {
                 previewUrl = if (o.isNull("p")) null else o.optString("p").ifBlank { null },
                 openingSec = range("op"),
                 endingSec = range("ed"),
+                iframeUrl = iframe,
             )
         }
-        return if (list.isEmpty()) null else EpisodeSource(sourceName, null, list, official = false)
+        return if (list.isEmpty()) null else EpisodeSource(sourceName, null, list, official = false, provider = provider)
     }
 }
 
@@ -164,9 +171,9 @@ object Episodes {
         prefs?.edit()?.putString("json", text)?.apply()
     }
 
-    /** Все доступные источники тайтла: официальный, затем озвучки AniLibria и AnimeVost. */
+    /** Все доступные источники тайтла: официальный, затем AniLibria, AnimeVost и студии Kodik. */
     fun all(animeId: Int): List<EpisodeSource> =
-        listOfNotNull(sources[animeId], AniLibria.get(animeId), Animevost.get(animeId))
+        listOfNotNull(sources[animeId], AniLibria.get(animeId), Animevost.get(animeId)) + Kodik.get(animeId)
 
     /** Выбранный источник тайтла; по умолчанию — первый доступный (официальный в приоритете). */
     fun get(animeId: Int): EpisodeSource? {
@@ -183,10 +190,11 @@ object Episodes {
     suspend fun refreshDubs(anime: Anime) = kotlinx.coroutines.coroutineScope {
         launch { AniLibria.load(anime, force = true) }
         launch { Animevost.load(anime, force = true) }
+        launch { Kodik.load(anime, force = true) }
     }
 
     /** Идёт ли поиск серий у сторонних источников. */
-    fun isLoading(animeId: Int): Boolean = AniLibria.loading[animeId] == true || Animevost.loading[animeId] == true
+    fun isLoading(animeId: Int): Boolean = AniLibria.loading[animeId] == true || Animevost.loading[animeId] == true || Kodik.loading[animeId] == true
 
     private fun apply(map: Map<Int, EpisodeSource>) {
         sources.clear()

@@ -12,8 +12,8 @@ android {
         applicationId = "com.animedroch.app"
         minSdk = 24
         targetSdk = 35
-        versionCode = 20
-        versionName = "5.6"
+        versionCode = 21
+        versionName = "5.7"
 
         // Сервер аккаунтов (Supabase). Значения берутся из секретов GitHub Actions
         // SUPABASE_URL и SUPABASE_ANON_KEY, если они заданы, иначе — из gradle.properties.
@@ -22,6 +22,10 @@ android {
         val supabaseKey = (System.getenv("SUPABASE_ANON_KEY")?.takeIf { it.isNotBlank() } ?: providers.gradleProperty("SUPABASE_ANON_KEY").orNull ?: "").trim()
         buildConfigField("String", "SUPABASE_URL", "\"$supabaseUrl\"")
         buildConfigField("String", "SUPABASE_ANON_KEY", "\"$supabaseKey\"")
+
+        // Токен Kodik API: секрет GitHub Actions KODIK_TOKEN, иначе значение из gradle.properties.
+        val kodikToken = (System.getenv("KODIK_TOKEN")?.takeIf { it.isNotBlank() } ?: providers.gradleProperty("KODIK_TOKEN").orNull ?: "").trim()
+        buildConfigField("String", "KODIK_TOKEN", "\"$kodikToken\"")
     }
 
     buildTypes {
@@ -57,7 +61,14 @@ dependencies {
     implementation("androidx.activity:activity-compose:1.9.3")
     implementation("androidx.core:core-ktx:1.15.0")
     implementation("androidx.lifecycle:lifecycle-runtime-ktx:2.8.7")
+    implementation("org.jetbrains.kotlinx:kotlinx-coroutines-core:1.9.0")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.9.0")
+
+    // Kodik API: Retrofit + Gson.
+    implementation("com.squareup.retrofit2:retrofit:2.11.0")
+    implementation("com.squareup.retrofit2:converter-gson:2.11.0")
+    implementation("com.google.code.gson:gson:2.11.0")
+    implementation("com.squareup.okhttp3:okhttp:4.12.0")
     implementation("io.coil-kt:coil-compose:2.7.0")
     implementation("io.coil-kt:coil-gif:2.7.0")
     implementation("io.coil-kt:coil-video:2.7.0")

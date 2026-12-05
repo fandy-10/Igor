@@ -110,6 +110,11 @@ python make_video.py --help                     # все параметры
   Видео отдаётся по HTTP и перенаправляется на зеркала, поэтому HTTP разрешён для видеопотоков
   (`res/xml/network_security_config.xml`), а ExoPlayer принимает редиректы http ↔ https.
   Код — `data/Animevost.kt`.
+- **Kodik (`kodikapi.com/search`, Retrofit + Gson).** Поиск по `shikimori_id` (= ID MyAnimeList), при неудаче —
+  по названию с проверкой года. Результаты группируются по студии (`translation.title`), каждая студия — отдельная
+  озвучка. Ссылки серий ведут на веб-плеер Kodik, он открывается во WebView (JavaScript, DOM Storage, полноэкранное
+  видео через `onShowCustomView`). Токен — секрет Actions `KODIK_TOKEN` или `KODIK_TOKEN` в `gradle.properties`.
+  Код — `data/kodik/KodikApi.kt`, `data/Kodik.kt`, `ui/KodikPlayer.kt`.
 - **Переключение озвучки.** Если у тайтла несколько источников, на странице тайтла и в плеере появляется ряд
   «Озвучка»: официальный канал, AniLibria, AnimeVost. Выбор запоминается для каждого тайтла, при переключении плеер
   открывает ту же серию. Ручная привязка релизов — в `episodes.json`: `"5114": {"anilibria": 9528, "animevost": 398}`.

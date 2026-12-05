@@ -62,6 +62,7 @@ import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.launch
 import com.animedroch.app.data.AniLibria
 import com.animedroch.app.data.Animevost
+import com.animedroch.app.data.Kodik
 import com.animedroch.app.data.Anime
 import com.animedroch.app.data.Catalog
 import com.animedroch.app.data.Episodes
@@ -92,10 +93,11 @@ fun DetailsScreen(
             anime = if (initial.local) Catalog.merge(initial, remote) else remote
         }
     }
-    // Озвучки AniLibria и AnimeVost ищутся параллельно; официальный источник остаётся в приоритете.
+    // Озвучки AniLibria, AnimeVost и студии Kodik ищутся параллельно; официальный источник остаётся в приоритете.
     LaunchedEffect(initial.id) {
         launch { AniLibria.load(initial) }
         launch { Animevost.load(initial) }
+        launch { Kodik.load(initial) }
     }
 
     fun trailer() {

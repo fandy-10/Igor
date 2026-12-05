@@ -13,6 +13,7 @@ import androidx.lifecycle.lifecycleScope
 import com.animedroch.app.data.Account
 import com.animedroch.app.data.AniLibria
 import com.animedroch.app.data.Animevost
+import com.animedroch.app.data.Kodik
 import com.animedroch.app.data.Catalog
 import com.animedroch.app.data.CloudSync
 import com.animedroch.app.data.Episodes
@@ -143,6 +144,7 @@ class AppGraph private constructor(context: android.content.Context) {
         PlayerSettings.init(context)
         AniLibria.init(context)
         Animevost.init(context)
+        Kodik.init(context)
         progress = WatchProgress(context)
         NetworkMonitor.init(context)
         Account.init(context)
