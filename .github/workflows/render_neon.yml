@@ -12,7 +12,7 @@ on:
       episode:
         description: "Эпизод (файл в neon/episodes/ без .py)"
         required: false
-        default: "syphilis"
+        default: "infarct"
       voice_id:
         description: "ID голоса ElevenLabs (пусто = VOICE_ID из эпизода)"
         required: false
@@ -73,7 +73,7 @@ jobs:
       - name: Fetch ready voiceover
         if: ${{ inputs.voice_url != '' && inputs.words_url != '' }}
         env:
-          EPISODE: ${{ inputs.episode || 'syphilis' }}
+          EPISODE: ${{ inputs.episode || 'infarct' }}
           VOICE_URL: ${{ inputs.voice_url }}
           WORDS_URL: ${{ inputs.words_url }}
         run: |
@@ -95,7 +95,7 @@ jobs:
         if: ${{ !inputs.fetch_only }}
         env:
           ELEVENLABS_API_KEY: ${{ secrets.ELEVENLABS_API_KEY }}
-          EPISODE: ${{ inputs.episode || 'syphilis' }}
+          EPISODE: ${{ inputs.episode || 'infarct' }}
           VOICE_ID: ${{ inputs.voice_id }}
           SILENT: ${{ inputs.silent }}
         run: |
@@ -108,7 +108,7 @@ jobs:
         if: ${{ !inputs.fetch_only }}
         uses: actions/upload-artifact@v4
         with:
-          name: neon-stills-${{ inputs.episode || 'syphilis' }}-${{ github.run_number }}
+          name: neon-stills-${{ inputs.episode || 'infarct' }}-${{ github.run_number }}
           path: output/stills/*.png
           retention-days: 3
 
@@ -116,7 +116,7 @@ jobs:
         if: ${{ !inputs.fetch_only }}
         env:
           ELEVENLABS_API_KEY: ${{ secrets.ELEVENLABS_API_KEY }}
-          EPISODE: ${{ inputs.episode || 'syphilis' }}
+          EPISODE: ${{ inputs.episode || 'infarct' }}
           VOICE_ID: ${{ inputs.voice_id }}
           SILENT: ${{ inputs.silent }}
         run: |
@@ -129,7 +129,7 @@ jobs:
         if: ${{ always() && !inputs.fetch_only }}
         uses: actions/upload-artifact@v4
         with:
-          name: neon-${{ inputs.episode || 'syphilis' }}-${{ github.run_number }}
+          name: neon-${{ inputs.episode || 'infarct' }}-${{ github.run_number }}
           path: |
             output/*.mp4
             output/*.srt

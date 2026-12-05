@@ -173,6 +173,9 @@ def manual_voice(episode: str, text: str) -> tuple[Path, list[dict]] | None:
     из расшифровки: .tts_cache/manual/<episode>.mp3 и <episode>.words.json."""
     mp3, js = MANUAL / f"{episode}.mp3", MANUAL / f"{episode}.words.json"
     if not (mp3.exists() and js.exists()):
+        # своя озвучка в репозитории: voice/<episode>.mp3 + neon/episodes/<episode>.words.json
+        mp3, js = ROOT / "voice" / f"{episode}.mp3", ROOT / "neon" / "episodes" / f"{episode}.words.json"
+    if not (mp3.exists() and js.exists()):
         return None
     data = json.loads(js.read_text(encoding="utf-8"))
     if isinstance(data, dict):

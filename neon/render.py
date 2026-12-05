@@ -36,11 +36,12 @@ from PIL import Image  # noqa: E402
 import gfx  # noqa: E402
 import scenes  # noqa: E402
 import scenes2  # noqa: E402
+import scenes3  # noqa: E402
 import sfx  # noqa: E402
 import tts  # noqa: E402
 import ui  # noqa: E402
 
-ALL_SCENES = {**scenes.SCENES, **scenes2.SCENES2}
+ALL_SCENES = {**scenes.SCENES, **scenes2.SCENES2, **scenes3.SCENES3}
 from gfx import FPS, H, W, Theme, clamp, lerp  # noqa: E402
 
 TEMP = ROOT / "temp"
@@ -396,6 +397,9 @@ def main():
     ep.sound(mx, S.tl, shots, S.total)
     if voice is not None:
         mx.mix_voice(voice, lead)
+    for path, t0, gain in getattr(ep, "SAMPLES", ()):   # готовые звуки (крик и т. п.) из репозитория
+        smp = decode_mp3(ROOT / path)
+        mx.add(smp / (float(np.max(np.abs(smp))) or 1.0) * 1.2, t0, gain)
     wav = TEMP / "mix.wav"
     mx.write(wav, S.total)
 
