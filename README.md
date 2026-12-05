@@ -81,6 +81,11 @@ python make_video.py --help                     # все параметры
   переключается на [Jikan](https://jikan.moe). Ключи не нужны.
 - **Подборки на главной:** «Новое в озвучке AniLibria» (`/anime/releases/latest`, все тайтлы сразу с сериями),
   «Сейчас выходит», «Топ за всё время», «Популярное», «Скоро выйдет» (Shikimori).
+- **Каталог** — онлайн-лента Shikimori (запасной — Jikan) с бесконечной подгрузкой: сортировки «Популярные / Лучшие /
+  Онгоинги / Новые / Анонсы», 23 жанра, поиск; встроенный каталог остался как подборки редакции (★). Код — `ui/CatalogScreen.kt`.
+- **Постеры.** У части тайтлов REST API Shikimori отдаёт заглушку вместо обложки — тогда постеры берутся из GraphQL
+  Shikimori (`poster.originalUrl`) одним запросом на страницу, а если картинка всё равно не загрузилась — с MyAnimeList
+  (Jikan). Найденная ссылка кэшируется. Код — `data/PosterResolver.kt`, `AnimePoster` в `ui/Components.kt`.
 - **Экраны:** Главная, Каталог, Поиск, Списки (смотрю / в планах / просмотрено / отложено / брошено / любимое), Профиль
   (свой баннер и аватар из галереи, имя, настройки). Порядок кнопок нижнего меню меняется в Профиле
   или долгим нажатием на меню.
@@ -102,7 +107,8 @@ python make_video.py --help                     # все параметры
   источник (озвучка AniLibria). Код — `data/AniLibria.kt`.
 - **AnimeVost (API v1, `api.animevost.org/v1`).** Второй источник озвучки: поиск `POST /search` (совпадение по русскому
   или оригинальному названию и году ±1, у AnimeVost нет ID MyAnimeList), серии `POST /playlist` — MP4 720p / 480p.
-  Видео отдаётся по HTTP, поэтому для домена `animetop.info` разрешён cleartext (`res/xml/network_security_config.xml`).
+  Видео отдаётся по HTTP и перенаправляется на зеркала, поэтому HTTP разрешён для видеопотоков
+  (`res/xml/network_security_config.xml`), а ExoPlayer принимает редиректы http ↔ https.
   Код — `data/Animevost.kt`.
 - **Переключение озвучки.** Если у тайтла несколько источников, на странице тайтла и в плеере появляется ряд
   «Озвучка»: официальный канал, AniLibria, AnimeVost. Выбор запоминается для каждого тайтла, при переключении плеер
@@ -117,10 +123,10 @@ python make_video.py --help                     # все параметры
   Видео с YouTube по-прежнему играет официальный плеер YouTube.
 - **Меню** — круглая кнопка по центру нижней панели: прогресс (уровни, лавка, достижения, друзья, награда дня),
   аккаунты (редактирование профиля, смена и добавление аккаунтов), плеер, оформление, уведомления, о приложении.
-- **Профиль** — баннер и аватарка (фото, GIF или видео до 50 МБ, хранятся в аккаунте), рамка, крупный ник,
-  @юзернейм и значок уровня рядом (нажатие — экран уровней), статус «В сети» / «Был(а) … назад», «С нами с …»,
-  «Смотрит сейчас» (что открыто в плеере), титул, серия дней, статистика (часы, аниме, серии, награды),
-  «Вернуться к …», «Так тебя видят другие» и «Редактировать», списки с кольцевой диаграммой, «Любимое» №1…№10.
+- **Профиль** (компактный) — невысокий баннер, аватарка сбоку от ника (фото, GIF или видео до 50 МБ), рамка,
+  @юзернейм и значок уровня, статус «В сети» / «Был(а) … назад», титул, PREMIUM, серия дней, «Смотрит сейчас»,
+  статистика одной строкой (часы, серии, досмотрено, награды), «Продолжить», плитки «Друзья / Награды / Лавка /
+  Поделиться», списки одной полосой, «Любимое» 1…10 маленькими постерами.
   При прокрутке шапка размывается (haze), потянуть вниз — обновить. Чужие профили выглядят так же.
   Без аккаунта статистика не показывается. Код — `ui/ProfileScreen.kt`.
 - **Любимое** — до 10 тайтлов, места по порядку добавления (№1 — первый). Видно в профиле и другим.
@@ -134,7 +140,8 @@ python make_video.py --help                     # все параметры
   (у коротких серий — 90% длины), один раз за серию. Списки опыт не дают.
   Уровней 50 («пасс»): за каждый — 20 × уровень монеток, на каждом 5-м — подарок и бонус. Значок уровня меняется
   каждые 10 уровней: железо → бронза → серебро → золото → рубин → космос (форма, цвет, перелив, вращающееся кольцо,
-  искры, корона на 50-м). Экран уровней: текущий уровень, путь к пределу, дорожка уровней с карточками наград.
+  искры, корона на 50-м). Экран уровней «Путь отаку»: карточка прогресса, полоса ступеней Железо → Космос и вертикальный путь по 50 уровням
+  с группами по ступеням, подарками и тем, что открывается в лавке.
   Титулы: в лавке — только скромные (одноцветные), яркие переливающиеся — за сложные достижения
   («Марафонец» — 12 серий за день, «Верный» — 30 дней подряд, «Живу в аниме» — 500 серий, «Бессмертный» — 1000)
   и за 30 / 40 / 50 уровни («Сёгун», «Легенда», «Ками»). Прогресс хранится в аккаунте (`user_data.library.game`);
@@ -144,8 +151,26 @@ python make_video.py --help                     # все параметры
 - **Уведомления** — колокольчик на главной и в профиле, пункт в Меню: заявки в друзья (принять прямо из списка),
   принятые заявки, новые уровни, достижения, награды. Пока приложение открыто, раз в минуту отмечаемся «в сети»
   и раз в две минуты проверяем заявки. Код — `data/Notifications.kt`, `ui/NotificationsScreen.kt`.
-- **Плеер: ошибка загрузки** — плеер сам повторяет попытку, а если не вышло, показывает «Повторить» и другие
-  озвучки / качество прямо поверх видео.
+- **Плеер: ошибка загрузки** — свой HTTP-источник ExoPlayer (User-Agent, редиректы между http и https, длинные
+  таймауты, 6 повторов сегмента). Если видео всё равно не грузится, приложение заново запрашивает список серий озвучки
+  (ссылки в кэше могли устареть) и открывает ту же серию со свежей ссылкой, затем пробует другое качество; только потом
+  показывает ошибку. При открытии плеера серии озвучек обновляются в фоне. При смене озвучки открывается та же серия,
+  а если её нет — ближайшая по номеру. Кнопки «Открыть во внешнем плеере» больше нет.
+- **Плеер: внешний вид** — серии плиткой с прогрессом, панель «предыдущая / во весь экран / следующая», озвучка и
+  качество в одной карточке, тонкая полоска прогресса поверх видео, когда панель скрыта.
+- **Общий чат** — Меню → «Общий чат» или кнопка на главной. Сообщения до 500 символов, обновление раз в 4 секунды,
+  долгим нажатием своё сообщение можно удалить (разработчику — любое), не чаще одного сообщения в 3 секунды и 15 в минуту.
+  Код — `data/Chat.kt`, `ui/ChatScreen.kt`.
+- **Telegram-канал и премиум** — Меню → «Telegram-канал»: подписаться на [@animedrochk](https://t.me/animedrochk) и
+  забрать титул «Ящик пандоры» и 10 дней премиума (один раз на аккаунт). Проверить подписку без Telegram-бота нельзя,
+  поэтому награда выдаётся по нажатию «Я подписался». Премиум: опыт за просмотр ×1,5, награда дня ×2, значок PREMIUM в
+  профиле и в чате. Код — `data/Perks.kt`, `ui/PerksUi.kt`.
+- **Особые титулы** — «Олд» первым 100 зарегистрированным, «Дедушка» первым 1000 (номер регистрации считает сервер
+  по дате создания аккаунта). Плюс 17 новых достижений и 6 новых титулов за них.
+- **Обновления** — при запуске приложение смотрит описание релиза `animedroch-latest` («Версия 5.5 (код 19)», пишет
+  сборка) и, если вышла версия новее, показывает окно и уведомление со ссылкой на Telegram-канал. Код — `data/Updates.kt`.
+- **Публичный профиль** — кнопка «Поделиться» отправляет ID и ссылку `animedroch://u/<ID>`; по ссылке профиль
+  открывается в приложении, в том числе без входа (как и поиск профилей).
 - **Только онлайн.** Без интернета приложение не загружается: поверх всех экранов показывается «Нет подключения
   к интернету», плеер встаёт на паузу. Короткие пропадания сети (например, при возврате в приложение) заглушку
   не вызывают. «Назад» на главном экране сворачивает приложение, поэтому при возврате ничего не загружается заново.
@@ -493,6 +518,175 @@ python make_video.py --help                     # все параметры
        from public.friends f
        join public.user_data d on d.user_id = case when f.user_id = auth.uid() then f.friend_id else f.user_id end
        join auth.users u on u.id = d.user_id
+       where auth.uid() in (f.user_id, f.friend_id);
+     $fn$;
+     revoke execute on function public.my_friends() from public, anon;
+     grant execute on function public.my_friends() to authenticated;
+     ```
+
+     **Обновление 5.5** (общий чат, премиум и награда за Telegram-канал, титулы «Олд» / «Дедушка», публичные профили) —
+     выполните в **SQL Editor** после блока 5.4 (скрипт можно запускать повторно):
+     ```sql
+     -- Привилегии: премиум и награда за канал. Пишутся только функциями ниже
+     create table if not exists public.user_perks (
+       user_id uuid primary key references auth.users on delete cascade,
+       premium_until timestamptz,
+       tg_claimed_at timestamptz
+     );
+     alter table public.user_perks enable row level security;
+
+     create or replace function public.my_perks() returns jsonb
+       language sql stable security definer set search_path = '' as $fn$
+       select jsonb_build_object(
+         'rank', (select count(*) from auth.users u
+                  where u.created_at <= (select created_at from auth.users where id = auth.uid())),
+         'premium_until', p.premium_until,
+         'tg_claimed', p.tg_claimed_at is not null)
+       from (select 1) x left join public.user_perks p on p.user_id = auth.uid()
+       where auth.uid() is not null;
+     $fn$;
+
+     create or replace function public.claim_tg_reward() returns jsonb
+       language plpgsql security definer set search_path = '' as $fn$
+     begin
+       if auth.uid() is null then
+         raise exception 'not_authenticated';
+       end if;
+       insert into public.user_perks (user_id) values (auth.uid()) on conflict (user_id) do nothing;
+       update public.user_perks
+          set tg_claimed_at = now(),
+              premium_until = greatest(coalesce(premium_until, now()), now()) + interval '10 days'
+        where user_id = auth.uid() and tg_claimed_at is null;
+       return public.my_perks();
+     end;
+     $fn$;
+     revoke execute on function public.my_perks() from public, anon;
+     revoke execute on function public.claim_tg_reward() from public, anon;
+     grant execute on function public.my_perks() to authenticated;
+     grant execute on function public.claim_tg_reward() to authenticated;
+
+     -- Общий чат
+     create table if not exists public.chat_messages (
+       id bigint generated always as identity primary key,
+       user_id uuid not null default auth.uid() references auth.users on delete cascade,
+       body text not null check (char_length(body) between 1 and 500),
+       created_at timestamptz not null default now()
+     );
+     create index if not exists chat_messages_user_time on public.chat_messages (user_id, created_at desc);
+     alter table public.chat_messages enable row level security;
+     revoke all on public.chat_messages from anon, authenticated;
+     grant select, delete on public.chat_messages to authenticated;
+     grant insert (body) on public.chat_messages to authenticated;
+     drop policy if exists "chat read" on public.chat_messages;
+     drop policy if exists "chat write" on public.chat_messages;
+     drop policy if exists "chat delete" on public.chat_messages;
+     create policy "chat read" on public.chat_messages for select to authenticated using (true);
+     create policy "chat write" on public.chat_messages for insert to authenticated with check (user_id = auth.uid());
+     create policy "chat delete" on public.chat_messages for delete to authenticated using (
+       user_id = auth.uid()
+       or exists (select 1 from public.user_data d where d.user_id = auth.uid() and d.badge = 'developer'));
+
+     -- Не чаще одного сообщения в 3 секунды и 15 в минуту
+     create or replace function public.chat_guard() returns trigger
+       language plpgsql security definer set search_path = '' as $fn$
+     begin
+       new.user_id := auth.uid();
+       new.created_at := now();
+       new.body := btrim(new.body);
+       if exists (select 1 from public.chat_messages m
+                  where m.user_id = new.user_id and m.created_at > now() - interval '3 seconds') then
+         raise exception 'chat_rate';
+       end if;
+       if (select count(*) from public.chat_messages m
+           where m.user_id = new.user_id and m.created_at > now() - interval '1 minute') >= 15 then
+         raise exception 'chat_rate';
+       end if;
+       return new;
+     end;
+     $fn$;
+     drop trigger if exists chat_guard on public.chat_messages;
+     create trigger chat_guard before insert on public.chat_messages
+       for each row execute function public.chat_guard();
+
+     -- Лента чата с данными авторов: последние 50, либо новые после after_id, либо старые до before_id
+     create or replace function public.chat_feed(after_id bigint default null, before_id bigint default null)
+       returns table (id bigint, user_id uuid, body text, created_at timestamptz, public_id bigint, username text,
+                      nickname text, avatar_url text, level int, title text, frame text, badge text, premium boolean)
+       language sql stable security definer set search_path = '' as $fn$
+       select x.* from (
+         select m.id, m.user_id, m.body, m.created_at, d.public_id, d.username, d.nickname, d.avatar_url,
+                d.level, d.title, d.frame, d.badge, coalesce(p.premium_until > now(), false)
+         from public.chat_messages m
+         left join public.user_data d on d.user_id = m.user_id
+         left join public.user_perks p on p.user_id = m.user_id
+         where (after_id is null or m.id > after_id) and (before_id is null or m.id < before_id)
+         order by case when after_id is null then -m.id else m.id end
+         limit case when after_id is null then 50 else 200 end
+       ) x order by x.id;
+     $fn$;
+     revoke execute on function public.chat_feed(bigint, bigint) from public, anon;
+     grant execute on function public.chat_feed(bigint, bigint) to authenticated;
+
+     -- Профили: + премиум; смотреть и искать можно и без входа (ссылка animedroch://u/ID)
+     drop function if exists public.search_profiles(text);
+     create or replace function public.search_profiles(q text)
+       returns table (user_id uuid, public_id bigint, username text, nickname text, avatar_url text, banner_url text,
+                      bio text, level int, title text, frame text, badge text,
+                      online boolean, last_seen timestamptz, watching jsonb, stats jsonb, joined timestamptz,
+                      premium boolean)
+       language sql stable security definer set search_path = '' as $fn$
+       select d.user_id, d.public_id, d.username, d.nickname, d.avatar_url, d.banner_url, d.bio, d.level, d.title, d.frame, d.badge,
+              coalesce(d.last_seen > now() - interval '3 minutes', false), d.last_seen,
+              case when d.last_seen > now() - interval '3 minutes' then d.watching end, d.stats, u.created_at,
+              coalesce(p.premium_until > now(), false)
+       from public.user_data d join auth.users u on u.id = d.user_id
+       left join public.user_perks p on p.user_id = d.user_id
+       where d.username is not null and (
+         d.public_id = case when ltrim(trim(q), '#') ~ '^[0-9]{1,15}$' then ltrim(trim(q), '#')::bigint end
+         or starts_with(lower(d.username), lower(ltrim(trim(q), '@')))
+         or position(lower(trim(q)) in lower(coalesce(d.nickname, ''))) > 0
+       )
+       order by (lower(d.username) = lower(ltrim(trim(q), '@'))) desc, d.level desc
+       limit 30;
+     $fn$;
+     drop function if exists public.profile_by_id(uuid);
+     create or replace function public.profile_by_id(uid uuid)
+       returns table (user_id uuid, public_id bigint, username text, nickname text, avatar_url text, banner_url text,
+                      bio text, level int, title text, frame text, badge text,
+                      online boolean, last_seen timestamptz, watching jsonb, stats jsonb, joined timestamptz,
+                      premium boolean)
+       language sql stable security definer set search_path = '' as $fn$
+       select d.user_id, d.public_id, d.username, d.nickname, d.avatar_url, d.banner_url, d.bio, d.level, d.title, d.frame, d.badge,
+              coalesce(d.last_seen > now() - interval '3 minutes', false), d.last_seen,
+              case when d.last_seen > now() - interval '3 minutes' then d.watching end, d.stats, u.created_at,
+              coalesce(p.premium_until > now(), false)
+       from public.user_data d join auth.users u on u.id = d.user_id
+       left join public.user_perks p on p.user_id = d.user_id
+       where d.user_id = uid;
+     $fn$;
+     revoke execute on function public.search_profiles(text) from public;
+     revoke execute on function public.profile_by_id(uuid) from public;
+     grant execute on function public.search_profiles(text) to anon, authenticated;
+     grant execute on function public.profile_by_id(uuid) to anon, authenticated;
+
+     drop function if exists public.my_friends();
+     create or replace function public.my_friends()
+       returns table (user_id uuid, public_id bigint, username text, nickname text, avatar_url text, banner_url text,
+                      bio text, level int, title text, frame text, badge text, status text,
+                      online boolean, last_seen timestamptz, watching jsonb, stats jsonb, joined timestamptz,
+                      since timestamptz, i_requested boolean, premium boolean)
+       language sql stable security definer set search_path = '' as $fn$
+       select d.user_id, d.public_id, d.username, d.nickname, d.avatar_url, d.banner_url, d.bio, d.level, d.title, d.frame, d.badge,
+              case when f.accepted then 'friend' when f.user_id = auth.uid() then 'outgoing' else 'incoming' end,
+              coalesce(d.last_seen > now() - interval '3 minutes', false), d.last_seen,
+              case when d.last_seen > now() - interval '3 minutes' then d.watching end, d.stats, u.created_at,
+              case when f.accepted then coalesce(f.accepted_at, f.created_at) else f.created_at end,
+              f.user_id = auth.uid(),
+              coalesce(p.premium_until > now(), false)
+       from public.friends f
+       join public.user_data d on d.user_id = case when f.user_id = auth.uid() then f.friend_id else f.user_id end
+       join auth.users u on u.id = d.user_id
+       left join public.user_perks p on p.user_id = d.user_id
        where auth.uid() in (f.user_id, f.friend_id);
      $fn$;
      revoke execute on function public.my_friends() from public, anon;

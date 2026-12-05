@@ -65,9 +65,12 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
+          # «Версия X (код N)» в описании — по нему приложение узнаёт, что вышло обновление.
+          VC=$(grep -oP 'versionCode = \K[0-9]+' animedroch/app/build.gradle.kts)
+          VN=$(grep -oP 'versionName = "\K[^"]+' animedroch/app/build.gradle.kts)
           gh release delete animedroch-latest --yes --cleanup-tag || true
           gh release create animedroch-latest dist/Animedroch.apk \
             --target "$GITHUB_SHA" \
             --title "Animedroch (последняя сборка)" \
-            --notes "Сборка из ветки ${GITHUB_REF_NAME}, коммит ${GITHUB_SHA::7}. Скачайте Animedroch.apk и установите (разрешите установку из неизвестных источников)." \
+            --notes "Версия ${VN} (код ${VC}). Сборка из ветки ${GITHUB_REF_NAME}, коммит ${GITHUB_SHA::7}. Скачайте Animedroch.apk и установите (разрешите установку из неизвестных источников)." \
             --prerelease
