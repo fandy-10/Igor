@@ -90,7 +90,7 @@ fun AccountScreen(onClose: () -> Unit) {
 
     fun validate(): String? {
         val mail = email.trim()
-        if (register && nickname.isBlank()) return "Введите имя"
+        if (register) Account.nicknameProblem(nickname)?.let { return it }
         if (!android.util.Patterns.EMAIL_ADDRESS.matcher(mail).matches()) return "Введите корректную почту"
         if (password.length < 6) return "Пароль — минимум 6 символов"
         if (register && password != password2) return "Пароли не совпадают"
@@ -210,8 +210,11 @@ fun AccountScreen(onClose: () -> Unit) {
 
             if (register) {
                 OutlinedTextField(
-                    nickname, { nickname = it.take(30) },
-                    label = { Text("Имя") }, singleLine = true, colors = fieldColors,
+                    nickname, { nickname = it.trim().take(Account.NICK_MAX) },
+                    label = { Text("Никнейм") }, singleLine = true, colors = fieldColors,
+                    supportingText = {
+                        Text("От ${Account.NICK_MIN} символов: буквы, цифры, _ . -  Никнейм уникален", color = C.TextMuted, fontSize = 11.sp)
+                    },
                     keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next),
                     modifier = Modifier.fillMaxWidth(),
                 )

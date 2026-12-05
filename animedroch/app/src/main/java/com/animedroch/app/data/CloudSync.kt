@@ -43,6 +43,17 @@ object CloudSync {
     var error by mutableStateOf<String?>(null)
         private set
 
+    /** У аккаунта ещё нет никнейма (вход через Google или старый аккаунт) — нужно его задать. */
+    var needsNickname by mutableStateOf(false)
+        private set
+
+    /** Задать / сменить никнейм аккаунта (уникальный, от 5 символов). Бросает Account.AuthException. */
+    suspend fun changeNickname(name: String) {
+        Account.setNickname(name)
+        settings.applyProfile(name.trim(), settings.bio)
+        needsNickname = false
+    }
+
     fun attach(library: Library, progress: WatchProgress, settings: Settings) {
         this.library = library
         this.progress = progress
@@ -71,6 +82,7 @@ object CloudSync {
         pushJob = null
         lastSync = null
         error = null
+        needsNickname = false
     }
 
     private fun schedule(delayMs: Long) {
@@ -96,27 +108,26 @@ object CloudSync {
         try {
             if (pull) {
                 val row = Account.loadUserData()
-                if (row != null) {
-                    library.mergeJson(row.optJSONObject("library"))
-                    progress.mergeJson(row.optJSONArray("progress"))
-                    val name = row.optString("nickname").takeIf { !row.isNull("nickname") && it.isNotBlank() }
-                    if (name != null) {
-                        settings.applyProfile(name, if (row.isNull("bio")) settings.bio else row.optString("bio"))
-                    }
+                library.mergeJson(row?.optJSONObject("library"))
+                progress.mergeJson(row?.optJSONArray("progress"))
+                // Никнейм — только с сервера: он уникален и задаётся при регистрации или в окне «Никнейм».
+                val name = row?.takeIf { !it.isNull("nickname") }?.optString("nickname")?.trim()?.takeIf { it.isNotEmpty() }
+                val bio = row?.takeIf { !it.isNull("bio") }?.optString("bio") ?: settings.bio
+                if (name != null && Account.nicknameProblem(name) == null) {
+                    settings.applyProfile(name, bio)
+                    Account.updateNickname(name)
+                    needsNickname = false
                 } else {
-                    // Первый вход: имя из регистрации, если на телефоне стоит стандартное.
-                    Account.user?.nickname?.takeIf { settings.nickname == "Отаку" }?.let { settings.applyProfile(it, settings.bio) }
+                    needsNickname = true
                 }
             }
             Account.saveUserData(
                 JSONObject()
-                    .put("nickname", settings.nickname)
                     .put("bio", settings.bio)
                     .put("library", library.exportJson())
                     .put("progress", progress.exportJson())
                     .put("updated_at", isoNow()),
             )
-            Account.updateNickname(settings.nickname)
             lastSync = System.currentTimeMillis()
             error = null
         } catch (e: kotlinx.coroutines.CancellationException) {

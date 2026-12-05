@@ -71,11 +71,16 @@ object Account {
     }
 
     suspend fun signUp(email: String, password: String, nickname: String): SignUpResult {
+        val nick = nickname.trim()
+        nicknameProblem(nick)?.let { throw AuthException(it) }
+        if (!nicknameAvailable(nick)) throw AuthException("Никнейм «$nick» уже занят")
         val body = JSONObject()
             .put("email", email.trim())
             .put("password", password)
-            .put("data", JSONObject().put("nickname", nickname.trim()))
-        val o = call("POST", "/auth/v1/signup", body, auth = false).json as? JSONObject ?: throw AuthException("Пустой ответ сервера")
+            .put("data", JSONObject().put("nickname", nick))
+        // Ссылка из письма подтверждения вернёт в приложение (animedroch://auth#access_token=…).
+        val path = "/auth/v1/signup?redirect_to=" + java.net.URLEncoder.encode(REDIRECT_URL, "UTF-8")
+        val o = call("POST", path, body, auth = false).json as? JSONObject ?: throw AuthException("Пустой ответ сервера")
         if (o.has("access_token")) {
             saveSession(o)
             return SignUpResult.LoggedIn
@@ -93,6 +98,39 @@ object Account {
     suspend fun deleteAccount() {
         call("POST", "/rest/v1/rpc/delete_my_account", JSONObject())
         clear()
+    }
+
+    // ---------- Никнейм ----------
+
+    const val NICK_MIN = 5
+    const val NICK_MAX = 20
+    private val NICK_RE = Regex("^[\\p{L}\\p{N}_.\\-]+$")
+
+    /** Текст ошибки для никнейма или null, если он подходит. */
+    fun nicknameProblem(name: String): String? {
+        val n = name.trim()
+        return when {
+            n.length < NICK_MIN -> "Никнейм — минимум $NICK_MIN символов"
+            n.length > NICK_MAX -> "Никнейм — максимум $NICK_MAX символов"
+            !NICK_RE.matches(n) -> "В никнейме можно использовать только буквы, цифры и _ . -"
+            else -> null
+        }
+    }
+
+    /** Свободен ли никнейм (без учёта регистра). Функция nickname_available на сервере. */
+    suspend fun nicknameAvailable(name: String): Boolean {
+        val res = call("POST", "/rest/v1/rpc/nickname_available", JSONObject().put("name", name.trim()), auth = false)
+        return res.text.trim() != "false"
+    }
+
+    /** Смена никнейма аккаунта. Занятый никнейм отклоняется уникальным индексом на сервере. */
+    suspend fun setNickname(name: String) {
+        val u = user ?: throw AuthException("Войдите в аккаунт")
+        val n = name.trim()
+        nicknameProblem(n)?.let { throw AuthException(it) }
+        if (!n.equals(u.nickname, ignoreCase = true) && !nicknameAvailable(n)) throw AuthException("Никнейм «$n» уже занят")
+        call("POST", "/rest/v1/user_data", JSONObject().put("user_id", u.id).put("nickname", n), prefer = "resolution=merge-duplicates,return=minimal")
+        updateNickname(n)
     }
 
     // ---------- Вход через Google (OAuth + PKCE через Supabase) ----------
@@ -124,8 +162,11 @@ object Account {
             oauthError = "Google: " + error.replace('+', ' ')
             return false
         }
+        val fragment = uri.fragment?.let { android.net.Uri.parse("x://x?$it") }
+        val implicitToken = fragment?.getQueryParameter("access_token")
+        if (implicitToken != null) return signInWithTokens(implicitToken, fragment)
         val code = uri.getQueryParameter("code") ?: run {
-            oauthError = "Google не вернул код входа"
+            oauthError = "Вход не завершён, попробуйте ещё раз"
             return false
         }
         val verifier = prefs?.getString("pkce_verifier", null) ?: run {
@@ -150,6 +191,30 @@ object Account {
             oauthError = "Не удалось связаться с сервером. Проверьте интернет."
             false
         }
+    }
+
+    /** Ссылка подтверждения почты: токены приходят во фрагменте адреса. */
+    private suspend fun signInWithTokens(access: String, fragment: android.net.Uri): Boolean = try {
+        val res = request("GET", "/auth/v1/user", null, access, null)
+        val u = res.json as? JSONObject
+        if (res.code !in 200..299 || u == null) throw AuthException(errorMessage(res))
+        saveSession(
+            JSONObject()
+                .put("access_token", access)
+                .put("refresh_token", fragment.getQueryParameter("refresh_token").orEmpty())
+                .put("expires_in", fragment.getQueryParameter("expires_in")?.toLongOrNull() ?: 3600L)
+                .put("user", u),
+        )
+        oauthError = null
+        true
+    } catch (e: kotlinx.coroutines.CancellationException) {
+        throw e
+    } catch (e: AuthException) {
+        oauthError = e.message
+        false
+    } catch (_: Exception) {
+        oauthError = "Не удалось связаться с сервером. Проверьте интернет."
+        false
     }
 
     private fun b64url(bytes: ByteArray): String =
@@ -179,9 +244,8 @@ object Account {
         accessToken = o.optString("access_token")
         refreshToken = o.optString("refresh_token")
         expiresAt = System.currentTimeMillis() + o.optLong("expires_in", 3600L) * 1000L
-        val meta = u.optJSONObject("user_metadata")
-        // Регистрация по почте — nickname; Google — full_name / name.
-        val nickname = listOf("nickname", "full_name", "name").firstNotNullOfOrNull { k -> meta?.optString(k)?.takeIf { it.isNotBlank() } }
+        // Никнейм задаётся при регистрации по почте; у входа через Google его нет — спросим отдельно.
+        val nickname = u.optJSONObject("user_metadata")?.optString("nickname")?.takeIf { it.isNotBlank() }
             ?: user?.nickname
         user = User(u.optString("id"), u.optString("email"), nickname)
         prefs?.edit()
@@ -223,7 +287,7 @@ object Account {
 
     // ---------- HTTP ----------
 
-    private class Response(val code: Int, val json: Any?)
+    private class Response(val code: Int, val json: Any?, val text: String)
 
     private suspend fun call(method: String, path: String, body: JSONObject?, auth: Boolean = true, prefer: String? = null): Response {
         if (!configured) throw AuthException("Сервер аккаунтов не подключён в этой сборке")
@@ -263,7 +327,7 @@ object Account {
                         else -> null
                     }
                 }.getOrNull()
-                Response(code, json)
+                Response(code, json, text)
             } finally {
                 c.disconnect()
             }
@@ -276,6 +340,8 @@ object Account {
         val msg = listOf("msg", "error_description", "message").firstNotNullOfOrNull { k -> o?.optString(k)?.takeIf { it.isNotBlank() } }.orEmpty()
         val lower = (code + " " + msg).lowercase()
         return when {
+            "23505" in lower || "duplicate key" in lower || "database error saving new user" in lower -> "Этот никнейм уже занят"
+            "pgrst202" in lower || "could not find the function" in lower -> "На сервере не выполнен SQL из README (функции никнейма)"
             "invalid_credentials" in lower || "invalid login credentials" in lower -> "Неверная почта или пароль"
             "email_not_confirmed" in lower || "email not confirmed" in lower -> "Почта не подтверждена: откройте письмо и перейдите по ссылке"
             "user_already_exists" in lower || "already registered" in lower -> "Аккаунт с этой почтой уже есть — войдите"

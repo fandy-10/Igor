@@ -58,9 +58,11 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
+import com.animedroch.app.data.Account
 import com.animedroch.app.data.Anime
 import com.animedroch.app.data.AppTab
 import com.animedroch.app.data.Catalog
+import com.animedroch.app.data.CloudSync
 import com.animedroch.app.data.Library
 import com.animedroch.app.data.NetworkMonitor
 import com.animedroch.app.data.Settings
@@ -195,6 +197,9 @@ private fun MainContent(library: Library, settings: Settings, progress: WatchPro
             AccountScreen(onClose = { accountOpen = false })
         }
     }
+
+    // Вход через Google или старый аккаунт без никнейма — сначала выбираем уникальный никнейм.
+    if (Account.loggedIn && CloudSync.needsNickname) NicknameDialog(required = true, onDismiss = {})
 
     sheetFor?.let { a -> StatusSheet(a, library, onDismiss = { sheetFor = null }) }
     if (editTabs) TabOrderDialog(settings, onDismiss = { editTabs = false })

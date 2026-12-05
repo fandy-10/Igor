@@ -111,7 +111,8 @@ python make_video.py --help                     # все параметры
   к интернету», плеер встаёт на паузу. Как только сеть появляется (Android подтвердил выход в интернет), заглушка
   исчезает сама. Код — `data/NetworkMonitor.kt`, `ui/OfflineScreen.kt`.
 - **Аккаунт Animedroch (Supabase).** Профиль → «Войти или создать аккаунт»: регистрация и вход по почте и паролю.
-  В аккаунте хранятся списки, «любимое», прогресс просмотра, имя и статус — они синхронизируются между телефонами
+  Никнейм аккаунта уникален (от 5 до 20 символов: буквы, цифры, `_ . -`); при входе через Google приложение
+  просит его задать. В аккаунте хранятся списки, «любимое», прогресс просмотра, никнейм и статус — они синхронизируются между телефонами
   (при слиянии побеждает более позднее изменение). Код — `data/Account.kt`, `data/CloudSync.kt`, `ui/AccountScreen.kt`.
 
   **Настройка сервера (один раз):**
@@ -140,6 +141,28 @@ python make_video.py --help                     # все параметры
      $$;
      revoke execute on function public.delete_my_account() from public, anon;
      grant execute on function public.delete_my_account() to authenticated;
+
+     -- Уникальный никнейм (без учёта регистра) и проверка «свободен ли» до регистрации
+     create unique index if not exists user_data_nickname_unique on public.user_data (lower(nickname));
+     create or replace function public.nickname_available(name text) returns boolean
+       language sql stable security definer set search_path = '' as $fn$
+       select not exists (select 1 from public.user_data where lower(nickname) = lower(trim(name)));
+     $fn$;
+     grant execute on function public.nickname_available(text) to anon, authenticated;
+
+     -- Строка user_data с никнеймом создаётся сразу при регистрации: занятый никнейм не даст
+     -- создать второй аккаунт (у входа через Google никнейма нет — приложение попросит его задать)
+     create or replace function public.handle_new_user() returns trigger
+       language plpgsql security definer set search_path = '' as $fn$
+     begin
+       insert into public.user_data (user_id, nickname)
+       values (new.id, nullif(trim(new.raw_user_meta_data->>'nickname'), ''));
+       return new;
+     end;
+     $fn$;
+     drop trigger if exists on_auth_user_created on auth.users;
+     create trigger on_auth_user_created after insert on auth.users
+       for each row execute function public.handle_new_user();
      ```
   3. **Project Settings → API**: скопируйте **Project URL** и ключ **anon public**.
   4. В GitHub: репозиторий → **Settings → Secrets and variables → Actions → New repository secret** —
@@ -151,7 +174,8 @@ python make_video.py --help                     # все параметры
      OAuth client типа **Web application** с Authorized redirect URI
      `https://<project>.supabase.co/auth/v1/callback`; Client ID и Client Secret вставьте в Supabase →
      **Authentication → Sign In / Providers → Google**; в **Authentication → URL Configuration → Redirect URLs**
-     добавьте `animedroch://auth`. Приложение открывает вход в браузере (OAuth + PKCE) и получает сессию
+     добавьте `animedroch://auth` и поставьте его же в **Site URL** (иначе после входа браузер уйдёт на
+     `localhost:3000`). Приложение открывает вход в браузере (OAuth + PKCE) и получает сессию
      по возврату на `animedroch://auth`.
 
   anon key публичный по замыслу Supabase: каждый пользователь видит и меняет только свою строку (политика RLS выше).

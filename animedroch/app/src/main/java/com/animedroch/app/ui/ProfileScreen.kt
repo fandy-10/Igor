@@ -27,6 +27,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.AccountCircle
+import androidx.compose.material.icons.filled.Badge
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.automirrored.filled.Login
 import androidx.compose.material.icons.automirrored.filled.Logout
@@ -81,6 +82,7 @@ fun ProfileScreen(settings: Settings, onEditTabs: () -> Unit, onAccount: () -> U
     var editing by remember { mutableStateOf(false) }
     var confirmLogout by remember { mutableStateOf(false) }
     var confirmDelete by remember { mutableStateOf(false) }
+    var editNickname by remember { mutableStateOf(false) }
 
     val bannerPicker = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
         if (uri != null) scope.launch {
@@ -171,6 +173,8 @@ fun ProfileScreen(settings: Settings, onEditTabs: () -> Unit, onAccount: () -> U
                     )
                 } else {
                     MenuRow(Icons.Filled.AccountCircle, user.email, null, onClick = {})
+                    Divider()
+                    MenuRow(Icons.Filled.Badge, "Никнейм", user.nickname ?: "Задать") { editNickname = true }
                     Divider()
                     val syncText = when {
                         CloudSync.syncing -> "Синхронизация…"
@@ -270,9 +274,15 @@ fun ProfileScreen(settings: Settings, onEditTabs: () -> Unit, onAccount: () -> U
         )
     }
 
+    if (editNickname) {
+        NicknameDialog(initial = Account.user?.nickname ?: "", required = false, onDismiss = { editNickname = false })
+    }
+
     if (editing) {
-        EditProfileDialog(settings.nickname, settings.bio, onDismiss = { editing = false }) { n, b ->
-            settings.updateProfile(n, b)
+        // С аккаунтом никнейм меняется отдельно (он уникален и проверяется на сервере).
+        val withAccount = Account.loggedIn
+        EditProfileDialog(settings.nickname, settings.bio, nameEditable = !withAccount, onDismiss = { editing = false }) { n, b ->
+            settings.updateProfile(if (withAccount) settings.nickname else n, b)
             editing = false
         }
     }
@@ -313,7 +323,7 @@ private fun MenuRow(icon: ImageVector, title: String, value: String?, onClick: (
 }
 
 @Composable
-private fun EditProfileDialog(name: String, bio: String, onDismiss: () -> Unit, onSave: (String, String) -> Unit) {
+private fun EditProfileDialog(name: String, bio: String, nameEditable: Boolean, onDismiss: () -> Unit, onSave: (String, String) -> Unit) {
     var n by remember { mutableStateOf(name) }
     var b by remember { mutableStateOf(bio) }
     val colors = OutlinedTextFieldDefaults.colors(
@@ -330,8 +340,13 @@ private fun EditProfileDialog(name: String, bio: String, onDismiss: () -> Unit, 
         title = { Text("Профиль", color = C.Text, fontWeight = FontWeight.Bold) },
         text = {
             Column {
-                OutlinedTextField(n, { n = it.take(30) }, label = { Text("Имя") }, singleLine = true, colors = colors)
-                Spacer(Modifier.height(10.dp))
+                if (nameEditable) {
+                    OutlinedTextField(n, { n = it.take(30) }, label = { Text("Имя") }, singleLine = true, colors = colors)
+                    Spacer(Modifier.height(10.dp))
+                } else {
+                    Text("Никнейм меняется в разделе «Аккаунт»", color = C.TextMuted, fontSize = 12.sp)
+                    Spacer(Modifier.height(10.dp))
+                }
                 OutlinedTextField(b, { b = it.take(80) }, label = { Text("Статус") }, colors = colors)
             }
         },
