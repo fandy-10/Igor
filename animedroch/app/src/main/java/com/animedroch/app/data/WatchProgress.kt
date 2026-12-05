@@ -21,6 +21,9 @@ class WatchProgress(context: Context) {
     private val prefs = context.getSharedPreferences("progress", Context.MODE_PRIVATE)
     val items = mutableStateMapOf<String, EpisodeProgress>()
 
+    /** Вызывается после каждого изменения (синхронизация с аккаунтом). */
+    var onChange: (() -> Unit)? = null
+
     init {
         prefs.getString("items", null)?.let { raw ->
             runCatching {
@@ -45,6 +48,7 @@ class WatchProgress(context: Context) {
         val pos = if (old != null && old.watched && positionSec < 5) old.positionSec else positionSec
         items[key(animeId, ep)] = EpisodeProgress(animeId, ep, pos, maxOf(durationSec, old?.durationSec ?: 0), System.currentTimeMillis())
         save()
+        onChange?.invoke()
     }
 
     /** Последняя открытая серия тайтла. */
@@ -56,10 +60,28 @@ class WatchProgress(context: Context) {
             .sortedByDescending { it.updatedAt }
 
     private fun save() {
+        prefs.edit().putString("items", exportJson().toString()).apply()
+    }
+
+    // ---------- Синхронизация ----------
+
+    fun exportJson(): JSONArray {
         val arr = JSONArray()
         items.values.forEach {
             arr.put(JSONObject().put("a", it.animeId).put("e", it.episode).put("p", it.positionSec).put("d", it.durationSec).put("t", it.updatedAt))
         }
-        prefs.edit().putString("items", arr.toString()).apply()
+        return arr
+    }
+
+    /** Слияние с данными сервера: по каждой серии побеждает более свежая запись. */
+    fun mergeJson(arr: JSONArray?) {
+        if (arr == null) return
+        for (i in 0 until arr.length()) {
+            val o = arr.optJSONObject(i) ?: continue
+            val p = runCatching { EpisodeProgress(o.getInt("a"), o.getInt("e"), o.getInt("p"), o.getInt("d"), o.getLong("t")) }.getOrNull() ?: continue
+            val local = items[key(p.animeId, p.episode)]
+            if (local == null || p.updatedAt > local.updatedAt) items[key(p.animeId, p.episode)] = p
+        }
+        save()
     }
 }

@@ -8,11 +8,14 @@ import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.lifecycle.lifecycleScope
+import com.animedroch.app.data.Account
 import com.animedroch.app.data.AniLibria
 import com.animedroch.app.data.Animevost
 import com.animedroch.app.data.Catalog
+import com.animedroch.app.data.CloudSync
 import com.animedroch.app.data.Episodes
 import com.animedroch.app.data.Library
+import com.animedroch.app.data.NetworkMonitor
 import com.animedroch.app.data.PosterResolver
 import com.animedroch.app.data.Settings
 import com.animedroch.app.data.StreamQuality
@@ -37,6 +40,11 @@ class MainActivity : ComponentActivity() {
         AniLibria.init(applicationContext)
         Animevost.init(applicationContext)
         val progress = WatchProgress(applicationContext)
+        NetworkMonitor.init(applicationContext)
+        Account.init(applicationContext)
+        CloudSync.attach(library, progress, settings)
+        // Подтягиваем списки и прогресс из аккаунта (если вход выполнен).
+        CloudSync.syncNow()
         // Подтягиваем свежий список официальных серий из репозитория (без обновления APK).
         // Серии AniLibria загружаются на странице тайтла (см. AniLibria.load).
         lifecycleScope.launch { runCatching { Episodes.refresh() } }
@@ -46,6 +54,12 @@ class MainActivity : ComponentActivity() {
                 AnimedrochApp(library, settings, progress)
             }
         }
+    }
+
+    override fun onStop() {
+        super.onStop()
+        // Приложение уходит в фон — отправляем несохранённые изменения в аккаунт.
+        CloudSync.flush()
     }
 
     /** Версия 4.5 сохраняла cookie входа в Anime365; источник убран — удаляем сессию с телефона. */

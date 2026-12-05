@@ -60,7 +60,16 @@ class Settings(private val context: Context) {
         prefs.edit().putString("tabOrder", tabOrder.joinToString(",") { it.name }).apply()
     }
 
+    /** Вызывается при смене имени или статуса (синхронизация с аккаунтом). */
+    var onProfileChange: (() -> Unit)? = null
+
     fun updateProfile(name: String, about: String) {
+        applyProfile(name, about)
+        onProfileChange?.invoke()
+    }
+
+    /** Имя и статус из аккаунта — без повторной отправки на сервер. */
+    fun applyProfile(name: String, about: String) {
         nickname = name.trim().ifBlank { "Отаку" }.take(30)
         bio = about.trim().take(80)
         prefs.edit().putString("nickname", nickname).putString("bio", bio).apply()

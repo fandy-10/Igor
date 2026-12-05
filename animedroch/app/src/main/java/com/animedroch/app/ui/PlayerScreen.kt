@@ -77,6 +77,7 @@ import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.ui.PlayerView
+import com.animedroch.app.data.NetworkMonitor
 import com.animedroch.app.data.StreamQuality
 import com.animedroch.app.data.Anime
 import com.animedroch.app.data.Episode
@@ -489,6 +490,9 @@ private fun ExoVideoPlayer(
             }
         }
     }
+    // Пропал интернет — ставим на паузу (поверх плеера показывается экран «Нет подключения»).
+    val online = NetworkMonitor.online
+    LaunchedEffect(player, online) { if (!online) player.pause() }
     // Кнопка «Пропустить опенинг», пока позиция внутри диапазона опенинга.
     var inOpening by remember(player) { mutableStateOf(false) }
     if (openingSec != null) {

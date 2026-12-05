@@ -12,8 +12,16 @@ android {
         applicationId = "com.animedroch.app"
         minSdk = 24
         targetSdk = 35
-        versionCode = 11
-        versionName = "4.7"
+        versionCode = 12
+        versionName = "4.8"
+
+        // Сервер аккаунтов (Supabase). Значения берутся из секретов GitHub Actions
+        // SUPABASE_URL и SUPABASE_ANON_KEY (или из gradle.properties при локальной сборке).
+        // anon key — публичный ключ клиента, доступ к данным ограничен политиками RLS.
+        val supabaseUrl = (System.getenv("SUPABASE_URL") ?: providers.gradleProperty("SUPABASE_URL").orNull ?: "").trim().trimEnd('/')
+        val supabaseKey = (System.getenv("SUPABASE_ANON_KEY") ?: providers.gradleProperty("SUPABASE_ANON_KEY").orNull ?: "").trim()
+        buildConfigField("String", "SUPABASE_URL", "\"$supabaseUrl\"")
+        buildConfigField("String", "SUPABASE_ANON_KEY", "\"$supabaseKey\"")
     }
 
     buildTypes {
@@ -35,6 +43,7 @@ android {
     }
     buildFeatures {
         compose = true
+        buildConfig = true
     }
 }
 

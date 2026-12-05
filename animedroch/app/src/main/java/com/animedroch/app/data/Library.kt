@@ -25,7 +25,19 @@ class Library(context: Context) {
     private val prefs = context.getSharedPreferences("library", Context.MODE_PRIVATE)
     val entries = mutableStateMapOf<Int, LibraryEntry>()
 
+    /** Удалённые из списков тайтлы: ID -> время удаления (чтобы синхронизация не вернула их обратно). */
+    private val removed = HashMap<Int, Long>()
+
+    /** Вызывается после каждого изменения (синхронизация с аккаунтом). */
+    var onChange: (() -> Unit)? = null
+
     init {
+        prefs.getString("removed", null)?.let { raw ->
+            runCatching {
+                val o = JSONObject(raw)
+                o.keys().forEach { k -> k.toIntOrNull()?.let { removed[it] = o.optLong(k) } }
+            }
+        }
         prefs.getString("entries", null)?.let { raw ->
             runCatching {
                 val arr = JSONArray(raw)
@@ -61,15 +73,60 @@ class Library(context: Context) {
     fun favoriteCount(): Int = entries.values.count { it.favorite }
 
     private fun update(anime: Anime, status: ListStatus?, favorite: Boolean) {
-        if (status == null && !favorite) entries.remove(anime.id)
-        else entries[anime.id] = LibraryEntry(anime, status, favorite, System.currentTimeMillis())
+        val now = System.currentTimeMillis()
+        if (status == null && !favorite) {
+            entries.remove(anime.id)
+            removed[anime.id] = now
+        } else {
+            entries[anime.id] = LibraryEntry(anime, status, favorite, now)
+            removed.remove(anime.id)
+        }
         save()
+        onChange?.invoke()
     }
 
     private fun save() {
         val arr = JSONArray()
         entries.values.forEach { arr.put(toJson(it)) }
-        prefs.edit().putString("entries", arr.toString()).apply()
+        val rm = JSONObject()
+        removed.forEach { (id, t) -> rm.put(id.toString(), t) }
+        prefs.edit().putString("entries", arr.toString()).putString("removed", rm.toString()).apply()
+    }
+
+    // ---------- Синхронизация ----------
+
+    /** Снимок для сервера: {"entries": [...], "removed": {"id": time}}. */
+    fun exportJson(): JSONObject {
+        val arr = JSONArray()
+        entries.values.forEach { arr.put(toJson(it)) }
+        val rm = JSONObject()
+        removed.forEach { (id, t) -> rm.put(id.toString(), t) }
+        return JSONObject().put("entries", arr).put("removed", rm)
+    }
+
+    /** Слияние с данными сервера: по каждому тайтлу побеждает более позднее изменение. */
+    fun mergeJson(o: JSONObject?) {
+        if (o == null) return
+        o.optJSONObject("removed")?.let { rm ->
+            rm.keys().forEach { k ->
+                val id = k.toIntOrNull() ?: return@forEach
+                val t = rm.optLong(k)
+                if (t > (removed[id] ?: 0L)) removed[id] = t
+            }
+        }
+        o.optJSONArray("entries")?.let { arr ->
+            for (i in 0 until arr.length()) {
+                val e = runCatching { fromJson(arr.getJSONObject(i)) }.getOrNull() ?: continue
+                val local = entries[e.anime.id]
+                if (local == null || e.updatedAt > local.updatedAt) entries[e.anime.id] = e
+            }
+        }
+        removed.forEach { (id, t) ->
+            val e = entries[id]
+            if (e != null && e.updatedAt <= t) entries.remove(id)
+        }
+        removed.keys.retainAll { id -> entries[id] == null }
+        save()
     }
 
     private fun migrateOldFavorites(context: Context) {

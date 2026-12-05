@@ -1,0 +1,226 @@
+package com.animedroch.app.data
+
+import android.content.Context
+import android.content.SharedPreferences
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import com.animedroch.app.BuildConfig
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
+import org.json.JSONArray
+import org.json.JSONObject
+import java.io.IOException
+import java.net.HttpURLConnection
+import java.net.URL
+
+/**
+ * Аккаунт Animedroch на сервере Supabase (REST: /auth/v1 — вход и регистрация, /rest/v1 — данные).
+ *
+ * Пароль отправляется только на сервер по HTTPS и на телефоне не хранится. Хранятся токены
+ * сессии (access + refresh); access-токен обновляется автоматически.
+ */
+object Account {
+    private val URL_BASE = BuildConfig.SUPABASE_URL
+    private val ANON_KEY = BuildConfig.SUPABASE_ANON_KEY
+
+    /** Сервер прописан в сборке (секреты SUPABASE_URL / SUPABASE_ANON_KEY в GitHub). */
+    val configured: Boolean get() = URL_BASE.startsWith("https://") && ANON_KEY.isNotBlank()
+
+    data class User(val id: String, val email: String, val nickname: String?)
+
+    var user by mutableStateOf<User?>(null)
+        private set
+
+    val loggedIn: Boolean get() = user != null
+
+    private var prefs: SharedPreferences? = null
+    private var accessToken: String? = null
+    private var refreshToken: String? = null
+    private var expiresAt: Long = 0L
+    private val refreshLock = Mutex()
+
+    class AuthException(message: String) : Exception(message)
+
+    sealed class SignUpResult {
+        /** Аккаунт создан, вход выполнен. */
+        object LoggedIn : SignUpResult()
+
+        /** На сервере включено подтверждение почты: нужно перейти по ссылке из письма и войти. */
+        data class ConfirmEmail(val email: String) : SignUpResult()
+    }
+
+    fun init(context: Context) {
+        val p = context.getSharedPreferences("account", Context.MODE_PRIVATE)
+        prefs = p
+        val id = p.getString("id", null)
+        val refresh = p.getString("refresh", null)
+        if (configured && id != null && refresh != null) {
+            accessToken = p.getString("access", null)
+            refreshToken = refresh
+            expiresAt = p.getLong("expires", 0L)
+            user = User(id, p.getString("email", null).orEmpty(), p.getString("nickname", null))
+        }
+    }
+
+    suspend fun signIn(email: String, password: String) {
+        val res = call("POST", "/auth/v1/token?grant_type=password", JSONObject().put("email", email.trim()).put("password", password), auth = false)
+        saveSession(res.json as? JSONObject ?: throw AuthException("Пустой ответ сервера"))
+    }
+
+    suspend fun signUp(email: String, password: String, nickname: String): SignUpResult {
+        val body = JSONObject()
+            .put("email", email.trim())
+            .put("password", password)
+            .put("data", JSONObject().put("nickname", nickname.trim()))
+        val o = call("POST", "/auth/v1/signup", body, auth = false).json as? JSONObject ?: throw AuthException("Пустой ответ сервера")
+        if (o.has("access_token")) {
+            saveSession(o)
+            return SignUpResult.LoggedIn
+        }
+        return SignUpResult.ConfirmEmail(email.trim())
+    }
+
+    /** Выход: отзываем сессию на сервере (если есть сеть) и стираем токены с телефона. */
+    suspend fun signOut() {
+        if (loggedIn) runCatching { call("POST", "/auth/v1/logout", null) }
+        clear()
+    }
+
+    /** Удаление аккаунта и всех его данных на сервере (функция delete_my_account, см. README). */
+    suspend fun deleteAccount() {
+        call("POST", "/rest/v1/rpc/delete_my_account", JSONObject())
+        clear()
+    }
+
+    fun updateNickname(nickname: String) {
+        val u = user ?: return
+        user = u.copy(nickname = nickname)
+        prefs?.edit()?.putString("nickname", nickname)?.apply()
+    }
+
+    // ---------- Данные (PostgREST) ----------
+
+    /** Строка пользователя из таблицы user_data или null, если её ещё нет. */
+    suspend fun loadUserData(): JSONObject? =
+        (call("GET", "/rest/v1/user_data?select=*", null).json as? JSONArray)?.optJSONObject(0)
+
+    suspend fun saveUserData(row: JSONObject) {
+        val u = user ?: return
+        call("POST", "/rest/v1/user_data", row.put("user_id", u.id), prefer = "resolution=merge-duplicates,return=minimal")
+    }
+
+    // ---------- Сессия ----------
+
+    private fun saveSession(o: JSONObject) {
+        val u = o.optJSONObject("user") ?: throw AuthException("Пустой ответ сервера")
+        accessToken = o.optString("access_token")
+        refreshToken = o.optString("refresh_token")
+        expiresAt = System.currentTimeMillis() + o.optLong("expires_in", 3600L) * 1000L
+        val nickname = u.optJSONObject("user_metadata")?.optString("nickname")?.takeIf { it.isNotBlank() }
+            ?: user?.nickname
+        user = User(u.optString("id"), u.optString("email"), nickname)
+        prefs?.edit()
+            ?.putString("id", u.optString("id"))
+            ?.putString("email", u.optString("email"))
+            ?.putString("nickname", nickname)
+            ?.putString("access", accessToken)
+            ?.putString("refresh", refreshToken)
+            ?.putLong("expires", expiresAt)
+            ?.apply()
+    }
+
+    private fun clear() {
+        accessToken = null
+        refreshToken = null
+        expiresAt = 0L
+        user = null
+        prefs?.edit()?.clear()?.apply()
+    }
+
+    /** Свежий access-токен; обновляет его по refresh-токену за минуту до истечения. */
+    private suspend fun validToken(force: Boolean = false): String {
+        return refreshLock.withLock { refreshIfNeeded(force) }
+    }
+
+    private suspend fun refreshIfNeeded(force: Boolean): String {
+        val current = accessToken
+        if (!force && current != null && System.currentTimeMillis() < expiresAt - 60_000) return current
+        val refresh = refreshToken ?: throw AuthException("Войдите в аккаунт")
+        val res = request("POST", "/auth/v1/token?grant_type=refresh_token", JSONObject().put("refresh_token", refresh), null, null)
+        if (res.code == 400 || res.code == 401 || res.code == 403) {
+            clear()
+            throw AuthException("Сессия истекла, войдите снова")
+        }
+        if (res.code !in 200..299) throw IOException("HTTP ${res.code}")
+        saveSession(res.json as? JSONObject ?: throw IOException("Пустой ответ сервера"))
+        return accessToken ?: throw AuthException("Войдите в аккаунт")
+    }
+
+    // ---------- HTTP ----------
+
+    private class Response(val code: Int, val json: Any?)
+
+    private suspend fun call(method: String, path: String, body: JSONObject?, auth: Boolean = true, prefer: String? = null): Response {
+        if (!configured) throw AuthException("Сервер аккаунтов не подключён в этой сборке")
+        var res = request(method, path, body, if (auth) validToken() else null, prefer)
+        if (auth && res.code == 401) res = request(method, path, body, validToken(force = true), prefer)
+        if (res.code !in 200..299) throw AuthException(errorMessage(res))
+        return res
+    }
+
+    private suspend fun request(method: String, path: String, body: JSONObject?, token: String?, prefer: String?): Response =
+        withContext(Dispatchers.IO) {
+            val c = URL(URL_BASE + path).openConnection() as HttpURLConnection
+            try {
+                c.connectTimeout = 10_000
+                c.readTimeout = 15_000
+                c.requestMethod = method
+                c.setRequestProperty("apikey", ANON_KEY)
+                c.setRequestProperty("Authorization", "Bearer " + (token ?: ANON_KEY))
+                c.setRequestProperty("Accept", "application/json")
+                c.setRequestProperty("User-Agent", Http.USER_AGENT)
+                if (prefer != null) c.setRequestProperty("Prefer", prefer)
+                if (body != null) {
+                    c.doOutput = true
+                    c.setRequestProperty("Content-Type", "application/json; charset=UTF-8")
+                    c.outputStream.use { it.write(body.toString().toByteArray(Charsets.UTF_8)) }
+                }
+                val code = c.responseCode
+                val stream = if (code in 200..299) c.inputStream else c.errorStream
+                val text = stream?.bufferedReader()?.use { it.readText() }?.trim().orEmpty()
+                val json = runCatching {
+                    when {
+                        text.startsWith("[") -> JSONArray(text)
+                        text.startsWith("{") -> JSONObject(text)
+                        else -> null
+                    }
+                }.getOrNull()
+                Response(code, json)
+            } finally {
+                c.disconnect()
+            }
+        }
+
+    /** Ошибки Supabase Auth: {error_code, msg} (новый формат) или {error, error_description} (старый). */
+    private fun errorMessage(res: Response): String {
+        val o = res.json as? JSONObject
+        val code = o?.optString("error_code")?.takeIf { it.isNotBlank() } ?: o?.optString("error").orEmpty()
+        val msg = listOf("msg", "error_description", "message").firstNotNullOfOrNull { k -> o?.optString(k)?.takeIf { it.isNotBlank() } }.orEmpty()
+        val lower = (code + " " + msg).lowercase()
+        return when {
+            "invalid_credentials" in lower || "invalid login credentials" in lower -> "Неверная почта или пароль"
+            "email_not_confirmed" in lower || "email not confirmed" in lower -> "Почта не подтверждена: откройте письмо и перейдите по ссылке"
+            "user_already_exists" in lower || "already registered" in lower -> "Аккаунт с этой почтой уже есть — войдите"
+            "weak_password" in lower || "password should be" in lower -> "Слишком простой пароль: минимум 6 символов"
+            "email_address_invalid" in lower || "invalid format" in lower -> "Некорректная почта"
+            "rate_limit" in lower || res.code == 429 -> "Слишком много попыток, подождите пару минут"
+            "signup_disabled" in lower -> "Регистрация на сервере отключена"
+            res.code >= 500 -> "Сервер аккаунтов недоступен, попробуйте позже"
+            msg.isNotBlank() -> msg
+            else -> "Ошибка сервера (${res.code})"
+        }
+    }
+}

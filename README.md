@@ -92,7 +92,8 @@ python make_video.py --help                     # все параметры
     `"episodes": [{"n": 1, "url": "https://.../ep1.m3u8"}]`.
 
   Приложение при запуске скачивает свежий `episodes.json` из ветки `main`, так что новые серии появляются без
-  обновления APK. Прогресс просмотра, отметки просмотренных серий и «Продолжить просмотр» хранятся на телефоне.
+  обновления APK. Прогресс просмотра, отметки просмотренных серий и «Продолжить просмотр» хранятся на телефоне
+  (и в аккаунте, если вход выполнен).
   Плейлисты YouTube могут быть недоступны в некоторых регионах — тогда плеер предложит открыть видео в YouTube.
 - **AniLibria (API v1, `anilibria.top/api/v1`).** Если официального источника у тайтла нет, приложение ищет релиз
   на AniLibria (`/app/search/releases`, совпадение по `mal.id`) и берёт серии из `/anime/releases/{id}`:
@@ -106,6 +107,45 @@ python make_video.py --help                     # все параметры
 - **Переключение озвучки.** Если у тайтла несколько источников, на странице тайтла и в плеере появляется ряд
   «Озвучка»: официальный канал, AniLibria, AnimeVost. Выбор запоминается для каждого тайтла, при переключении плеер
   открывает ту же серию. Ручная привязка релизов — в `episodes.json`: `"5114": {"anilibria": 9528, "animevost": 398}`.
+- **Только онлайн.** Без интернета приложение не загружается: поверх всех экранов показывается «Нет подключения
+  к интернету», плеер встаёт на паузу. Как только сеть появляется (Android подтвердил выход в интернет), заглушка
+  исчезает сама. Код — `data/NetworkMonitor.kt`, `ui/OfflineScreen.kt`.
+- **Аккаунт Animedroch (Supabase).** Профиль → «Войти или создать аккаунт»: регистрация и вход по почте и паролю.
+  В аккаунте хранятся списки, «любимое», прогресс просмотра, имя и статус — они синхронизируются между телефонами
+  (при слиянии побеждает более позднее изменение). Код — `data/Account.kt`, `data/CloudSync.kt`, `ui/AccountScreen.kt`.
+
+  **Настройка сервера (один раз):**
+  1. Зарегистрируйтесь на [supabase.com](https://supabase.com) → **New project** (бесплатный план).
+  2. **SQL Editor** → выполните:
+     ```sql
+     create table public.user_data (
+       user_id uuid primary key references auth.users on delete cascade default auth.uid(),
+       nickname text,
+       bio text,
+       library jsonb not null default '{}'::jsonb,
+       progress jsonb not null default '[]'::jsonb,
+       updated_at timestamptz not null default now()
+     );
+     alter table public.user_data enable row level security;
+     create policy "own data" on public.user_data for all to authenticated
+       using (auth.uid() = user_id) with check (auth.uid() = user_id);
+
+     -- «Удалить аккаунт» в приложении
+     create or replace function public.delete_my_account() returns void
+       language sql security definer set search_path = '' as $$
+       delete from auth.users where id = auth.uid();
+     $$;
+     revoke execute on function public.delete_my_account() from public, anon;
+     grant execute on function public.delete_my_account() to authenticated;
+     ```
+  3. **Project Settings → API**: скопируйте **Project URL** и ключ **anon public**.
+  4. В GitHub: репозиторий → **Settings → Secrets and variables → Actions → New repository secret** —
+     `SUPABASE_URL` (Project URL) и `SUPABASE_ANON_KEY` (anon public). Запустите **Build Animedroch APK** заново.
+  5. По желанию: **Authentication → Sign In / Providers → Email → Confirm email**. Если включено, после регистрации
+     приходит письмо со ссылкой, и войти можно только после перехода по ней; если выключено — вход сразу.
+
+  anon key публичный по замыслу Supabase: каждый пользователь видит и меняет только свою строку (политика RLS выше).
+  Пароль в приложении не хранится — только токены сессии.
 
 APK собирается в GitHub Actions (**Build Animedroch APK**) при любом пуше в `animedroch/`, либо вручную.
 Готовый файл — в релизе **animedroch-latest** (Releases → `Animedroch.apk`) и в Artifacts запуска.

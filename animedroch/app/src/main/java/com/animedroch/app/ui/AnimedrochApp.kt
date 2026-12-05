@@ -62,6 +62,7 @@ import com.animedroch.app.data.Anime
 import com.animedroch.app.data.AppTab
 import com.animedroch.app.data.Catalog
 import com.animedroch.app.data.Library
+import com.animedroch.app.data.NetworkMonitor
 import com.animedroch.app.data.Settings
 import com.animedroch.app.data.WatchProgress
 import kotlinx.coroutines.delay
@@ -70,8 +71,15 @@ import kotlinx.coroutines.launch
 @Composable
 fun AnimedrochApp(library: Library, settings: Settings, progress: WatchProgress) {
     var showSplash by rememberSaveable { mutableStateOf(true) }
+    val online = NetworkMonitor.online
+    // Без интернета приложение не загружается: экраны создаются только после первого подключения.
+    var started by rememberSaveable { mutableStateOf(online) }
+    LaunchedEffect(online) { if (online) started = true }
     Box(Modifier.fillMaxSize().background(C.Bg)) {
-        MainContent(library, settings, progress)
+        if (started) MainContent(library, settings, progress)
+        AnimatedVisibility(visible = !online, enter = fadeIn(), exit = fadeOut(tween(250))) {
+            OfflineScreen()
+        }
         AnimatedVisibility(visible = showSplash, enter = fadeIn(), exit = fadeOut(tween(400))) {
             Splash(onDone = { showSplash = false })
         }
@@ -90,6 +98,7 @@ private fun MainContent(library: Library, settings: Settings, progress: WatchPro
     var sheetFor by remember { mutableStateOf<Anime?>(null) }
     var editTabs by remember { mutableStateOf(false) }
     var playing by remember { mutableStateOf<PlayRequest?>(null) }
+    var accountOpen by rememberSaveable { mutableStateOf(false) }
 
     var catalogSection by rememberSaveable { mutableStateOf<String?>(null) }
     var catalogGenre by rememberSaveable { mutableStateOf<String?>(null) }
@@ -143,7 +152,7 @@ private fun MainContent(library: Library, settings: Settings, progress: WatchPro
                     onOpen = open,
                     onExplore = { tab = AppTab.Catalog },
                 )
-                AppTab.Profile -> ProfileScreen(settings = settings, onEditTabs = { editTabs = true })
+                AppTab.Profile -> ProfileScreen(settings = settings, onEditTabs = { editTabs = true }, onAccount = { accountOpen = true })
             }
         }
 
@@ -180,6 +189,10 @@ private fun MainContent(library: Library, settings: Settings, progress: WatchPro
 
         playing?.let { req ->
             key(req) { PlayerScreen(req, library, progress, onClose = { playing = null }) }
+        }
+
+        AnimatedVisibility(visible = accountOpen, enter = fadeIn(tween(200)), exit = fadeOut(tween(200))) {
+            AccountScreen(onClose = { accountOpen = false })
         }
     }
 

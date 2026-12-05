@@ -39,8 +39,13 @@ jobs:
           python3 animedroch/tools/fetch_posters.py
 
       # Android SDK уже установлен на раннерах ubuntu-latest (ANDROID_HOME).
+      # Сервер аккаунтов: секреты репозитория SUPABASE_URL и SUPABASE_ANON_KEY
+      # (Settings → Secrets and variables → Actions). Без них вход в аккаунт отключён.
       - name: Build release APK
         working-directory: animedroch
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY }}
         run: gradle assembleRelease --no-daemon --stacktrace
 
       - name: Collect APK

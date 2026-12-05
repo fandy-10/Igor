@@ -26,7 +26,12 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
+import androidx.compose.material.icons.filled.AccountCircle
 import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.automirrored.filled.Login
+import androidx.compose.material.icons.automirrored.filled.Logout
+import androidx.compose.material.icons.filled.PersonRemove
+import androidx.compose.material.icons.filled.Sync
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Notifications
@@ -61,17 +66,21 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
+import com.animedroch.app.data.Account
 import com.animedroch.app.data.Catalog
+import com.animedroch.app.data.CloudSync
 import com.animedroch.app.data.Settings
 import kotlinx.coroutines.launch
 import java.io.File
 
 /** Профиль: баннер, аватар, имя и настройки. Списки — на отдельном экране «Списки». */
 @Composable
-fun ProfileScreen(settings: Settings, onEditTabs: () -> Unit) {
+fun ProfileScreen(settings: Settings, onEditTabs: () -> Unit, onAccount: () -> Unit) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var editing by remember { mutableStateOf(false) }
+    var confirmLogout by remember { mutableStateOf(false) }
+    var confirmDelete by remember { mutableStateOf(false) }
 
     val bannerPicker = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
         if (uri != null) scope.launch {
@@ -151,6 +160,34 @@ fun ProfileScreen(settings: Settings, onEditTabs: () -> Unit) {
         }
 
         Column(Modifier.offset(y = (-36).dp)) {
+            Group("Аккаунт") {
+                val user = Account.user
+                if (user == null) {
+                    MenuRow(Icons.AutoMirrored.Filled.Login, "Войти или создать аккаунт", null, onAccount)
+                    Text(
+                        "Списки и прогресс просмотра будут сохраняться в аккаунте и переноситься на другие телефоны",
+                        color = C.TextMuted, fontSize = 12.sp,
+                        modifier = Modifier.padding(start = 62.dp, end = 14.dp, bottom = 12.dp),
+                    )
+                } else {
+                    MenuRow(Icons.Filled.AccountCircle, user.email, null, onClick = {})
+                    Divider()
+                    val syncText = when {
+                        CloudSync.syncing -> "Синхронизация…"
+                        CloudSync.error != null -> "Ошибка"
+                        CloudSync.lastSync != null -> "Готово, " + java.text.SimpleDateFormat("HH:mm", java.util.Locale.getDefault()).format(java.util.Date(CloudSync.lastSync!!))
+                        else -> "Синхронизировать"
+                    }
+                    MenuRow(Icons.Filled.Sync, "Синхронизация", syncText) { CloudSync.syncNow() }
+                    CloudSync.error?.let {
+                        Text(it, color = Color(0xFFF87171), fontSize = 12.sp, modifier = Modifier.padding(start = 62.dp, end = 14.dp, bottom = 10.dp))
+                    }
+                    Divider()
+                    MenuRow(Icons.AutoMirrored.Filled.Logout, "Выйти из аккаунта", null) { confirmLogout = true }
+                    Divider()
+                    MenuRow(Icons.Filled.PersonRemove, "Удалить аккаунт", null) { confirmDelete = true }
+                }
+            }
             Group("Оформление") {
                 MenuRow(Icons.Filled.SwapHoriz, "Порядок кнопок меню", null, onEditTabs)
                 Divider()
@@ -191,6 +228,46 @@ fun ProfileScreen(settings: Settings, onEditTabs: () -> Unit) {
             Spacer(Modifier.height(24.dp))
             Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) { AppLogo(emblem = 32.dp, textSize = 17.sp) }
         }
+    }
+
+    if (confirmLogout) {
+        AlertDialog(
+            onDismissRequest = { confirmLogout = false },
+            containerColor = C.Surface,
+            title = { Text("Выйти из аккаунта?", color = C.Text, fontWeight = FontWeight.Bold) },
+            text = { Text("Списки и прогресс останутся на телефоне и в аккаунте.", color = C.TextDim) },
+            confirmButton = {
+                TextButton(onClick = {
+                    confirmLogout = false
+                    scope.launch {
+                        CloudSync.reset()
+                        Account.signOut()
+                    }
+                }) { Text("Выйти", color = C.Accent, fontWeight = FontWeight.Bold) }
+            },
+            dismissButton = { TextButton(onClick = { confirmLogout = false }) { Text("Отмена", color = C.TextDim) } },
+        )
+    }
+
+    if (confirmDelete) {
+        AlertDialog(
+            onDismissRequest = { confirmDelete = false },
+            containerColor = C.Surface,
+            title = { Text("Удалить аккаунт?", color = C.Text, fontWeight = FontWeight.Bold) },
+            text = { Text("Аккаунт и сохранённые в нём данные будут удалены с сервера навсегда. На телефоне списки останутся.", color = C.TextDim) },
+            confirmButton = {
+                TextButton(onClick = {
+                    confirmDelete = false
+                    scope.launch {
+                        CloudSync.reset()
+                        runCatching { Account.deleteAccount() }
+                            .onSuccess { Toast.makeText(context, "Аккаунт удалён", Toast.LENGTH_SHORT).show() }
+                            .onFailure { Toast.makeText(context, it.message ?: "Не удалось удалить аккаунт", Toast.LENGTH_LONG).show() }
+                    }
+                }) { Text("Удалить", color = Color(0xFFF87171), fontWeight = FontWeight.Bold) }
+            },
+            dismissButton = { TextButton(onClick = { confirmDelete = false }) { Text("Отмена", color = C.TextDim) } },
+        )
     }
 
     if (editing) {
