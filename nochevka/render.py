@@ -33,6 +33,8 @@ import numpy as np
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 
+import json  # noqa: E402
+
 import gfx  # noqa: E402
 import scenes  # noqa: E402
 import sfx  # noqa: E402
@@ -43,9 +45,10 @@ import ui  # noqa: E402
 ROOT = HERE.parent
 TEMP = ROOT / "temp" / "nochevka"
 VOICE_DIR = ROOT / "voice" / "nochevka"
+WORDS_FILE = HERE / "voice_words.json"   # пословные тайминги готовой озвучки (из ElevenLabs)
 SR = sfx.SR
 LEAD = 0.06
-MAX_LEN = 61.0       # целевая длина, с
+MAX_LEN = 60.5       # целевая длина, с
 TEMPO_CAP = 1.15
 
 
@@ -104,8 +107,10 @@ class Frame:
 
 
 class Timeline:
-    def __init__(self, audio: dict, silent: bool):
+    def __init__(self, audio: dict, silent: bool, offsets: dict | None = None):
         items = story.ITEMS
+        offsets = offsets or {}
+        wt = json.loads(WORDS_FILE.read_text(encoding="utf-8")) if WORDS_FILE.exists() else {}
         dur = {}
         for it in items:
             if it.role:
@@ -140,6 +145,14 @@ class Timeline:
                 for c, wgt in zip(chs, weights):
                     cts.append((st + (en - st) * acc / tot, c))
                     acc += wgt
+                real = [w for w in wt.get(it.id, []) if re.search(r"\w", w[0])]
+                if it.id in offsets and len(real) == len(words):
+                    # тайминги слов из ElevenLabs: начало куска = начало его первого слова
+                    k, cts = 0, []
+                    for c in chs:
+                        ws = (real[k][1] - offsets[it.id]) / self.tempo
+                        cts.append((st + max(0.0, ws), c))
+                        k += len(c)
                 self.lines.append(dict(id=it.id, role=it.role, start=st, end=en, audio=audio.get(it.id),
                                        chunks=cts))
                 self.span[it.id] = (st, en)
@@ -236,10 +249,17 @@ class Timeline:
 # --------------------------------------------------------------------------- #
 # Озвучка
 # --------------------------------------------------------------------------- #
-def decode(path: Path) -> np.ndarray:
+def decode(path: Path):
+    """-> (звук без тишины по краям, сколько секунд срезано в начале)."""
     r = subprocess.run(["ffmpeg", "-v", "error", "-i", str(path), "-f", "f32le", "-ac", "1", "-ar", str(SR), "-"],
                        capture_output=True, check=True)
-    return tts.trim(np.frombuffer(r.stdout, np.float32).astype(np.float64))
+    a = np.frombuffer(r.stdout, np.float32).astype(np.float64)
+    idx = np.where(np.abs(a) > 0.01)[0]
+    if not len(idx):
+        return a, 0.0
+    pad = int(0.03 * SR)
+    s0 = max(0, idx[0] - pad)
+    return a[s0: idx[-1] + pad], s0 / SR
 
 
 def atempo(a: np.ndarray, k: float) -> np.ndarray:
@@ -249,15 +269,15 @@ def atempo(a: np.ndarray, k: float) -> np.ndarray:
     return np.frombuffer(r.stdout, np.float32).astype(np.float64)
 
 
-def load_voices(model) -> dict:
-    audio, missing = {}, []
+def load_voices(model):
+    audio, offsets, missing = {}, {}, []
     for it in story.ITEMS:
         if not it.role:
             continue
         path = next((VOICE_DIR / f"{it.id}{ext}" for ext in (".mp3", ".wav", ".m4a")
                      if (VOICE_DIR / f"{it.id}{ext}").exists()), None)
         if path:
-            audio[it.id] = decode(path)
+            audio[it.id], offsets[it.id] = decode(path)
         else:
             missing.append(it)
     log(f"Озвучка из {VOICE_DIR.relative_to(ROOT)}: {len(audio)} реплик, нет файлов: "
@@ -270,7 +290,7 @@ def load_voices(model) -> dict:
             except (Exception, SystemExit) as e:  # ключ без права text_to_speech и т. п.
                 log(f"API ElevenLabs недоступен ({type(e).__name__}: {str(e)[:200]}); остальные реплики без голоса")
                 break
-    return audio
+    return audio, offsets
 
 
 # --------------------------------------------------------------------------- #
@@ -400,8 +420,8 @@ def main():
     ap.add_argument("--stills-dir", default=str(ROOT / "output" / "stills"))
     args = ap.parse_args()
 
-    audio = {} if args.silent else load_voices(args.model)
-    tl = Timeline(audio, args.silent)
+    audio, offsets = ({}, {}) if args.silent else load_voices(args.model)
+    tl = Timeline(audio, args.silent, offsets)
     log(f"Длительность: {tl.total:.1f} с, реплик: {len(tl.lines)}, планов: {len(tl.shots)}")
     for ln in tl.lines:
         log(f"  {ln['id']} {ln['start']:6.2f}-{ln['end']:6.2f}")
