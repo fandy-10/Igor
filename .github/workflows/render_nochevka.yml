@@ -1,0 +1,100 @@
+name: Render nochevka cartoon
+
+# Мультик «Что делать, если обосрался на ночёвке прямо в кровати с другом?» (nochevka/).
+# Собирается сам при пуше изменений в nochevka/ или voice/nochevka/ (в любую ветку) или вручную.
+# Озвучка: voice/nochevka/<id>.mp3 (ElevenLabs), id реплик — в nochevka/story.py.
+# Готовое видео — в Artifacts запуска (3 дня). Превью-кадры также печатаются в лог (base64 JPEG).
+on:
+  push:
+    paths:
+      - "nochevka/**"
+      - "voice/nochevka/**"
+      - ".github/workflows/render_nochevka.yml"
+  workflow_dispatch:
+    inputs:
+      silent:
+        description: "Без озвучки (проверка картинки, символы ElevenLabs не тратятся)"
+        type: boolean
+        default: false
+      model:
+        description: "Модель ElevenLabs: eleven_v3 (эмоции) или eleven_multilingual_v2"
+        required: false
+        default: "eleven_v3"
+      voice_narrator:
+        description: "ID голоса рассказчика (пусто = из nochevka/tts.py)"
+        required: false
+        default: ""
+      voice_friend:
+        description: "ID голоса друга (пусто = из nochevka/tts.py)"
+        required: false
+        default: ""
+
+concurrency:
+  group: nochevka-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  render:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      ELEVENLABS_API_KEY: ${{ secrets.ELEVENLABS_API_KEY }}
+      NOCHEVKA_TTS_MODEL: ${{ inputs.model }}
+      NOCHEVKA_VOICE_N: ${{ inputs.voice_narrator }}
+      NOCHEVKA_VOICE_F: ${{ inputs.voice_friend }}
+      SILENT: ${{ inputs.silent }}
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: nochevka/requirements.txt
+
+      - name: System packages
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends ffmpeg fonts-dejavu-core libcairo2-dev pkg-config
+          sudo apt-get install -y --no-install-recommends fonts-inter || echo "fonts-inter недоступен: будет DejaVu Sans"
+
+      - name: Python packages
+        run: pip install -r nochevka/requirements.txt
+
+      # Кэш озвучки: неизменённые реплики повторно не тратят символы ElevenLabs
+      - name: Restore TTS cache
+        uses: actions/cache@v4
+        with:
+          path: .tts_cache/nochevka
+          key: nochevka-tts-${{ hashFiles('nochevka/story.py', 'nochevka/tts.py') }}
+          restore-keys: nochevka-tts-
+
+      # Сначала быстрые кадры-превью: сохраняются, даже если полный рендер упадёт
+      - name: Preview stills
+        run: |
+          args=(--stills shots)
+          if [ "$SILENT" = "true" ]; then args+=(--silent); fi
+          python nochevka/render.py "${args[@]}"
+
+      - name: Render
+        run: |
+          args=(--out output/nochevka.mp4)
+          if [ "$SILENT" = "true" ]; then args+=(--silent); fi
+          python nochevka/render.py "${args[@]}"
+
+      - name: Upload video
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: nochevka-${{ github.run_number }}
+          path: |
+            output/nochevka.mp4
+            output/stills/*.jpg
+          if-no-files-found: warn
+          retention-days: 3
+
+      - name: Clean up temporary files
+        if: always()
+        run: |
+          rm -rf output temp
+          find . -name "__pycache__" -type d -prune -exec rm -rf {} +
