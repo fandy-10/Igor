@@ -54,13 +54,13 @@ import com.animedroch.app.data.Anime
 import com.animedroch.app.data.Catalog
 import com.animedroch.app.data.Episode
 import com.animedroch.app.data.WatchProgress
-import com.animedroch.app.data.JikanApi
+import com.animedroch.app.data.OnlineCatalog
 import com.animedroch.app.data.Library
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
-/** Онлайн-подборки с MyAnimeList (дополнение к встроенному каталогу). */
+/** Онлайн-подборки с Shikimori, запасной вариант — Jikan (дополнение к встроенному каталогу). */
 class OnlineState(private val scope: CoroutineScope) {
     var airing by mutableStateOf<List<Anime>>(emptyList())
     var upcoming by mutableStateOf<List<Anime>>(emptyList())
@@ -73,8 +73,8 @@ class OnlineState(private val scope: CoroutineScope) {
         failed = false
         scope.launch {
             try {
-                if (airing.isEmpty()) airing = Catalog.localize(JikanApi.seasonNow())
-                if (upcoming.isEmpty()) upcoming = Catalog.localize(JikanApi.upcoming())
+                if (airing.isEmpty()) airing = Catalog.localize(OnlineCatalog.seasonNow())
+                if (upcoming.isEmpty()) upcoming = Catalog.localize(OnlineCatalog.upcoming())
             } catch (e: Exception) {
                 failed = true
             } finally {

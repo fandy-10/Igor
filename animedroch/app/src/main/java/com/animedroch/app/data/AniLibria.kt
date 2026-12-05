@@ -24,7 +24,7 @@ object AniLibria {
     const val SOURCE_NAME = "AniLibria"
     private const val API = "https://anilibria.top/api/v1"
     private const val SITE = "https://anilibria.top"
-    private const val USER_AGENT = "Animedroch/4.1 (Android)"
+    private const val USER_AGENT = "Animedroch/4.2 (Android)"
 
     /** Качества HLS в порядке убывания. */
     val QUALITIES = listOf(1080, 720, 480)

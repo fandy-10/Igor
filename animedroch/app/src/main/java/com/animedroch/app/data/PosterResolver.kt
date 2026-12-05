@@ -5,7 +5,7 @@ import android.content.SharedPreferences
 
 /**
  * Запасной путь для постеров каталога: если картинка не попала в APK при сборке,
- * берём ссылку из Jikan один раз и запоминаем её на телефоне.
+ * берём ссылку из Shikimori (или Jikan) один раз и запоминаем её на телефоне.
  */
 object PosterResolver {
     private var prefs: SharedPreferences? = null
@@ -19,7 +19,7 @@ object PosterResolver {
 
     suspend fun resolve(id: Int): String? {
         cached(id)?.let { return it }
-        val url = runCatching { JikanApi.details(id).imageUrl }.getOrNull() ?: return null
+        val url = runCatching { OnlineCatalog.details(id).imageUrl }.getOrNull() ?: return null
         memory[id] = url
         prefs?.edit()?.putString(id.toString(), url)?.apply()
         return url

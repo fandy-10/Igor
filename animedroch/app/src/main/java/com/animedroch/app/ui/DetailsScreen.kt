@@ -65,7 +65,7 @@ import com.animedroch.app.data.Catalog
 import com.animedroch.app.data.Episodes
 import com.animedroch.app.data.WatchProgress
 import com.animedroch.app.data.youtubeIdFrom
-import com.animedroch.app.data.JikanApi
+import com.animedroch.app.data.OnlineCatalog
 import com.animedroch.app.data.Library
 
 @OptIn(ExperimentalLayoutApi::class)
@@ -86,7 +86,7 @@ fun DetailsScreen(
     val similar = remember(anime.id) { if (anime.local) Catalog.similar(anime) else emptyList() }
 
     LaunchedEffect(initial.id) {
-        runCatching { JikanApi.details(initial.id) }.onSuccess { remote ->
+        runCatching { OnlineCatalog.details(initial.id) }.onSuccess { remote ->
             anime = if (initial.local) Catalog.merge(initial, remote) else remote
         }
     }

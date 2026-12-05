@@ -47,7 +47,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.animedroch.app.data.Anime
 import com.animedroch.app.data.Catalog
-import com.animedroch.app.data.JikanApi
+import com.animedroch.app.data.OnlineCatalog
 import com.animedroch.app.data.Library
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
@@ -89,7 +89,7 @@ class SearchState(private val scope: CoroutineScope) {
             onlineFailed = false
             try {
                 val localIds = Catalog.search(q).map { it.id }.toSet()
-                online = JikanApi.search(q).filter { it.id !in localIds }
+                online = OnlineCatalog.search(q).filter { it.id !in localIds }
             } catch (e: kotlinx.coroutines.CancellationException) {
                 throw e
             } catch (e: Exception) {
@@ -182,7 +182,7 @@ fun SearchScreen(state: SearchState, library: Library, onOpen: (Anime) -> Unit) 
                 WideAnimeCard(a, onClick = { onOpen(a) }, modifier = Modifier.padding(horizontal = 16.dp), status = e?.status, favorite = e?.favorite ?: false)
             }
             if (state.query.isNotBlank()) {
-                item { Column { Spacer(Modifier.height(10.dp)); SectionHeader("В базе MyAnimeList") } }
+                item { Column { Spacer(Modifier.height(10.dp)); SectionHeader("В базе Shikimori") } }
                 when {
                     state.onlineLoading -> item {
                         Row(Modifier.padding(horizontal = 20.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
