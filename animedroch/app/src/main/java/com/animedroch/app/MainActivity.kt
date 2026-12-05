@@ -8,6 +8,7 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.lifecycle.lifecycleScope
 import com.animedroch.app.data.AniLibria
+import com.animedroch.app.data.Anime365
 import com.animedroch.app.data.Animevost
 import com.animedroch.app.data.Catalog
 import com.animedroch.app.data.Episodes
@@ -39,6 +40,8 @@ class MainActivity : ComponentActivity() {
         // Подтягиваем свежий список официальных серий из репозитория (без обновления APK).
         // Серии AniLibria загружаются на странице тайтла (см. AniLibria.load).
         lifecycleScope.launch { runCatching { Episodes.refresh() } }
+        // Проверяем сохранённую сессию Anime365 (cookie после входа в Профиле).
+        lifecycleScope.launch { runCatching { Anime365.refreshAccount() } }
         setContent {
             AnimedrochTheme {
                 AnimedrochApp(library, settings, progress)

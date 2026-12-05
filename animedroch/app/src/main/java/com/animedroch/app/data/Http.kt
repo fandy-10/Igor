@@ -11,25 +11,26 @@ import java.net.URLEncoder
 
 /** Небольшой HTTP-клиент для JSON API источников серий (без сторонних библиотек). */
 object Http {
-    const val USER_AGENT = "Animedroch/4.4 (Android)"
+    const val USER_AGENT = "Animedroch/4.5 (Android)"
 
     /** GET: JSONObject / JSONArray при 200, null при 404, исключение при прочих ошибках. */
-    suspend fun getJson(url: String): Any? = request(url, null)
+    suspend fun getJson(url: String, headers: Map<String, String> = emptyMap()): Any? = request(url, null, headers)
 
     /** POST application/x-www-form-urlencoded. */
     suspend fun postJson(url: String, form: Map<String, String>): Any? {
         val body = form.entries.joinToString("&") { (k, v) ->
             URLEncoder.encode(k, "UTF-8") + "=" + URLEncoder.encode(v, "UTF-8")
         }
-        return request(url, body)
+        return request(url, body, emptyMap())
     }
 
-    private suspend fun request(url: String, formBody: String?): Any? = withContext(Dispatchers.IO) {
+    private suspend fun request(url: String, formBody: String?, headers: Map<String, String>): Any? = withContext(Dispatchers.IO) {
         val c = URL(url).openConnection() as HttpURLConnection
         c.connectTimeout = 10_000
         c.readTimeout = 15_000
         c.setRequestProperty("Accept", "application/json")
         c.setRequestProperty("User-Agent", USER_AGENT)
+        headers.forEach { (k, v) -> c.setRequestProperty(k, v) }
         if (formBody != null) {
             c.requestMethod = "POST"
             c.doOutput = true

@@ -77,6 +77,7 @@ import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.ui.PlayerView
+import com.animedroch.app.data.Anime365
 import com.animedroch.app.data.StreamQuality
 import com.animedroch.app.data.Anime
 import com.animedroch.app.data.Episode
@@ -105,6 +106,7 @@ fun PlayerScreen(
     library: Library,
     progress: WatchProgress,
     onClose: () -> Unit,
+    onAnime365Login: () -> Unit = {},
 ) {
     val context = LocalContext.current
     val activity = remember { context.findActivity() }
@@ -118,6 +120,7 @@ fun PlayerScreen(
     var fullscreen by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<Int?>(null) }
     var quality by remember { mutableStateOf(StreamQuality.preferred) }
+    var streamError by remember { mutableStateOf<String?>(null) }
 
     // Полноэкранный режим: поворачиваем в альбомную ориентацию и прячем системные панели.
     DisposableEffect(fullscreen) {
@@ -181,6 +184,7 @@ fun PlayerScreen(
             ep?.youtubeId != null -> "https://www.youtube.com/watch?v=${ep.youtubeId}"
             ep?.playlistId != null -> "https://www.youtube.com/playlist?list=${ep.playlistId}"
             ep?.streams?.isNotEmpty() == true -> StreamQuality.pick(ep.streams, quality)
+            ep?.translationId != null -> Anime365.streams[ep.translationId]?.let { StreamQuality.pick(it, quality) }
             ep?.url != null -> ep.url
             else -> null
         } ?: return
@@ -194,7 +198,20 @@ fun PlayerScreen(
                 .background(Color.Black),
         ) {
             val le = loaded
-            val playUrl = le?.streams?.takeIf { it.isNotEmpty() }?.let { StreamQuality.pick(it, quality) } ?: le?.url
+            // Anime365: поток запрашивается по ID перевода при запуске серии.
+            val tid = le?.translationId
+            LaunchedEffect(tid) {
+                streamError = null
+                if (tid != null && Anime365.streams[tid] == null) {
+                    when (val r = Anime365.resolve(tid)) {
+                        is Anime365.StreamResult.Ok -> Unit
+                        Anime365.StreamResult.NeedLogin -> streamError = "login"
+                        is Anime365.StreamResult.Failed -> streamError = r.message
+                    }
+                }
+            }
+            val leStreams = le?.streams?.takeIf { it.isNotEmpty() } ?: tid?.let { Anime365.streams[it] }
+            val playUrl = leStreams?.let { StreamQuality.pick(it, quality) } ?: le?.url
             val videoKey = trailer ?: "${le?.number}:${le?.youtubeId}:${le?.playlistId}:$playUrl"
             key(videoKey) {
                 val startSec = remember { le?.let { e -> progress.get(anime.id, e.number)?.takeIf { !it.watched }?.positionSec } ?: 0 }
@@ -202,6 +219,18 @@ fun PlayerScreen(
                 when {
                     trailer != null -> YouTubeWebPlayer(trailer, null, 0, 0, { _, _, _ -> }, { error = it }, {})
                     playUrl != null -> ExoVideoPlayer(playUrl, startSec, le?.openingSec, progressCb, { error = it }, { next() }) { fullscreen = it }
+                    tid != null -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                        Text(
+                            when (streamError) {
+                                null -> "Загружаем видео Anime365…"
+                                "login" -> "Войдите в Anime365, чтобы смотреть эту озвучку"
+                                else -> streamError ?: ""
+                            },
+                            color = Color.White,
+                            fontSize = 14.sp,
+                            modifier = Modifier.padding(24.dp),
+                        )
+                    }
                     le != null -> YouTubeWebPlayer(le.youtubeId, le.playlistId, le.playlistIndex, startSec, progressCb, { error = it }) {
                         if (le.playlistId == null) next()
                     }
@@ -265,12 +294,17 @@ fun PlayerScreen(
                         (src.episodes.firstOrNull { it.number == current?.number } ?: src.episodes.firstOrNull())?.let(::select)
                     }
                 }
-                val qualities = StreamQuality.ALL.filter { ep?.streams?.containsKey(it) == true }
+                val epStreams = ep?.streams?.takeIf { it.isNotEmpty() } ?: ep?.translationId?.let { Anime365.streams[it] }
+                if (trailer == null && streamError == "login") {
+                    Spacer(Modifier.height(12.dp))
+                    SecondaryButton("Войти в Anime365", Icons.AutoMirrored.Filled.OpenInNew, onClick = onAnime365Login, modifier = Modifier.fillMaxWidth())
+                }
+                val qualities = StreamQuality.ALL.filter { epStreams?.containsKey(it) == true }
                 if (trailer == null && qualities.size > 1) {
                     Spacer(Modifier.height(12.dp))
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         Text("Качество", color = C.TextMuted, fontSize = 13.sp, modifier = Modifier.padding(end = 4.dp))
-                        val active = ep?.streams?.let { StreamQuality.effective(it, quality) }
+                        val active = epStreams?.let { StreamQuality.effective(it, quality) }
                         qualities.forEach { q ->
                             SelectChip("${q}p", selected = q == active) {
                                 quality = q

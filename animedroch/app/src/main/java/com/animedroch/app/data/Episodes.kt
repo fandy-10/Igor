@@ -24,6 +24,8 @@ data class Episode(
     /** Опенинг / эндинг в секундах — для кнопки «Пропустить». */
     val openingSec: IntRange? = null,
     val endingSec: IntRange? = null,
+    /** Перевод Anime365: поток запрашивается при запуске серии (нужен вход в аккаунт). */
+    val translationId: Int? = null,
 )
 
 data class EpisodeSource(
@@ -163,9 +165,9 @@ object Episodes {
         prefs?.edit()?.putString("json", text)?.apply()
     }
 
-    /** Все доступные источники тайтла: официальный, затем озвучки AniLibria и AnimeVost. */
+    /** Все доступные источники тайтла: официальный, затем озвучки AniLibria, AnimeVost и студии Anime365. */
     fun all(animeId: Int): List<EpisodeSource> =
-        listOfNotNull(sources[animeId], AniLibria.get(animeId), Animevost.get(animeId))
+        listOfNotNull(sources[animeId], AniLibria.get(animeId), Animevost.get(animeId)) + Anime365.get(animeId)
 
     /** Выбранный источник тайтла; по умолчанию — первый доступный (официальный в приоритете). */
     fun get(animeId: Int): EpisodeSource? {
@@ -179,7 +181,8 @@ object Episodes {
     }
 
     /** Идёт ли поиск серий у сторонних источников. */
-    fun isLoading(animeId: Int): Boolean = AniLibria.loading[animeId] == true || Animevost.loading[animeId] == true
+    fun isLoading(animeId: Int): Boolean =
+        AniLibria.loading[animeId] == true || Animevost.loading[animeId] == true || Anime365.loading[animeId] == true
 
     private fun apply(map: Map<Int, EpisodeSource>) {
         sources.clear()

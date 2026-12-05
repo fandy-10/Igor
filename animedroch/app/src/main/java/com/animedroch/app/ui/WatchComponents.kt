@@ -43,6 +43,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.animedroch.app.data.Anime
+import com.animedroch.app.data.Anime365
 import com.animedroch.app.data.Catalog
 import com.animedroch.app.data.Episode
 import com.animedroch.app.data.EpisodeProgress
@@ -149,7 +150,11 @@ fun EpisodesBlock(anime: Anime, progress: WatchProgress, onPlay: (Episode) -> Un
             Column(Modifier.weight(1f)) {
                 Text("Серий пока нет", color = C.Text, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
                 Text(
-                    "Не нашли серии ни в официальных источниках, ни в озвучках AniLibria и AnimeVost. Загляните позже.",
+                    if (Anime365.account.loggedIn) {
+                        "Не нашли серии ни в официальных источниках, ни в озвучках AniLibria, AnimeVost и Anime365. Загляните позже."
+                    } else {
+                        "Не нашли серии на AniLibria и AnimeVost. Войдите в Anime365 (Профиль → Озвучки), чтобы искать и там."
+                    },
                     color = C.TextMuted,
                     fontSize = 12.sp,
                     lineHeight = 17.sp,
@@ -186,8 +191,11 @@ fun EpisodesBlock(anime: Anime, progress: WatchProgress, onPlay: (Episode) -> Un
 }
 
 /** Подпись источника серий: официальный канал или сторонняя озвучка. */
-fun sourceLabel(source: EpisodeSource): String =
-    if (source.official) "Официально: ${source.source} · YouTube" else "Озвучка ${source.source} · неофициальный источник"
+fun sourceLabel(source: EpisodeSource): String = when {
+    source.official -> "Официально: ${source.source} · YouTube"
+    Anime365.isAnime365(source) -> "Озвучка ${source.source.substringBeforeLast(" · ")} · Anime365 · неофициальный источник"
+    else -> "Озвучка ${source.source} · неофициальный источник"
+}
 
 /** Переключатель озвучки / источника серий. Показывается, если у тайтла больше одного источника. */
 @Composable

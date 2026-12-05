@@ -103,6 +103,11 @@ python make_video.py --help                     # все параметры
   или оригинальному названию и году ±1, у AnimeVost нет ID MyAnimeList), серии `POST /playlist` — MP4 720p / 480p.
   Видео отдаётся по HTTP, поэтому для домена `animetop.info` разрешён cleartext (`res/xml/network_security_config.xml`).
   Код — `data/Animevost.kt`.
+- **Anime365 (smotret-anime.com/api).** Вход — Профиль → Озвучки → Anime365: открывается страница входа сайта
+  (WebView), логин и пароль вводятся только там, приложение хранит лишь cookie сессии и проверяет её через `/api/me`.
+  Тайтл находится по `myAnimeListId`, озвучки — одним запросом `/api/translations?seriesId=&type=voiceRu`; в переключатель
+  попадают 6 студий с наибольшим числом серий. Поток серии — `/api/translations/embed/{id}` (только после входа).
+  Код — `data/Anime365.kt`, `ui/Anime365LoginScreen.kt`.
 - **Переключение озвучки.** Если у тайтла несколько источников, на странице тайтла и в плеере появляется ряд
   «Озвучка»: официальный канал, AniLibria, AnimeVost. Выбор запоминается для каждого тайтла, при переключении плеер
   открывает ту же серию. Ручная привязка релизов — в `episodes.json`: `"5114": {"anilibria": 9528, "animevost": 398}`.
