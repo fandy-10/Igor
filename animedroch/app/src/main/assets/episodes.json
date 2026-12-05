@@ -1,0 +1,30 @@
+{
+ "_comment": "Источники серий. playlist — ID официального плейлиста YouTube; count — сколько серий показать; episodes — явный список (youtube = ID видео или url = прямая ссылка на MP4/HLS).",
+ "anime": {
+  "50265": {
+   "source": "Muse Asia",
+   "playlist": "PLwLSw1_eDZl1wGMYg5oB3uEns0CZNl6sI",
+   "count": 12
+  },
+  "16498": {
+   "source": "Muse Asia",
+   "playlist": "PLwLSw1_eDZl1Z2OaPWYl4DqhX9GkB-jkR",
+   "count": 25
+  },
+  "31414": {
+   "source": "Muse Asia",
+   "playlist": "PLwLSw1_eDZl2zSNOBIPISqdjAL69vBOSk",
+   "count": 26
+  },
+  "39468": {
+   "source": "Muse Asia",
+   "playlist": "PLwLSw1_eDZl1M7sDB0qBDBKDKUJnHciM6",
+   "count": 14
+  },
+  "54112": {
+   "source": "Muse Asia",
+   "playlist": "PLwLSw1_eDZl0cJyc_zkaS2wgBge7kdPcF",
+   "count": 12
+  }
+ }
+}

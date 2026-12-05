@@ -35,7 +35,6 @@ import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.CalendarToday
 import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.FavoriteBorder
-import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.Movie
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Share
@@ -62,6 +61,9 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.animedroch.app.data.Anime
 import com.animedroch.app.data.Catalog
+import com.animedroch.app.data.Episodes
+import com.animedroch.app.data.WatchProgress
+import com.animedroch.app.data.youtubeIdFrom
 import com.animedroch.app.data.JikanApi
 import com.animedroch.app.data.Library
 
@@ -70,8 +72,10 @@ import com.animedroch.app.data.Library
 fun DetailsScreen(
     initial: Anime,
     library: Library,
+    progress: WatchProgress,
     onOpen: (Anime) -> Unit,
     onAddToList: (Anime) -> Unit,
+    onPlay: (PlayRequest) -> Unit,
     onBack: () -> Unit,
 ) {
     val context = LocalContext.current
@@ -86,13 +90,15 @@ fun DetailsScreen(
         }
     }
 
-    fun open(url: String?) {
-        if (url == null) {
-            Toast.makeText(context, "Трейлер пока недоступен", Toast.LENGTH_SHORT).show()
-            return
+    fun trailer() {
+        val id = youtubeIdFrom(anime.trailerUrl)
+        when {
+            id != null -> onPlay(PlayRequest(anime, null, trailerId = id))
+            anime.trailerUrl != null -> runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(anime.trailerUrl))) }
+            else -> Toast.makeText(context, "Трейлер пока недоступен", Toast.LENGTH_SHORT).show()
         }
-        runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url))) }
     }
+    val hasEpisodes = Episodes.get(anime.id)?.episodes?.isNotEmpty() == true
 
     Box(Modifier.fillMaxSize().background(C.Bg)) {
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
@@ -130,14 +136,27 @@ fun DetailsScreen(
 
                 Spacer(Modifier.height(16.dp))
                 val st = entry?.status
-                if (st == null) {
+                if (hasEpisodes) {
+                    PrimaryButton(
+                        watchLabel(anime, progress),
+                        Icons.Filled.PlayArrow,
+                        onClick = { onPlay(PlayRequest(anime, resumeEpisode(anime.id, progress))) },
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                    Spacer(Modifier.height(10.dp))
+                    if (st == null) {
+                        SecondaryButton("Добавить в список", Icons.Filled.Add, onClick = { onAddToList(anime) }, modifier = Modifier.fillMaxWidth())
+                    } else {
+                        SecondaryButton(st.title, statusIcon(st), onClick = { onAddToList(anime) }, modifier = Modifier.fillMaxWidth(), iconTint = statusColor(st))
+                    }
+                } else if (st == null) {
                     PrimaryButton("Добавить в список", Icons.Filled.Add, onClick = { onAddToList(anime) }, modifier = Modifier.fillMaxWidth())
                 } else {
                     SecondaryButton(st.title, statusIcon(st), onClick = { onAddToList(anime) }, modifier = Modifier.fillMaxWidth(), iconTint = statusColor(st))
                 }
                 Spacer(Modifier.height(10.dp))
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    SecondaryButton("Трейлер", Icons.Filled.PlayArrow, onClick = { open(anime.trailerUrl ?: anime.url) }, modifier = Modifier.weight(1f))
+                    SecondaryButton("Трейлер", Icons.Filled.Movie, onClick = { trailer() }, modifier = Modifier.weight(1f))
                     val fav = entry?.favorite == true
                     SecondaryButton(
                         if (fav) "В любимом" else "В любимое",
@@ -193,7 +212,7 @@ fun DetailsScreen(
                 Spacer(Modifier.height(24.dp))
                 Title("Серии")
                 Spacer(Modifier.height(8.dp))
-                EpisodesPlaceholder(anime)
+                EpisodesBlock(anime, progress) { e -> onPlay(PlayRequest(anime, e)) }
 
                 Spacer(Modifier.height(24.dp))
                 Title("Информация")
@@ -239,33 +258,6 @@ fun DetailsScreen(
                 tint = if (fav) C.Accent else C.Text,
                 background = C.Scrim,
             )
-        }
-    }
-}
-
-@Composable
-private fun EpisodesPlaceholder(anime: Anime) {
-    val total = anime.episodes
-    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(C.Surface).padding(14.dp)) {
-        Text("Серии скоро появятся", color = C.Text, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
-        Text(
-            if (total != null && total > 1) "Готовим плеер для всех $total серий" else "Готовим плеер для просмотра",
-            color = C.TextMuted,
-            fontSize = 12.sp,
-        )
-        Spacer(Modifier.height(10.dp))
-        repeat((total ?: 3).coerceIn(1, 3)) { i ->
-            Row(
-                Modifier.padding(vertical = 3.dp).fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(C.SurfaceHigh).padding(horizontal = 12.dp, vertical = 11.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Box(Modifier.size(28.dp).clip(CircleShape).background(C.Stroke), contentAlignment = Alignment.Center) {
-                    Text("${i + 1}", color = C.TextDim, fontSize = 12.sp, fontWeight = FontWeight.Bold)
-                }
-                Spacer(Modifier.width(12.dp))
-                Text(if (anime.type == "Movie") "Фильм" else "Серия ${i + 1}", color = C.TextDim, fontSize = 14.sp, modifier = Modifier.weight(1f))
-                Icon(Icons.Filled.Lock, null, tint = C.TextMuted, modifier = Modifier.size(16.dp))
-            }
         }
     }
 }

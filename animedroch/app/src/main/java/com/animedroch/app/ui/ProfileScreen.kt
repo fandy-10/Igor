@@ -181,7 +181,7 @@ fun ProfileScreen(settings: Settings, onEditTabs: () -> Unit) {
                 }
             }
             Group("О приложении") {
-                MenuRow(Icons.Filled.Info, "Версия", "3.0", onClick = {})
+                MenuRow(Icons.Filled.Info, "Версия", "4.0", onClick = {})
                 Divider()
                 MenuRow(Icons.Filled.VideoLibrary, "В каталоге", "${Catalog.all.size} тайтлов", onClick = {})
             }

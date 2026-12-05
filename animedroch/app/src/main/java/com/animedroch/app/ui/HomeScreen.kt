@@ -52,6 +52,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.animedroch.app.data.Anime
 import com.animedroch.app.data.Catalog
+import com.animedroch.app.data.Episode
+import com.animedroch.app.data.WatchProgress
 import com.animedroch.app.data.JikanApi
 import com.animedroch.app.data.Library
 import kotlinx.coroutines.CoroutineScope
@@ -94,6 +96,8 @@ fun HomeScreen(
     onSection: (String) -> Unit,
     onSearch: () -> Unit,
     onNotifications: () -> Unit,
+    progress: WatchProgress,
+    onPlay: (Anime, Episode) -> Unit,
 ) {
     LaunchedEffect(Unit) { if (online.airing.isEmpty() && !online.failed) online.load() }
     val picks = remember { Catalog.editorsPicks.mapNotNull { Catalog.get(it) } }
@@ -124,6 +128,7 @@ fun HomeScreen(
             }
         }
         item { HeroPager(picks, library, onOpen, onAddToList) }
+        item { ContinueWatchingRow(progress, onPlay) }
 
         item {
             Column {

@@ -6,12 +6,16 @@ import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.lifecycle.lifecycleScope
 import com.animedroch.app.data.Catalog
+import com.animedroch.app.data.Episodes
 import com.animedroch.app.data.Library
 import com.animedroch.app.data.PosterResolver
 import com.animedroch.app.data.Settings
+import com.animedroch.app.data.WatchProgress
 import com.animedroch.app.ui.AnimedrochApp
 import com.animedroch.app.ui.AnimedrochTheme
+import kotlinx.coroutines.launch
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -24,9 +28,13 @@ class MainActivity : ComponentActivity() {
         PosterResolver.init(applicationContext)
         val library = Library(applicationContext)
         val settings = Settings(applicationContext)
+        Episodes.load(applicationContext)
+        val progress = WatchProgress(applicationContext)
+        // Подтягиваем свежий список официальных серий из репозитория (без обновления APK).
+        lifecycleScope.launch { runCatching { Episodes.refresh() } }
         setContent {
             AnimedrochTheme {
-                AnimedrochApp(library, settings)
+                AnimedrochApp(library, settings, progress)
             }
         }
     }

@@ -41,6 +41,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -62,14 +63,15 @@ import com.animedroch.app.data.AppTab
 import com.animedroch.app.data.Catalog
 import com.animedroch.app.data.Library
 import com.animedroch.app.data.Settings
+import com.animedroch.app.data.WatchProgress
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 @Composable
-fun AnimedrochApp(library: Library, settings: Settings) {
+fun AnimedrochApp(library: Library, settings: Settings, progress: WatchProgress) {
     var showSplash by rememberSaveable { mutableStateOf(true) }
     Box(Modifier.fillMaxSize().background(C.Bg)) {
-        MainContent(library, settings)
+        MainContent(library, settings, progress)
         AnimatedVisibility(visible = showSplash, enter = fadeIn(), exit = fadeOut(tween(400))) {
             Splash(onDone = { showSplash = false })
         }
@@ -77,7 +79,7 @@ fun AnimedrochApp(library: Library, settings: Settings) {
 }
 
 @Composable
-private fun MainContent(library: Library, settings: Settings) {
+private fun MainContent(library: Library, settings: Settings, progress: WatchProgress) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val online = remember { OnlineState(scope) }
@@ -87,6 +89,7 @@ private fun MainContent(library: Library, settings: Settings) {
     val stack = remember { mutableStateListOf<Anime>() }
     var sheetFor by remember { mutableStateOf<Anime?>(null) }
     var editTabs by remember { mutableStateOf(false) }
+    var playing by remember { mutableStateOf<PlayRequest?>(null) }
 
     var catalogSection by rememberSaveable { mutableStateOf<String?>(null) }
     var catalogGenre by rememberSaveable { mutableStateOf<String?>(null) }
@@ -119,6 +122,8 @@ private fun MainContent(library: Library, settings: Settings) {
                     onSection = { s -> catalogSection = s; catalogGenre = null; tab = AppTab.Catalog },
                     onSearch = { tab = AppTab.Search },
                     onNotifications = { Toast.makeText(context, "Новых уведомлений нет", Toast.LENGTH_SHORT).show() },
+                    progress = progress,
+                    onPlay = { a, e -> playing = PlayRequest(a, e) },
                 )
                 AppTab.Catalog -> CatalogScreen(
                     section = catalogSection,
@@ -162,13 +167,19 @@ private fun MainContent(library: Library, settings: Settings) {
                 DetailsScreen(
                     initial = anime,
                     library = library,
+                    progress = progress,
                     onOpen = open,
                     onAddToList = addToList,
+                    onPlay = { playing = it },
                     onBack = { if (stack.isNotEmpty()) stack.removeAt(stack.lastIndex) },
                 )
             } else {
                 Box(Modifier)
             }
+        }
+
+        playing?.let { req ->
+            key(req) { PlayerScreen(req, library, progress, onClose = { playing = null }) }
         }
     }
 
