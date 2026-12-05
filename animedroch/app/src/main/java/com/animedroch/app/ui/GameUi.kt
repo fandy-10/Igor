@@ -109,6 +109,9 @@ private val CoinDark = Color(0xFF6B4A00)
 
 fun styleColors(style: CosmeticStyle): List<Color> = when (style) {
     CosmeticStyle.Plain -> listOf(Color(0xFF8E8E9A), Color(0xFFD4D4DC), Color(0xFF8E8E9A))
+    CosmeticStyle.Steel -> listOf(Color(0xFF5B6270), Color(0xFFAEB6C4), Color(0xFF5B6270))
+    CosmeticStyle.Bronze -> listOf(Color(0xFF7A4A22), Color(0xFFC98A4B), Color(0xFF7A4A22))
+    CosmeticStyle.Silver -> listOf(Color(0xFF7C8494), Color(0xFFE3E8EF), Color(0xFF7C8494))
     CosmeticStyle.Blue -> listOf(Color(0xFF2563EB), Color(0xFF60A5FA), Color(0xFF93C5FD), Color(0xFF2563EB))
     CosmeticStyle.Pink -> listOf(Color(0xFFDB2777), Color(0xFFF472B6), Color(0xFFFFC2DA), Color(0xFFDB2777))
     CosmeticStyle.Mint -> listOf(Color(0xFF059669), Color(0xFF34D399), Color(0xFFA7F3D0), Color(0xFF059669))
@@ -126,8 +129,14 @@ fun styleColors(style: CosmeticStyle): List<Color> = when (style) {
     CosmeticStyle.Cosmic -> listOf(Color(0xFF4338CA), Color(0xFFC084FC), Color(0xFF22D3EE), Color(0xFFF0ABFC), Color(0xFF4338CA))
 }
 
-/** Переливаются все, кроме самых простых. */
-private fun animated(style: CosmeticStyle) = style.ordinal >= CosmeticStyle.Fire.ordinal
+/** Переливаются и светятся только редкие (сложные достижения, 30–50 уровни). */
+internal fun animated(style: CosmeticStyle) = style in setOf(
+    CosmeticStyle.Fire, CosmeticStyle.Ice, CosmeticStyle.Toxic, CosmeticStyle.Blood,
+    CosmeticStyle.Emerald, CosmeticStyle.Gold, CosmeticStyle.Rainbow, CosmeticStyle.Cosmic,
+)
+
+/** Скромные: одноцветная плашка без градиента. */
+private fun muted(style: CosmeticStyle) = style in setOf(CosmeticStyle.Plain, CosmeticStyle.Steel, CosmeticStyle.Bronze, CosmeticStyle.Silver)
 
 private fun styleIcon(style: CosmeticStyle): ImageVector? = when (style) {
     CosmeticStyle.Fire, CosmeticStyle.Blood -> Icons.Filled.LocalFireDepartment
@@ -135,31 +144,36 @@ private fun styleIcon(style: CosmeticStyle): ImageVector? = when (style) {
     CosmeticStyle.Gold, CosmeticStyle.Emerald -> Icons.Filled.WorkspacePremium
     CosmeticStyle.Rainbow, CosmeticStyle.Cosmic -> Icons.Filled.Diamond
     CosmeticStyle.Ice, CosmeticStyle.Toxic -> Icons.Filled.AutoAwesome
-    CosmeticStyle.Plain -> null
+    CosmeticStyle.Plain, CosmeticStyle.Steel -> null
+    CosmeticStyle.Bronze, CosmeticStyle.Silver -> Icons.Filled.MilitaryTech
     else -> Icons.Filled.Star
 }
 
 /** Движущийся градиент (0…1, по кругу) для переливающихся предметов. */
 @Composable
-private fun shimmerShift(enabled: Boolean, durationMs: Int = 2600): Float {
+internal fun shimmerShift(enabled: Boolean, durationMs: Int = 2600): Float {
     if (!enabled) return 0f
     val t = rememberInfiniteTransition(label = "shine")
     val v by t.animateFloat(0f, 1f, infiniteRepeatable(tween(durationMs, easing = LinearEasing), RepeatMode.Restart), label = "shift")
     return v
 }
 
-private fun movingBrush(colors: List<Color>, shift: Float, span: Float = 320f): Brush {
+internal fun movingBrush(colors: List<Color>, shift: Float, span: Float = 320f): Brush {
     val start = -span + shift * span * 2f
     return Brush.linearGradient(colors, start = Offset(start, 0f), end = Offset(start + span, span / 4f), tileMode = TileMode.Mirror)
 }
 
 // ---------- Титулы ----------
 
-/** Титул перед ником: градиентная плашка с иконкой; у редких — переливается и светится. */
+/**
+ * Титул: скромные — одноцветная плашка; средние — градиент; редкие (сложные достижения и 30–50 уровни) —
+ * переливаются, светятся и по ним пробегает блик.
+ */
 @Composable
 fun TitleChip(item: ShopItem, modifier: Modifier = Modifier, fontSize: TextUnit = 12.sp) {
     val colors = styleColors(item.style)
     val anim = animated(item.style)
+    val plain = muted(item.style)
     val shift = shimmerShift(anim)
     val brush = movingBrush(colors, shift)
     val shape = RoundedCornerShape(50)
@@ -169,8 +183,11 @@ fun TitleChip(item: ShopItem, modifier: Modifier = Modifier, fontSize: TextUnit 
         modifier
             .then(if (anim) Modifier.shadow(8.dp, shape, ambientColor = glow, spotColor = glow) else Modifier)
             .clip(shape)
-            .background(Brush.linearGradient(listOf(colors.first().copy(alpha = 0.32f), Color(0xFF15151A), colors.last().copy(alpha = 0.32f))))
-            .border(1.4.dp, brush, shape)
+            .background(
+                if (plain) Brush.linearGradient(listOf(Color(0xFF1C1C22), Color(0xFF1C1C22)))
+                else Brush.linearGradient(listOf(colors.first().copy(alpha = 0.32f), Color(0xFF15151A), colors.last().copy(alpha = 0.32f))),
+            )
+            .border(if (plain) 1.dp else 1.4.dp, if (plain) Brush.linearGradient(listOf(colors[0], colors[0])) else brush, shape)
             .drawWithContent {
                 drawContent()
                 if (anim) {
@@ -191,14 +208,18 @@ fun TitleChip(item: ShopItem, modifier: Modifier = Modifier, fontSize: TextUnit 
             Icon(icon, null, tint = colors[1], modifier = Modifier.size((fontSize.value + 2).dp))
             Spacer(Modifier.width(4.dp))
         }
-        Text(
-            item.name,
-            style = TextStyle(
-                brush = brush, fontSize = fontSize, fontWeight = FontWeight.Black, letterSpacing = 0.5.sp,
-                shadow = if (anim) Shadow(glow.copy(alpha = 0.8f), blurRadius = 10f) else null,
-            ),
-            maxLines = 1,
-        )
+        if (plain) {
+            Text(item.name, color = colors[1], fontSize = fontSize, fontWeight = FontWeight.Bold, letterSpacing = 0.3.sp, maxLines = 1)
+        } else {
+            Text(
+                item.name,
+                style = TextStyle(
+                    brush = brush, fontSize = fontSize, fontWeight = FontWeight.Black, letterSpacing = 0.5.sp,
+                    shadow = if (anim) Shadow(glow.copy(alpha = 0.8f), blurRadius = 10f) else null,
+                ),
+                maxLines = 1,
+            )
+        }
     }
 }
 
@@ -313,23 +334,6 @@ fun formatCoins(n: Int): String = "%,d".format(n).replace(',', ' ')
 
 // ---------- Уровень ----------
 
-/** Значок уровня возле ника. */
-@Composable
-fun LevelBadge(level: Int, modifier: Modifier = Modifier, onClick: (() -> Unit)? = null) {
-    Row(
-        modifier
-            .clip(RoundedCornerShape(50))
-            .background(Brush.linearGradient(listOf(C.Accent, Color(0xFF8B5CF6))))
-            .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier)
-            .padding(horizontal = 9.dp, vertical = 3.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Icon(Icons.Filled.Star, null, tint = Color.White, modifier = Modifier.size(12.dp))
-        Spacer(Modifier.width(3.dp))
-        Text("$level", color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Black)
-    }
-}
-
 /** Компактная полоса прогресса: опыт до следующего уровня. */
 @Composable
 fun XpBar(modifier: Modifier = Modifier) {
@@ -341,107 +345,6 @@ fun XpBar(modifier: Modifier = Modifier) {
             Modifier.fillMaxHeight().fillMaxWidth(fraction).clip(RoundedCornerShape(3.dp))
                 .background(Brush.horizontalGradient(listOf(C.Accent, Color(0xFFA78BFA)))),
         )
-    }
-}
-
-// ---------- Уровни и награды ----------
-
-@Composable
-fun LevelsScreen(onClose: () -> Unit, onShop: () -> Unit) {
-    BackHandler { onClose() }
-    val level = Game.level
-    val state = rememberLazyListState(initialFirstVisibleItemIndex = (level - 1).coerceAtLeast(0))
-    OverlayPage(
-        "Уровни", "Опыт — только за время просмотра", onClose,
-        trailing = { CoinAmount(Game.coins, fontSize = 16.sp) },
-        state = state,
-        header = {
-            Column(
-                Modifier.padding(horizontal = 16.dp, vertical = 6.dp).fillMaxWidth().clip(RoundedCornerShape(20.dp))
-                    .background(Brush.linearGradient(listOf(Color(0xFF2A1621), C.Surface, Color(0xFF16182A))))
-                    .border(1.dp, C.Stroke, RoundedCornerShape(20.dp)).padding(16.dp),
-            ) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    LevelCircle(level, 54.dp)
-                    Spacer(Modifier.width(14.dp))
-                    Column(Modifier.weight(1f)) {
-                        Text(Game.rank(level), color = C.Text, fontSize = 18.sp, fontWeight = FontWeight.ExtraBold)
-                        Text("${Game.levelXp} / ${Game.xpToNext(level)} XP до ${level + 1} уровня", color = C.TextDim, fontSize = 12.sp)
-                    }
-                }
-                Spacer(Modifier.height(12.dp))
-                XpBar(Modifier.fillMaxWidth())
-                Spacer(Modifier.height(12.dp))
-                DailyRewardButton()
-                Text(
-                    "1 XP за каждые 30 секунд просмотра · +30 XP и 5 монеток за серию, просмотренную хотя бы наполовину",
-                    color = C.TextMuted, fontSize = 11.sp, modifier = Modifier.padding(top = 10.dp),
-                )
-            }
-        },
-    ) {
-        items((1..50).toList(), key = { it }) { l -> LevelRow(l, level, onShop) }
-    }
-}
-
-@Composable
-private fun LevelCircle(level: Int, size: Dp, locked: Boolean = false) {
-    Box(
-        Modifier.size(size).clip(CircleShape)
-            .background(if (locked) Brush.linearGradient(listOf(C.SurfaceHigh, C.SurfaceHigh)) else Brush.linearGradient(listOf(C.Accent, Color(0xFF8B5CF6)))),
-        contentAlignment = Alignment.Center,
-    ) {
-        Text("$level", color = if (locked) C.TextMuted else Color.White, fontSize = (size.value * 0.38f).sp, fontWeight = FontWeight.Black)
-    }
-}
-
-@Composable
-private fun LevelRow(l: Int, current: Int, onShop: () -> Unit) {
-    val reached = l <= current
-    val isCurrent = l == current
-    val gifts = Game.levelGifts(l)
-    val unlocks = Game.levelUnlocks(l)
-    Row(
-        Modifier
-            .padding(horizontal = 16.dp, vertical = 4.dp)
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(16.dp))
-            .background(if (isCurrent) C.SurfaceHigh else C.Surface)
-            .then(if (isCurrent) Modifier.border(1.dp, C.Accent.copy(alpha = 0.7f), RoundedCornerShape(16.dp)) else Modifier)
-            .padding(12.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        LevelCircle(l, 40.dp, locked = !reached)
-        Spacer(Modifier.width(12.dp))
-        Column(Modifier.weight(1f)) {
-            Text(
-                if (l == 1) "Старт" else "${Game.totalXpFor(l)} XP всего",
-                color = if (reached) C.Text else C.TextDim, fontSize = 14.sp, fontWeight = FontWeight.Bold,
-            )
-            Text(Game.rank(l), color = C.TextMuted, fontSize = 11.sp)
-            if (gifts.isNotEmpty() || unlocks.isNotEmpty()) {
-                Spacer(Modifier.height(6.dp))
-                Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
-                    gifts.forEach { g ->
-                        Icon(Icons.Filled.CardGiftcard, "Подарок", tint = CoinGold, modifier = Modifier.size(14.dp))
-                        ItemPreview(g, small = true)
-                    }
-                    if (unlocks.isNotEmpty()) {
-                        Icon(Icons.Filled.ShoppingBag, "В лавке", tint = C.TextMuted, modifier = Modifier.size(14.dp))
-                        Text(
-                            unlocks.joinToString { it.name }, color = C.TextMuted, fontSize = 11.sp, maxLines = 1,
-                            modifier = Modifier.clickable(onClick = onShop),
-                        )
-                    }
-                }
-            }
-        }
-        if (l > 1) {
-            Box(contentAlignment = Alignment.Center) {
-                RaccoonCoin(46.dp, amount = Game.levelCoins(l), plus = true)
-                if (reached) Icon(Icons.Filled.CheckCircle, "Получено", tint = C.Accent, modifier = Modifier.size(16.dp).align(Alignment.TopEnd).background(C.Bg, CircleShape))
-            }
-        }
     }
 }
 

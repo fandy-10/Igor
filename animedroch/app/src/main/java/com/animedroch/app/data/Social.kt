@@ -27,8 +27,94 @@ data class PublicProfile(
     val frame: String?,
     val badge: String?,
     val status: FriendStatus? = null,
+    /** В сети: заходил в приложение в последние 3 минуты (считает сервер). */
+    val online: Boolean = false,
+    val lastSeen: Long? = null,
+    /** Что смотрит прямо сейчас (только пока в сети). */
+    val watching: WatchingNow? = null,
+    val stats: PublicStats? = null,
+    /** Дата регистрации. */
+    val joined: Long? = null,
+    /** Когда отправлена заявка (или когда её приняли). */
+    val since: Long? = null,
+    /** Заявку в друзья отправил я. */
+    val iRequested: Boolean = false,
 ) {
     val displayName: String get() = nickname ?: username ?: "Без ника"
+}
+
+data class WatchingNow(val id: Int, val title: String, val image: String?, val episode: Int?) {
+    fun toJson(): JSONObject = JSONObject().put("id", id).put("title", title).put("image", image ?: JSONObject.NULL).put("episode", episode ?: JSONObject.NULL)
+
+    companion object {
+        fun from(o: JSONObject?): WatchingNow? {
+            if (o == null) return null
+            val id = o.optInt("id")
+            val title = o.optString("title").takeIf { it.isNotBlank() } ?: return null
+            return WatchingNow(id, title, o.optString("image").takeIf { !o.isNull("image") && it.isNotBlank() }, o.optInt("episode").takeIf { it > 0 })
+        }
+    }
+}
+
+data class FavItem(val id: Int, val title: String, val image: String?, val score: Double?)
+
+/** Статистика профиля, которую видят другие (обновляется при синхронизации). */
+data class PublicStats(
+    val watchSeconds: Long,
+    val episodes: Int,
+    val watching: Int,
+    val planned: Int,
+    val completed: Int,
+    val onHold: Int,
+    val dropped: Int,
+    val favorites: List<FavItem>,
+    val streak: Int,
+    val achievements: Int,
+    val coins: Int,
+) {
+    val listed: Int get() = watching + planned + completed + onHold + dropped
+
+    fun toJson(): JSONObject {
+        val fav = JSONArray()
+        favorites.forEach { f -> fav.put(JSONObject().put("id", f.id).put("title", f.title).put("image", f.image ?: JSONObject.NULL).put("score", f.score ?: 0.0)) }
+        return JSONObject()
+            .put("watchSeconds", watchSeconds).put("episodes", episodes)
+            .put("watching", watching).put("planned", planned).put("completed", completed).put("onHold", onHold).put("dropped", dropped)
+            .put("favorites", fav).put("streak", streak).put("achievements", achievements).put("coins", coins)
+    }
+
+    companion object {
+        fun local(library: Library): PublicStats = PublicStats(
+            watchSeconds = Game.watchSeconds,
+            episodes = Game.episodes,
+            watching = library.count(ListStatus.WATCHING),
+            planned = library.count(ListStatus.PLANNED),
+            completed = library.count(ListStatus.COMPLETED),
+            onHold = library.count(ListStatus.ON_HOLD),
+            dropped = library.count(ListStatus.DROPPED),
+            favorites = library.favorites().map { FavItem(it.anime.id, it.anime.title, it.anime.imageUrl, it.anime.score) },
+            streak = Game.dailyStreak,
+            achievements = Game.unlockedCount,
+            coins = Game.coins,
+        )
+
+        fun from(o: JSONObject?): PublicStats? {
+            if (o == null) return null
+            val fav = o.optJSONArray("favorites")
+            val list = if (fav == null) emptyList() else (0 until fav.length()).mapNotNull { i ->
+                val f = fav.optJSONObject(i) ?: return@mapNotNull null
+                FavItem(
+                    f.optInt("id"), f.optString("title"),
+                    f.optString("image").takeIf { !f.isNull("image") && it.isNotBlank() },
+                    f.optDouble("score", 0.0).takeIf { it > 0 },
+                )
+            }
+            return PublicStats(
+                o.optLong("watchSeconds"), o.optInt("episodes"), o.optInt("watching"), o.optInt("planned"), o.optInt("completed"),
+                o.optInt("onHold"), o.optInt("dropped"), list, o.optInt("streak"), o.optInt("achievements"), o.optInt("coins"),
+            )
+        }
+    }
 }
 
 /**
@@ -47,6 +133,10 @@ object Social {
     val outgoing: List<PublicProfile> get() = friends.filter { it.status == FriendStatus.Outgoing }
 
     fun statusOf(userId: String): FriendStatus? = friends.firstOrNull { it.userId == userId }?.status
+
+    /** Свой профиль глазами сервера (дата регистрации и т. п.). */
+    var me by mutableStateOf<PublicProfile?>(null)
+        private set
 
     suspend fun search(query: String): List<PublicProfile> {
         val q = query.trim()
@@ -71,6 +161,7 @@ object Social {
             friends += list
             error = null
             Game.onFriends(accepted.size)
+            Account.user?.id?.let { id -> runCatching { profile(id) }.getOrNull()?.let { me = it } }
         } catch (e: kotlinx.coroutines.CancellationException) {
             throw e
         } catch (e: Exception) {
@@ -104,6 +195,7 @@ object Social {
     fun reset() {
         friends.clear()
         error = null
+        me = null
     }
 
     private fun parse(a: JSONArray?): List<PublicProfile> {
@@ -129,6 +221,13 @@ object Social {
                     "incoming" -> FriendStatus.Incoming
                     else -> null
                 },
+                online = o.optBoolean("online"),
+                lastSeen = CloudSync.parseIso(str("last_seen")),
+                watching = WatchingNow.from(o.optJSONObject("watching")),
+                stats = PublicStats.from(o.optJSONObject("stats")),
+                joined = CloudSync.parseIso(str("joined")),
+                since = CloudSync.parseIso(str("since")),
+                iRequested = o.optBoolean("i_requested"),
             )
         }
     }

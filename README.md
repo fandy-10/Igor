@@ -117,23 +117,35 @@ python make_video.py --help                     # все параметры
   Видео с YouTube по-прежнему играет официальный плеер YouTube.
 - **Меню** — круглая кнопка по центру нижней панели: прогресс (уровни, лавка, достижения, друзья, награда дня),
   аккаунты (редактирование профиля, смена и добавление аккаунтов), плеер, оформление, уведомления, о приложении.
-- **Профиль** — баннер и аватарка (фото, GIF или видео до 50 МБ, хранятся в аккаунте), рамка аватарки, титул над ником,
-  уровень рядом с ником (нажатие — все уровни и награды), монетки, @юзернейм и ID, кнопки «Друзья», «Достижения»,
-  «Лавка» и одна кнопка «Редактировать профиль» для всего сразу. Без аккаунта статистика не показывается.
+- **Профиль** — баннер и аватарка (фото, GIF или видео до 50 МБ, хранятся в аккаунте), рамка, крупный ник,
+  @юзернейм и значок уровня рядом (нажатие — экран уровней), статус «В сети» / «Был(а) … назад», «С нами с …»,
+  «Смотрит сейчас» (что открыто в плеере), титул, серия дней, статистика (часы, аниме, серии, награды),
+  «Вернуться к …», «Так тебя видят другие» и «Редактировать», списки с кольцевой диаграммой, «Любимое» №1…№10.
+  При прокрутке шапка размывается (haze), потянуть вниз — обновить. Чужие профили выглядят так же.
+  Без аккаунта статистика не показывается. Код — `ui/ProfileScreen.kt`.
+- **Любимое** — до 10 тайтлов, места по порядку добавления (№1 — первый). Видно в профиле и другим.
 - **Только с аккаунтом:** просмотр серий (трейлеры — без входа), аватарка и баннер, уровни, монетки и достижения.
 - **Поиск** — на главном экране и в Каталоге. Находит тайтл с опечатками, в неправильной раскладке
   («yfhenj» → «Наруто») и транслитом; онлайн при пустом результате пробует исправленные варианты запроса.
   Введённый текст сохраняется между запусками, есть «Недавние». Код — `data/Search.kt`.
-- **Уровни, монетки, титулы, достижения** (`data/Game.kt`, `ui/GameUi.kt`). Опыт — только за реальное время
-  воспроизведения: 1 XP за 30 секунд (перемотка не считается), +30 XP и 5 монеток за серию, которую смотрели хотя бы
-  наполовину (один раз за серию). Списки опыт не дают. За уровень — 25 × уровень монеток, на 3, 5, 10 и 20 уровнях —
-  подарки (аватарка, рамка, титулы). Награда дня растёт с серией дней. В **Лавке** за монетки покупаются титулы,
-  рамки аватарки и готовые аватарки (енот на фирменном фоне); редкие — переливаются и светятся.
-  24 достижения, много лёгких — за них дают титулы («Первооткрыватель», «Ценитель», «Стильный», «Душа компании» …).
-  Монетка — енот в очках, сумма награды подписана прямо на монетке. Прогресс хранится в аккаунте
-  (`user_data.library.game`), при слиянии побеждает больший опыт, предметы и достижения объединяются.
-- **Друзья** — поиск профилей по нику, @юзернейму или ID, заявки (принять / отклонить), чужой профиль с баннером,
-  аватаркой, титулом и уровнем. Код — `data/Social.kt`, `ui/FriendsScreen.kt`.
+- **Уровни, монетки, титулы, достижения** (`data/Game.kt`, `ui/GameUi.kt`, `ui/LevelUi.kt`). Опыт — только за
+  реальное время воспроизведения: 1 XP за 30 секунд (перемотка не считается). Серия засчитывается (+30 XP,
+  5 монеток, счётчик «серий» в статистике) только по таймеру — не меньше 15 минут реального просмотра
+  (у коротких серий — 90% длины), один раз за серию. Списки опыт не дают.
+  Уровней 50 («пасс»): за каждый — 20 × уровень монеток, на каждом 5-м — подарок и бонус. Значок уровня меняется
+  каждые 10 уровней: железо → бронза → серебро → золото → рубин → космос (форма, цвет, перелив, вращающееся кольцо,
+  искры, корона на 50-м). Экран уровней: текущий уровень, путь к пределу, дорожка уровней с карточками наград.
+  Титулы: в лавке — только скромные (одноцветные), яркие переливающиеся — за сложные достижения
+  («Марафонец» — 12 серий за день, «Верный» — 30 дней подряд, «Живу в аниме» — 500 серий, «Бессмертный» — 1000)
+  и за 30 / 40 / 50 уровни («Сёгун», «Легенда», «Ками»). Прогресс хранится в аккаунте (`user_data.library.game`);
+  пока данные аккаунта не скачаны, приложение ничего не отправляет, поэтому статистика не теряется при перезаходе.
+- **Друзья** — поиск профилей по нику, @юзернейму или ID, заявки (принять / отклонить), «в сети» и что смотрит друг,
+  чужой профиль. Код — `data/Social.kt`, `ui/FriendsScreen.kt`.
+- **Уведомления** — колокольчик на главной и в профиле, пункт в Меню: заявки в друзья (принять прямо из списка),
+  принятые заявки, новые уровни, достижения, награды. Пока приложение открыто, раз в минуту отмечаемся «в сети»
+  и раз в две минуты проверяем заявки. Код — `data/Notifications.kt`, `ui/NotificationsScreen.kt`.
+- **Плеер: ошибка загрузки** — плеер сам повторяет попытку, а если не вышло, показывает «Повторить» и другие
+  озвучки / качество прямо поверх видео.
 - **Только онлайн.** Без интернета приложение не загружается: поверх всех экранов показывается «Нет подключения
   к интернету», плеер встаёт на паузу. Короткие пропадания сети (например, при возврате в приложение) заглушку
   не вызывают. «Назад» на главном экране сворачивает приложение, поэтому при возврате ничего не загружается заново.
@@ -372,6 +384,119 @@ python make_video.py --help                     # все параметры
        using (bucket_id = 'media' and (storage.foldername(name))[1] = auth.uid()::text);
      create policy "media own delete" on storage.objects for delete to authenticated
        using (bucket_id = 'media' and (storage.foldername(name))[1] = auth.uid()::text);
+     ```
+
+     **Обновление 5.4** («в сети», «смотрит сейчас», статистика профиля, дата регистрации, уведомления о принятых
+     заявках) — выполните в **SQL Editor** после блока 5.3 (скрипт можно запускать повторно):
+     ```sql
+     alter table public.user_data add column if not exists last_seen timestamptz;
+     alter table public.user_data add column if not exists watching jsonb;
+     alter table public.user_data add column if not exists stats jsonb;
+     grant insert (stats) on public.user_data to authenticated;
+     grant update (stats) on public.user_data to authenticated;
+
+     -- Правки из SQL Editor (без пользователя) проверку юзернейма и ника не проходят
+     create or replace function public.user_data_guard() returns trigger
+       language plpgsql set search_path = '' as $fn$
+     begin
+       if auth.uid() is null then
+         return new;
+       end if;
+       if old.username is not null and new.username is distinct from old.username then
+         raise exception 'username_locked';
+       end if;
+       if new.nickname is distinct from old.nickname then
+         if old.nickname is not null and old.nickname_changed_at is not null
+            and old.nickname_changed_at > now() - interval '7 days' then
+           raise exception 'nickname_cooldown';
+         end if;
+         new.nickname_changed_at := case when old.nickname is null then old.nickname_changed_at else now() end;
+       else
+         new.nickname_changed_at := old.nickname_changed_at;
+       end if;
+       return new;
+     end;
+     $fn$;
+
+     -- «В сети»: время ставит сервер; «смотрит сейчас» — что открыто в плеере
+     create or replace function public.touch_presence(w jsonb default null) returns void
+       language sql security definer set search_path = '' as $fn$
+       update public.user_data set last_seen = now(), watching = w where user_id = auth.uid();
+     $fn$;
+     revoke execute on function public.touch_presence(jsonb) from public, anon;
+     grant execute on function public.touch_presence(jsonb) to authenticated;
+
+     -- Когда заявку приняли (для уведомлений)
+     alter table public.friends add column if not exists accepted_at timestamptz;
+     create or replace function public.friends_accept_time() returns trigger
+       language plpgsql set search_path = '' as $fn$
+     begin
+       if new.accepted and not old.accepted then
+         new.accepted_at := now();
+       end if;
+       return new;
+     end;
+     $fn$;
+     drop trigger if exists friends_accept_time on public.friends;
+     create trigger friends_accept_time before update on public.friends
+       for each row execute function public.friends_accept_time();
+
+     -- Профили: + в сети, был(а), смотрит, статистика, дата регистрации
+     drop function if exists public.search_profiles(text);
+     create or replace function public.search_profiles(q text)
+       returns table (user_id uuid, public_id bigint, username text, nickname text, avatar_url text, banner_url text,
+                      bio text, level int, title text, frame text, badge text,
+                      online boolean, last_seen timestamptz, watching jsonb, stats jsonb, joined timestamptz)
+       language sql stable security definer set search_path = '' as $fn$
+       select d.user_id, d.public_id, d.username, d.nickname, d.avatar_url, d.banner_url, d.bio, d.level, d.title, d.frame, d.badge,
+              coalesce(d.last_seen > now() - interval '3 minutes', false), d.last_seen,
+              case when d.last_seen > now() - interval '3 minutes' then d.watching end, d.stats, u.created_at
+       from public.user_data d join auth.users u on u.id = d.user_id
+       where d.username is not null and (
+         d.public_id = case when ltrim(trim(q), '#') ~ '^[0-9]{1,15}$' then ltrim(trim(q), '#')::bigint end
+         or starts_with(lower(d.username), lower(ltrim(trim(q), '@')))
+         or position(lower(trim(q)) in lower(coalesce(d.nickname, ''))) > 0
+       )
+       order by (lower(d.username) = lower(ltrim(trim(q), '@'))) desc, d.level desc
+       limit 30;
+     $fn$;
+     drop function if exists public.profile_by_id(uuid);
+     create or replace function public.profile_by_id(uid uuid)
+       returns table (user_id uuid, public_id bigint, username text, nickname text, avatar_url text, banner_url text,
+                      bio text, level int, title text, frame text, badge text,
+                      online boolean, last_seen timestamptz, watching jsonb, stats jsonb, joined timestamptz)
+       language sql stable security definer set search_path = '' as $fn$
+       select d.user_id, d.public_id, d.username, d.nickname, d.avatar_url, d.banner_url, d.bio, d.level, d.title, d.frame, d.badge,
+              coalesce(d.last_seen > now() - interval '3 minutes', false), d.last_seen,
+              case when d.last_seen > now() - interval '3 minutes' then d.watching end, d.stats, u.created_at
+       from public.user_data d join auth.users u on u.id = d.user_id
+       where d.user_id = uid;
+     $fn$;
+     revoke execute on function public.search_profiles(text) from public, anon;
+     revoke execute on function public.profile_by_id(uuid) from public, anon;
+     grant execute on function public.search_profiles(text) to authenticated;
+     grant execute on function public.profile_by_id(uuid) to authenticated;
+
+     drop function if exists public.my_friends();
+     create or replace function public.my_friends()
+       returns table (user_id uuid, public_id bigint, username text, nickname text, avatar_url text, banner_url text,
+                      bio text, level int, title text, frame text, badge text, status text,
+                      online boolean, last_seen timestamptz, watching jsonb, stats jsonb, joined timestamptz,
+                      since timestamptz, i_requested boolean)
+       language sql stable security definer set search_path = '' as $fn$
+       select d.user_id, d.public_id, d.username, d.nickname, d.avatar_url, d.banner_url, d.bio, d.level, d.title, d.frame, d.badge,
+              case when f.accepted then 'friend' when f.user_id = auth.uid() then 'outgoing' else 'incoming' end,
+              coalesce(d.last_seen > now() - interval '3 minutes', false), d.last_seen,
+              case when d.last_seen > now() - interval '3 minutes' then d.watching end, d.stats, u.created_at,
+              case when f.accepted then coalesce(f.accepted_at, f.created_at) else f.created_at end,
+              f.user_id = auth.uid()
+       from public.friends f
+       join public.user_data d on d.user_id = case when f.user_id = auth.uid() then f.friend_id else f.user_id end
+       join auth.users u on u.id = d.user_id
+       where auth.uid() in (f.user_id, f.friend_id);
+     $fn$;
+     revoke execute on function public.my_friends() from public, anon;
+     grant execute on function public.my_friends() to authenticated;
      ```
   3. **Project Settings → API**: скопируйте **Project URL** и ключ **anon public**.
   4. В GitHub: репозиторий → **Settings → Secrets and variables → Actions → New repository secret** —

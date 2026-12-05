@@ -64,6 +64,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import com.animedroch.app.data.Account
+import com.animedroch.app.data.Episodes
 import com.animedroch.app.data.Anime
 import com.animedroch.app.data.AppTab
 import com.animedroch.app.data.Catalog
@@ -118,6 +119,8 @@ private fun MainContent(library: Library, settings: Settings, progress: WatchPro
     var levelsOpen by rememberSaveable { mutableStateOf(false) }
     var editOpen by rememberSaveable { mutableStateOf(false) }
     var friendsOpen by rememberSaveable { mutableStateOf(false) }
+    var notificationsOpen by rememberSaveable { mutableStateOf(false) }
+    var previewOpen by rememberSaveable { mutableStateOf(false) }
     var loginPrompt by remember { mutableStateOf(false) }
     val activity = remember { context.findActivity() }
 
@@ -167,6 +170,7 @@ private fun MainContent(library: Library, settings: Settings, progress: WatchPro
                     onLevels = { levelsOpen = true },
                     onFriends = { friendsOpen = true },
                     onEditProfile = { editOpen = true },
+                    onNotifications = { notificationsOpen = true },
                 )
                 AppTab.Home -> HomeScreen(
                     online = online,
@@ -178,7 +182,7 @@ private fun MainContent(library: Library, settings: Settings, progress: WatchPro
                     onGenre = { g -> catalogGenre = g; catalogSection = null; tab = AppTab.Catalog },
                     onSection = { s -> catalogSection = s; catalogGenre = null; tab = AppTab.Catalog },
                     onSearch = { searchOpen = true },
-                    onNotifications = { Toast.makeText(context, "Новых уведомлений нет", Toast.LENGTH_SHORT).show() },
+                    onNotifications = { notificationsOpen = true },
                     progress = progress,
                     onPlay = { a, e -> play(PlayRequest(a, e)) },
                 )
@@ -210,6 +214,13 @@ private fun MainContent(library: Library, settings: Settings, progress: WatchPro
                     onLevels = { levelsOpen = true },
                     onEdit = { editOpen = true },
                     onFriends = { friendsOpen = true },
+                    onNotifications = { notificationsOpen = true },
+                    onPreview = { previewOpen = true },
+                    onOpenAnime = open,
+                    onContinue = { a, n ->
+                        val e = Episodes.get(a.id)?.episodes?.firstOrNull { it.number == n }
+                        if (e != null) play(PlayRequest(a, e)) else open(a)
+                    },
                 )
             }
         }
@@ -274,6 +285,13 @@ private fun MainContent(library: Library, settings: Settings, progress: WatchPro
         }
         AnimatedVisibility(visible = friendsOpen && Account.loggedIn, enter = fadeIn(tween(200)), exit = fadeOut(tween(200))) {
             FriendsScreen(onClose = { friendsOpen = false })
+        }
+        AnimatedVisibility(visible = previewOpen && Account.loggedIn, enter = fadeIn(tween(200)), exit = fadeOut(tween(200))) {
+            BackHandler { previewOpen = false }
+            UserProfileScreen(ownPublicProfile(settings, library), onClose = { previewOpen = false }, preview = true)
+        }
+        AnimatedVisibility(visible = notificationsOpen, enter = fadeIn(tween(200)), exit = fadeOut(tween(200))) {
+            NotificationsScreen(onClose = { notificationsOpen = false })
         }
         AnimatedVisibility(visible = shopOpen, enter = fadeIn(tween(200)), exit = fadeOut(tween(200))) {
             ShopScreen(onClose = { shopOpen = false })

@@ -34,6 +34,12 @@ object CloudSync {
     private var pushJob: Job? = null
     private var pushDueAt = 0L
 
+    /** Для какого аккаунта уже скачаны данные: пока не скачали — ничего не отправляем (иначе затрём сервер пустыми). */
+    private var pulledFor: String? = null
+
+    /** На сервере ещё нет колонки stats (не выполнен SQL 5.4). */
+    private var statsUnsupported = false
+
     var syncing by mutableStateOf(false)
         private set
 
@@ -77,7 +83,12 @@ object CloudSync {
     /** Полная синхронизация: скачать, слить, отправить. */
     fun syncNow() {
         if (!Account.loggedIn) return
-        scope.launch { runSync(pull = true) }
+        scope.launch { runSync(pullRequested = true) }
+    }
+
+    /** Обновить вручную (потянуть вниз в профиле) и дождаться. */
+    suspend fun refresh() {
+        if (Account.loggedIn) runSync(pullRequested = true)
     }
 
     /** Отправить несохранённые изменения сразу (приложение уходит в фон). */
@@ -85,22 +96,23 @@ object CloudSync {
         if (!Account.loggedIn || pushJob?.isActive != true) return
         pushJob?.cancel()
         pushJob = null
-        scope.launch { runSync(pull = false) }
+        scope.launch { runSync(pullRequested = false) }
     }
 
     /** Отправить всё прямо сейчас и дождаться (перед сменой аккаунта или выходом). */
     suspend fun pushNow() {
         pushJob?.cancel()
         pushJob = null
-        if (Account.loggedIn) runSync(pull = false)
+        if (Account.loggedIn) runSync(pullRequested = false)
     }
 
     /** Вход выполнен. Если до этого был другой аккаунт — его данные убираем с телефона. */
     fun afterLogin(previousId: String?) {
         if (previousId != null && previousId != Account.user?.id) clearLocal()
+        Presence.reset()
         Game.refresh()
         syncNow()
-        scope.launch { Social.refreshFriends() }
+        Presence.foreground()
     }
 
     /** Переключиться на сохранённый аккаунт. */
@@ -111,8 +123,9 @@ object CloudSync {
         Account.switchTo(id)
         clearLocal()
         if (previous == Account.user?.id) return
-        runSync(pull = true)
-        Social.refreshFriends()
+        runSync(pullRequested = true)
+        Presence.reset()
+        Presence.foreground()
     }
 
     /** Выход из аккаунта: отправляем изменения, затем убираем данные аккаунта с телефона. */
@@ -130,6 +143,7 @@ object CloudSync {
     private fun clearLocal() {
         pushJob?.cancel()
         pushJob = null
+        pulledFor = null
         lastSync = null
         error = null
         needsUsername = false
@@ -137,6 +151,8 @@ object CloudSync {
         progress.clearAll()
         Game.reset()
         Social.reset()
+        Notifications.reset()
+        Presence.reset()
         settings.resetProfile()
     }
 
@@ -148,7 +164,7 @@ object CloudSync {
         pushDueAt = due
         pushJob = scope.launch {
             delay(delayMs)
-            runSync(pull = false)
+            runSync(pullRequested = false)
         }
     }
 
@@ -157,7 +173,7 @@ object CloudSync {
             .apply { timeZone = java.util.TimeZone.getTimeZone("UTC") }
             .format(java.util.Date())
 
-    private fun parseIso(s: String?): Long? {
+    internal fun parseIso(s: String?): Long? {
         if (s.isNullOrBlank()) return null
         val clean = s.replace(Regex("\\.\\d+"), "").replace(Regex("([+-]\\d\\d):(\\d\\d)$"), "$1$2").replace("Z", "+0000")
         return runCatching {
@@ -165,9 +181,11 @@ object CloudSync {
         }.getOrNull()
     }
 
-    private suspend fun runSync(pull: Boolean) = lock.withLock {
+    private suspend fun runSync(pullRequested: Boolean) = lock.withLock {
         if (!Account.loggedIn) return@withLock
         val owner = Account.user?.id
+        // Данные аккаунта ещё не скачаны — сначала скачиваем, иначе отправили бы пустые списки.
+        val pull = pullRequested || pulledFor != owner
         syncing = true
         try {
             if (pull) {
@@ -193,19 +211,30 @@ object CloudSync {
                     runCatching { Account.setNickname(Nicknames.random(), initial = true) }
                     Account.user?.nickname?.let { settings.applyProfile(it, settings.bio) }
                 }
+                pulledFor = owner
+                Game.refresh()
             }
-            Account.saveUserData(
-                JSONObject()
-                    .put("bio", settings.bio)
-                    .put("library", library.exportJson().put("game", Game.exportJson()))
-                    .put("progress", progress.exportJson())
-                    .put("level", Game.level)
-                    .put("title", Game.activeTitle ?: JSONObject.NULL)
-                    .put("frame", Game.activeFrame ?: JSONObject.NULL)
-                    .put("updated_at", isoNow()),
-            )
+            fun row() = JSONObject()
+                .put("bio", settings.bio)
+                .put("library", library.exportJson().put("game", Game.exportJson()))
+                .put("progress", progress.exportJson())
+                .put("level", Game.level)
+                .put("title", Game.activeTitle ?: JSONObject.NULL)
+                .put("frame", Game.activeFrame ?: JSONObject.NULL)
+                .put("updated_at", isoNow())
+            if (statsUnsupported) {
+                Account.saveUserData(row())
+            } else {
+                try {
+                    Account.saveUserData(row().put("stats", PublicStats.local(library).toJson()))
+                } catch (e: Account.AuthException) {
+                    // Старый сервер без колонки stats: сохраняем остальное.
+                    if (e.message?.contains("SQL") != true) throw e
+                    statsUnsupported = true
+                    Account.saveUserData(row())
+                }
+            }
             lastSync = System.currentTimeMillis()
-            if (pull) Game.refresh()
             error = null
         } catch (e: kotlinx.coroutines.CancellationException) {
             throw e

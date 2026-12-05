@@ -169,7 +169,7 @@ fun DetailsScreen(
                     SecondaryButton(
                         if (fav) "В любимом" else "В любимое",
                         if (fav) Icons.Filled.Favorite else Icons.Filled.FavoriteBorder,
-                        onClick = { library.toggleFavorite(anime) },
+                        onClick = { toggleFavorite(context, library, anime) },
                         modifier = Modifier.weight(1f),
                         iconTint = C.Accent,
                     )
@@ -262,7 +262,7 @@ fun DetailsScreen(
             IconCircleButton(
                 if (fav) Icons.Filled.Favorite else Icons.Filled.FavoriteBorder,
                 "Любимое",
-                { library.toggleFavorite(anime) },
+                { toggleFavorite(context, library, anime) },
                 tint = if (fav) C.Accent else C.Text,
                 background = C.Scrim,
             )

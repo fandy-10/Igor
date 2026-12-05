@@ -19,12 +19,13 @@ import com.animedroch.app.data.Episodes
 import com.animedroch.app.data.Game
 import com.animedroch.app.data.Library
 import com.animedroch.app.data.NetworkMonitor
+import com.animedroch.app.data.Notifications
+import com.animedroch.app.data.Presence
 import com.animedroch.app.data.PipController
 import com.animedroch.app.data.PlayerSettings
 import com.animedroch.app.data.PosterResolver
 import com.animedroch.app.data.ProfileMedia
 import com.animedroch.app.data.SearchHistory
-import com.animedroch.app.data.Social
 import com.animedroch.app.data.Settings
 import com.animedroch.app.data.StreamQuality
 import com.animedroch.app.data.WatchProgress
@@ -82,10 +83,17 @@ class MainActivity : ComponentActivity() {
         PipController.inPip = isInPictureInPictureMode
     }
 
+    override fun onStart() {
+        super.onStart()
+        // «В сети»: пока приложение на экране, раз в минуту отмечаемся на сервере и обновляем заявки.
+        Presence.foreground()
+    }
+
     override fun onStop() {
         super.onStop()
         // Приложение уходит в фон — отправляем несохранённые изменения в аккаунт.
         CloudSync.flush()
+        if (!isChangingConfigurations && !PipController.inPip) Presence.background()
     }
 
     /** Версия 4.5 сохраняла cookie входа в Anime365; источник убран — удаляем сессию с телефона. */
@@ -129,12 +137,12 @@ class AppGraph private constructor(context: android.content.Context) {
         NetworkMonitor.init(context)
         Account.init(context)
         SearchHistory.init(context)
+        Notifications.init(context)
         Game.init(context, library)
         ProfileMedia.attach(settings)
         CloudSync.attach(library, progress, settings)
         // Подтягиваем списки, прогресс, уровни и друзей из аккаунта (если вход выполнен).
         CloudSync.syncNow()
-        scope.launch { Social.refreshFriends() }
     }
 
     companion object {

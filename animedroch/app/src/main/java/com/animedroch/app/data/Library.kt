@@ -18,10 +18,16 @@ data class LibraryEntry(
     val status: ListStatus?,
     val favorite: Boolean,
     val updatedAt: Long,
+    /** Когда добавлен в «Любимое» — порядок мест №1…№10. */
+    val favoritedAt: Long = 0L,
 )
 
-/** Списки пользователя (смотрю, в планах, просмотрено…) и «любимое». Хранится в SharedPreferences. */
+/** Списки пользователя (смотрю, в планах, просмотрено…) и «любимое» (до 10 тайтлов). Хранится в SharedPreferences. */
 class Library(context: Context) {
+    companion object {
+        const val MAX_FAVORITES = 10
+    }
+
     private val prefs = context.getSharedPreferences("library", Context.MODE_PRIVATE)
     val entries = mutableStateMapOf<Int, LibraryEntry>()
 
@@ -54,31 +60,36 @@ class Library(context: Context) {
 
     fun setStatus(anime: Anime, status: ListStatus?) {
         val old = entries[anime.id]
-        update(anime, status, old?.favorite ?: false)
+        update(anime, status, old?.favorite ?: false, old?.favoritedAt ?: 0L)
     }
 
-    fun toggleFavorite(anime: Anime) {
+    /** Добавить в «Любимое» или убрать. false — уже занято 10 мест. */
+    fun toggleFavorite(anime: Anime): Boolean {
         val old = entries[anime.id]
-        update(anime, old?.status, !(old?.favorite ?: false))
+        val fav = old?.favorite ?: false
+        if (!fav && favoriteCount() >= MAX_FAVORITES) return false
+        update(anime, old?.status, !fav, if (fav) 0L else System.currentTimeMillis())
+        return true
     }
 
     fun list(status: ListStatus?): List<LibraryEntry> =
         entries.values.filter { if (status == null) it.status != null || it.favorite else it.status == status }
             .sortedByDescending { it.updatedAt }
 
-    fun favorites(): List<LibraryEntry> = entries.values.filter { it.favorite }.sortedByDescending { it.updatedAt }
+    /** «Любимое» по местам: №1 — добавленный первым. */
+    fun favorites(): List<LibraryEntry> = entries.values.filter { it.favorite }.sortedBy { if (it.favoritedAt > 0) it.favoritedAt else it.updatedAt }
 
     fun count(status: ListStatus): Int = entries.values.count { it.status == status }
 
     fun favoriteCount(): Int = entries.values.count { it.favorite }
 
-    private fun update(anime: Anime, status: ListStatus?, favorite: Boolean) {
+    private fun update(anime: Anime, status: ListStatus?, favorite: Boolean, favoritedAt: Long) {
         val now = System.currentTimeMillis()
         if (status == null && !favorite) {
             entries.remove(anime.id)
             removed[anime.id] = now
         } else {
-            entries[anime.id] = LibraryEntry(anime, status, favorite, now)
+            entries[anime.id] = LibraryEntry(anime, status, favorite, now, if (favorite) favoritedAt.takeIf { it > 0 } ?: now else 0L)
             removed.remove(anime.id)
         }
         save()
@@ -154,7 +165,7 @@ class Library(context: Context) {
                         year = o.optInt("year").takeIf { it > 0 },
                         status = null, synopsis = null, genres = emptyList(),
                     )
-                    entries[id] = LibraryEntry(anime, null, true, System.currentTimeMillis())
+                    entries[id] = LibraryEntry(anime, null, true, System.currentTimeMillis(), System.currentTimeMillis())
                 }
             }
         }
@@ -176,6 +187,7 @@ class Library(context: Context) {
         put("status", e.status?.name ?: "")
         put("favorite", e.favorite)
         put("updatedAt", e.updatedAt)
+        put("favAt", e.favoritedAt)
     }
 
     private fun fromJson(o: JSONObject): LibraryEntry {
@@ -195,6 +207,8 @@ class Library(context: Context) {
             genres = if (g == null) emptyList() else (0 until g.length()).map { g.optString(it) },
         )
         val status = o.optString("status").ifBlank { null }?.let { s -> ListStatus.entries.firstOrNull { it.name == s } }
-        return LibraryEntry(anime, status, o.optBoolean("favorite"), o.optLong("updatedAt"))
+        val fav = o.optBoolean("favorite")
+        val updated = o.optLong("updatedAt")
+        return LibraryEntry(anime, status, fav, updated, if (fav) o.optLong("favAt").takeIf { it > 0 } ?: updated else 0L)
     }
 }

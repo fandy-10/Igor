@@ -52,6 +52,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.animedroch.app.data.Anime
 import com.animedroch.app.data.Catalog
+import com.animedroch.app.data.CloudSync
 import com.animedroch.app.data.Episode
 import com.animedroch.app.data.WatchProgress
 import com.animedroch.app.data.AniLibria
@@ -90,6 +91,17 @@ class OnlineState(private val scope: CoroutineScope) {
             loading = false
         }
     }
+
+    /** Потянули вниз — загрузить подборки заново. */
+    fun reload() {
+        if (loading) return
+        airing = emptyList()
+        upcoming = emptyList()
+        top = emptyList()
+        popular = emptyList()
+        dubbed = emptyList()
+        load()
+    }
 }
 
 @Composable
@@ -110,6 +122,17 @@ fun HomeScreen(
     LaunchedEffect(Unit) { if (online.airing.isEmpty() && !online.failed) online.load() }
     val picks = remember { Catalog.editorsPicks.mapNotNull { Catalog.get(it) } }
 
+    var pulled by remember { mutableStateOf(false) }
+    LaunchedEffect(online.loading) { if (!online.loading) pulled = false }
+    RefreshBox(
+        refreshing = pulled && online.loading,
+        onRefresh = {
+            pulled = true
+            online.reload()
+            CloudSync.syncNow()
+        },
+        modifier = Modifier.fillMaxSize(),
+    ) {
     LazyColumn(
         state = listState,
         modifier = Modifier.fillMaxSize(),
@@ -126,7 +149,7 @@ fun HomeScreen(
                 AppLogo(Modifier.weight(1f))
                 IconCircleButton(Icons.Filled.Search, "Поиск", onSearch)
                 Spacer(Modifier.width(8.dp))
-                IconCircleButton(Icons.Filled.Notifications, "Уведомления", onNotifications)
+                NotificationBell(onNotifications, background = C.Surface)
             }
         }
         item {
@@ -208,6 +231,7 @@ fun HomeScreen(
                 }
             }
         }
+    }
     }
 }
 

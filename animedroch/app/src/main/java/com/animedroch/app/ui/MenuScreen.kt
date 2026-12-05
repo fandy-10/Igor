@@ -82,6 +82,7 @@ import com.animedroch.app.data.Catalog
 import com.animedroch.app.data.CloudSync
 import com.animedroch.app.data.Game
 import com.animedroch.app.data.PlayerSettings
+import com.animedroch.app.data.Notifications
 import com.animedroch.app.data.Social
 import com.animedroch.app.data.Settings
 import com.animedroch.app.data.StreamQuality
@@ -99,6 +100,7 @@ fun MenuScreen(
     onLevels: () -> Unit,
     onFriends: () -> Unit,
     onEditProfile: () -> Unit,
+    onNotifications: () -> Unit,
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -152,13 +154,15 @@ fun MenuScreen(
 
         if (user != null) {
             MenuGroup("Прогресс") {
-                MenuRow(Icons.Filled.Star, "Уровень ${Game.level} · ${Game.rank()}", "${Game.levelXp}/${Game.xpToNext(Game.level)} XP", onLevels)
+                MenuRow(Icons.Filled.Star, "Уровень ${Game.level} · ${Game.tierName(Game.level)}", "${levelPercent()}%", onLevels)
                 MenuDivider()
                 MenuRow(Icons.Filled.Storefront, "Лавка", formatCoins(Game.coins) + " мон.", onShop)
                 MenuDivider()
                 MenuRow(Icons.Filled.EmojiEvents, "Достижения", "${Game.unlockedCount}/${Game.ACHIEVEMENTS.size}", onAchievements)
                 MenuDivider()
                 MenuRow(Icons.Filled.Group, "Друзья", "${Social.accepted.size}" + (Social.incoming.size.takeIf { it > 0 }?.let { " · заявок $it" } ?: ""), onFriends)
+                MenuDivider()
+                MenuRow(Icons.Filled.Notifications, "Уведомления", Notifications.unread.takeIf { it > 0 }?.let { "новых $it" }, onNotifications)
                 if (Game.dailyAvailable) {
                     MenuDivider()
                     MenuRow(Icons.Filled.CardGiftcard, "Награда дня", "+${Game.nextDailyReward()}") { Game.claimDaily() }

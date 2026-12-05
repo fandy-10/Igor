@@ -14,7 +14,7 @@ import java.util.Date
 import java.util.Locale
 
 /** Оформление титулов, рамок и аватарок (цвета и анимация — в ui/GameUi.kt). */
-enum class CosmeticStyle { Plain, Blue, Pink, Mint, Purple, Fire, Ice, Toxic, Night, Blood, Emerald, Gold, Rainbow, Cosmic }
+enum class CosmeticStyle { Plain, Steel, Bronze, Silver, Blue, Pink, Mint, Purple, Fire, Ice, Toxic, Night, Blood, Emerald, Gold, Rainbow, Cosmic }
 
 enum class ItemKind(val title: String) { Title("Титулы"), Frame("Рамки"), Avatar("Аватарки") }
 
@@ -35,7 +35,7 @@ data class ShopItem(
     val purchasable: Boolean get() = achievement == null && giftLevel == null && price > 0
 }
 
-enum class Metric { Episodes, Minutes, Favorites, ListEntries, Level, NightOwl, Marathon, Streak, Account, Purchases, Avatar, Friends }
+enum class Metric { Episodes, Minutes, Favorites, ListEntries, Level, Nights, BestDay, Streak, Account, Purchases, Avatar, Friends }
 
 data class Achievement(
     val id: String,
@@ -53,6 +53,7 @@ data class GameEvent(
     val kind: Kind,
     val coins: Int = 0,
     val id: Long = System.nanoTime(),
+    val time: Long = System.currentTimeMillis(),
 ) {
     enum class Kind { Level, Achievement, Reward, Item }
 }
@@ -61,84 +62,91 @@ data class GameEvent(
  * Уровни, опыт, монетки, достижения, титулы, рамки и аватарки.
  *
  * Опыт — только за реальное время просмотра (1 XP за 30 секунд воспроизведения, перемотка не считается)
- * и +30 XP за серию, которую действительно смотрели (не меньше половины её длины).
+ * и +30 XP за серию, которую действительно смотрели: не меньше 15 минут (короткие — 90% длины).
  * Монетки: +5 за такую серию, награды за уровни, достижения и ежедневный бонус.
+ * Уровней 50 (пасс), каждые 5 уровней — подарок, внешний вид уровня меняется каждые 10.
  * Всё начисляется только с аккаунтом; данные синхронизируются с ним (внутри поля library).
  */
 object Game {
     private const val DEFAULT_TITLE = "newbie"
 
+    /** Последний уровень «пасса»: дальше опыт копится, но наград нет. */
+    const val MAX_LEVEL = 50
+
     val ITEMS = listOf(
-        // ----- Титулы -----
+        // ----- Титулы: в лавке — только скромные; яркие — за сложные достижения и 30–50 уровни -----
         ShopItem("newbie", ItemKind.Title, "Новичок", 0, 1, CosmeticStyle.Plain),
-        ShopItem("viewer", ItemKind.Title, "Зритель", 60, 2, CosmeticStyle.Blue),
-        ShopItem("otaku", ItemKind.Title, "Отаку", 150, 3, CosmeticStyle.Pink),
-        ShopItem("kohai", ItemKind.Title, "Кохай", 250, 4, CosmeticStyle.Mint),
-        ShopItem("senpai", ItemKind.Title, "Семпай", 400, 6, CosmeticStyle.Purple),
-        ShopItem("tsundere", ItemKind.Title, "Цундере", 600, 8, CosmeticStyle.Fire),
-        ShopItem("yandere", ItemKind.Title, "Яндере", 900, 10, CosmeticStyle.Blood),
-        ShopItem("sensei", ItemKind.Title, "Сенсей", 1200, 12, CosmeticStyle.Gold),
-        ShopItem("shogun", ItemKind.Title, "Сёгун", 1800, 15, CosmeticStyle.Emerald),
-        ShopItem("legend", ItemKind.Title, "Легенда", 2500, 20, CosmeticStyle.Rainbow),
-        ShopItem("kami", ItemKind.Title, "Ками", 5000, 30, CosmeticStyle.Cosmic),
-        ShopItem("pioneer", ItemKind.Title, "Первооткрыватель", 0, 1, CosmeticStyle.Mint, achievement = "first_ep"),
-        ShopItem("binger", ItemKind.Title, "Залипатель", 0, 1, CosmeticStyle.Blue, achievement = "hour1"),
-        ShopItem("connoisseur", ItemKind.Title, "Ценитель", 0, 1, CosmeticStyle.Pink, achievement = "fav3"),
-        ShopItem("planner", ItemKind.Title, "Планировщик", 0, 1, CosmeticStyle.Purple, achievement = "list5"),
-        ShopItem("regular", ItemKind.Title, "Постоянный", 0, 1, CosmeticStyle.Ice, achievement = "daily3"),
-        ShopItem("stylish", ItemKind.Title, "Стильный", 0, 1, CosmeticStyle.Fire, achievement = "avatar"),
-        ShopItem("soul", ItemKind.Title, "Душа компании", 0, 1, CosmeticStyle.Emerald, achievement = "friend1"),
-        ShopItem("night", ItemKind.Title, "Ночной зритель", 0, 1, CosmeticStyle.Night, achievement = "night"),
-        ShopItem("marathon", ItemKind.Title, "Марафонец", 0, 1, CosmeticStyle.Toxic, achievement = "marathon"),
-        ShopItem("rising", ItemKind.Title, "Восходящая звезда", 0, 1, CosmeticStyle.Gold, achievement = "lvl5"),
-        ShopItem("spender", ItemKind.Title, "Транжира", 0, 1, CosmeticStyle.Gold, achievement = "shop"),
-        ShopItem("veteran", ItemKind.Title, "Ветеран", 0, 1, CosmeticStyle.Blood, giftLevel = 10),
-        ShopItem("starlord", ItemKind.Title, "Звёздный", 0, 1, CosmeticStyle.Cosmic, giftLevel = 20),
+        ShopItem("viewer", ItemKind.Title, "Зритель", 400, 3, CosmeticStyle.Steel),
+        ShopItem("otaku", ItemKind.Title, "Отаку", 900, 6, CosmeticStyle.Bronze),
+        ShopItem("kohai", ItemKind.Title, "Кохай", 1600, 9, CosmeticStyle.Silver),
+        ShopItem("senpai", ItemKind.Title, "Семпай", 2600, 13, CosmeticStyle.Blue),
+        ShopItem("tsundere", ItemKind.Title, "Цундере", 3800, 17, CosmeticStyle.Pink),
+        ShopItem("yandere", ItemKind.Title, "Яндере", 5200, 21, CosmeticStyle.Purple),
+        ShopItem("sensei", ItemKind.Title, "Сенсей", 7000, 26, CosmeticStyle.Mint),
+        // За достижения
+        ShopItem("t_binger", ItemKind.Title, "Залипатель", 0, 1, CosmeticStyle.Steel, achievement = "h10"),
+        ShopItem("t_planner", ItemKind.Title, "Планировщик", 0, 1, CosmeticStyle.Bronze, achievement = "list25"),
+        ShopItem("t_connoisseur", ItemKind.Title, "Ценитель", 0, 1, CosmeticStyle.Bronze, achievement = "fav10"),
+        ShopItem("t_regular", ItemKind.Title, "Постоянный", 0, 1, CosmeticStyle.Silver, achievement = "streak7"),
+        ShopItem("t_soul", ItemKind.Title, "Душа компании", 0, 1, CosmeticStyle.Blue, achievement = "friends10"),
+        ShopItem("t_night", ItemKind.Title, "Ночной зритель", 0, 1, CosmeticStyle.Night, achievement = "night5"),
+        ShopItem("t_hundred", ItemKind.Title, "Сотник", 0, 1, CosmeticStyle.Purple, achievement = "ep100"),
+        ShopItem("t_expert", ItemKind.Title, "Знаток", 0, 1, CosmeticStyle.Mint, achievement = "h50"),
+        ShopItem("t_marathon", ItemKind.Title, "Марафонец", 0, 1, CosmeticStyle.Toxic, achievement = "marathon12"),
+        ShopItem("t_loyal", ItemKind.Title, "Верный", 0, 1, CosmeticStyle.Ice, achievement = "streak30"),
+        ShopItem("t_living", ItemKind.Title, "Живу в аниме", 0, 1, CosmeticStyle.Blood, achievement = "ep500"),
+        ShopItem("t_hikki", ItemKind.Title, "Хикикомори", 0, 1, CosmeticStyle.Emerald, achievement = "h300"),
+        ShopItem("t_immortal", ItemKind.Title, "Бессмертный", 0, 1, CosmeticStyle.Fire, achievement = "ep1000"),
+        // За уровни
+        ShopItem("t_veteran", ItemKind.Title, "Ветеран", 0, 1, CosmeticStyle.Silver, giftLevel = 10),
+        ShopItem("t_shogun", ItemKind.Title, "Сёгун", 0, 1, CosmeticStyle.Gold, giftLevel = 30),
+        ShopItem("t_legend", ItemKind.Title, "Легенда", 0, 1, CosmeticStyle.Rainbow, giftLevel = 40),
+        ShopItem("t_kami", ItemKind.Title, "Ками", 0, 1, CosmeticStyle.Cosmic, giftLevel = 50),
         // ----- Рамки аватарки -----
-        ShopItem("frame_mint", ItemKind.Frame, "Мятная", 0, 1, CosmeticStyle.Mint, giftLevel = 5),
-        ShopItem("frame_neon", ItemKind.Frame, "Неон", 200, 3, CosmeticStyle.Purple),
-        ShopItem("frame_ice", ItemKind.Frame, "Лёд", 450, 5, CosmeticStyle.Ice),
-        ShopItem("frame_gold", ItemKind.Frame, "Золото", 800, 8, CosmeticStyle.Gold),
-        ShopItem("frame_fire", ItemKind.Frame, "Пламя", 1200, 10, CosmeticStyle.Fire),
-        ShopItem("frame_rainbow", ItemKind.Frame, "Радуга", 2200, 15, CosmeticStyle.Rainbow),
-        ShopItem("frame_cosmic", ItemKind.Frame, "Космос", 4000, 25, CosmeticStyle.Cosmic),
-        ShopItem("frame_moon", ItemKind.Frame, "Лунная", 0, 1, CosmeticStyle.Night, achievement = "streak7"),
+        ShopItem("frame_steel", ItemKind.Frame, "Сталь", 300, 2, CosmeticStyle.Steel),
+        ShopItem("frame_neon", ItemKind.Frame, "Неон", 1200, 8, CosmeticStyle.Purple),
+        ShopItem("frame_mint", ItemKind.Frame, "Мятная", 2000, 12, CosmeticStyle.Mint),
+        ShopItem("frame_ice", ItemKind.Frame, "Лёд", 6000, 22, CosmeticStyle.Ice),
+        ShopItem("frame_fire", ItemKind.Frame, "Пламя", 9000, 28, CosmeticStyle.Fire),
+        ShopItem("frame_bronze", ItemKind.Frame, "Бронза", 0, 1, CosmeticStyle.Bronze, giftLevel = 15),
+        ShopItem("frame_silver", ItemKind.Frame, "Серебро", 0, 1, CosmeticStyle.Silver, giftLevel = 20),
+        ShopItem("frame_gold", ItemKind.Frame, "Золото", 0, 1, CosmeticStyle.Gold, giftLevel = 35),
+        ShopItem("frame_cosmic", ItemKind.Frame, "Космос", 0, 1, CosmeticStyle.Cosmic, giftLevel = 45),
+        ShopItem("frame_moon", ItemKind.Frame, "Лунная", 0, 1, CosmeticStyle.Night, achievement = "lvl25"),
         // ----- Готовые аватарки (енот на фоне) -----
-        ShopItem("avatar_sakura", ItemKind.Avatar, "Сакура", 0, 1, CosmeticStyle.Pink, giftLevel = 3),
-        ShopItem("avatar_ocean", ItemKind.Avatar, "Океан", 120, 2, CosmeticStyle.Blue),
-        ShopItem("avatar_mint", ItemKind.Avatar, "Мята", 180, 3, CosmeticStyle.Mint),
-        ShopItem("avatar_neon", ItemKind.Avatar, "Неон", 300, 5, CosmeticStyle.Purple),
-        ShopItem("avatar_toxic", ItemKind.Avatar, "Токсик", 500, 7, CosmeticStyle.Toxic),
-        ShopItem("avatar_fire", ItemKind.Avatar, "Огонь", 800, 10, CosmeticStyle.Fire),
-        ShopItem("avatar_gold", ItemKind.Avatar, "Золотой енот", 1500, 15, CosmeticStyle.Gold),
-        ShopItem("avatar_cosmic", ItemKind.Avatar, "Космо-енот", 3000, 25, CosmeticStyle.Cosmic),
+        ShopItem("avatar_sakura", ItemKind.Avatar, "Сакура", 0, 1, CosmeticStyle.Pink, giftLevel = 5),
+        ShopItem("avatar_ocean", ItemKind.Avatar, "Океан", 250, 2, CosmeticStyle.Blue),
+        ShopItem("avatar_mint", ItemKind.Avatar, "Мята", 500, 4, CosmeticStyle.Mint),
+        ShopItem("avatar_toxic", ItemKind.Avatar, "Токсик", 1500, 10, CosmeticStyle.Toxic),
+        ShopItem("avatar_fire", ItemKind.Avatar, "Огонь", 3000, 16, CosmeticStyle.Fire),
+        ShopItem("avatar_neon", ItemKind.Avatar, "Неон-енот", 0, 1, CosmeticStyle.Purple, giftLevel = 25),
+        ShopItem("avatar_gold", ItemKind.Avatar, "Золотой енот", 8000, 30, CosmeticStyle.Gold),
+        ShopItem("avatar_cosmic", ItemKind.Avatar, "Космо-енот", 0, 1, CosmeticStyle.Cosmic, giftLevel = 50),
     )
 
     val ACHIEVEMENTS = listOf(
-        Achievement("account", "Добро пожаловать", "Войди в аккаунт Animedroch", Metric.Account, 1, 30),
-        Achievement("first_ep", "Первая серия", "Посмотри серию целиком", Metric.Episodes, 1, 25),
-        Achievement("fav3", "Ценитель", "Добавь 3 тайтла в «Любимое»", Metric.Favorites, 3, 20),
-        Achievement("list5", "Планы на вечер", "Добавь 5 тайтлов в списки", Metric.ListEntries, 5, 20),
-        Achievement("avatar", "Новый образ", "Поставь свою аватарку", Metric.Avatar, 1, 20),
-        Achievement("friend1", "Не один", "Добавь друга", Metric.Friends, 1, 30),
-        Achievement("hour1", "Первый час", "Смотри аниме 1 час", Metric.Minutes, 60, 40),
-        Achievement("daily3", "Постоянный гость", "Забирай награду дня 3 дня подряд", Metric.Streak, 3, 40),
-        Achievement("shop", "Первая покупка", "Купи что-нибудь в лавке", Metric.Purchases, 1, 30),
-        Achievement("night", "Ночной зритель", "Смотри аниме между полуночью и пятью утра", Metric.NightOwl, 1, 50),
-        Achievement("marathon", "Марафон", "Посмотри 3 серии за день", Metric.Marathon, 3, 60),
-        Achievement("lvl5", "Уровень 5", "Достигни 5 уровня", Metric.Level, 5, 100),
-        Achievement("ep10", "Втянулся", "Посмотри 10 серий", Metric.Episodes, 10, 60),
-        Achievement("friends5", "Своя компания", "Добавь 5 друзей", Metric.Friends, 5, 100),
-        Achievement("streak7", "Неделя с аниме", "Забирай награду дня 7 дней подряд", Metric.Streak, 7, 150),
-        Achievement("h10", "10 часов", "Проведи 10 часов за просмотром", Metric.Minutes, 600, 120),
-        Achievement("lvl10", "Уровень 10", "Достигни 10 уровня", Metric.Level, 10, 250),
-        Achievement("ep50", "Сериальный марафон", "Посмотри 50 серий", Metric.Episodes, 50, 200),
-        Achievement("h50", "50 часов", "Проведи 50 часов за просмотром", Metric.Minutes, 3000, 350),
+        Achievement("account", "Добро пожаловать", "Войди в аккаунт Animedroch", Metric.Account, 1, 20),
+        Achievement("first_ep", "Первая серия", "Посмотри серию (от 15 минут просмотра)", Metric.Episodes, 1, 15),
+        Achievement("avatar", "Новый образ", "Поставь свою аватарку", Metric.Avatar, 1, 15),
+        Achievement("friend1", "Не один", "Добавь друга", Metric.Friends, 1, 20),
+        Achievement("shop", "Первая покупка", "Купи что-нибудь в лавке", Metric.Purchases, 1, 20),
+        Achievement("ep10", "Втянулся", "Посмотри 10 серий", Metric.Episodes, 10, 40),
+        Achievement("h10", "10 часов", "Проведи 10 часов за просмотром", Metric.Minutes, 600, 80),
+        Achievement("list25", "Планы на год", "Добавь 25 тайтлов в списки", Metric.ListEntries, 25, 60),
+        Achievement("fav10", "Любимая десятка", "Заполни все 10 мест в «Любимом»", Metric.Favorites, 10, 60),
+        Achievement("streak7", "Неделя с аниме", "Забирай награду дня 7 дней подряд", Metric.Streak, 7, 120),
+        Achievement("friends10", "Своя компания", "Добавь 10 друзей", Metric.Friends, 10, 150),
+        Achievement("night5", "Ночной зритель", "Смотри аниме после полуночи 5 разных ночей", Metric.Nights, 5, 150),
+        Achievement("lvl10", "Уровень 10", "Достигни 10 уровня", Metric.Level, 10, 200),
         Achievement("ep100", "Сотня", "Посмотри 100 серий", Metric.Episodes, 100, 300),
+        Achievement("h50", "50 часов", "Проведи 50 часов за просмотром", Metric.Minutes, 3000, 300),
+        Achievement("marathon12", "Марафон", "Посмотри 12 серий за один день", Metric.BestDay, 12, 400),
+        Achievement("lvl25", "Уровень 25", "Достигни 25 уровня", Metric.Level, 25, 600),
         Achievement("streak30", "Месяц с аниме", "Забирай награду дня 30 дней подряд", Metric.Streak, 30, 700),
-        Achievement("h100", "100 часов", "Проведи 100 часов за просмотром", Metric.Minutes, 6000, 700),
-        Achievement("lvl25", "Уровень 25", "Достигни 25 уровня", Metric.Level, 25, 1000),
-        Achievement("ep500", "Живу в аниме", "Посмотри 500 серий", Metric.Episodes, 500, 1000),
+        Achievement("ep500", "Живу в аниме", "Посмотри 500 серий", Metric.Episodes, 500, 1200),
+        Achievement("h300", "300 часов", "Проведи 300 часов за просмотром", Metric.Minutes, 18000, 1500),
+        Achievement("lvl50", "Предел", "Достигни 50 уровня", Metric.Level, 50, 3000),
+        Achievement("ep1000", "Бессмертный", "Посмотри 1000 серий", Metric.Episodes, 1000, 3000),
     )
 
     private var prefs: SharedPreferences? = null
@@ -166,7 +174,8 @@ object Game {
     val owned = mutableStateListOf(DEFAULT_TITLE)
     private val completedKeys = HashSet<String>()
     private var purchases = 0
-    private var nightOwl = false
+    private val nights = HashSet<String>()
+    private var bestDay = 0
     private var avatarSet = false
     private var dayKey = ""
     private var dayEpisodes = 0
@@ -193,18 +202,45 @@ object Game {
         get() {
             var lvl = 1
             var left = xp
-            while (left >= xpToNext(lvl)) {
+            while (lvl < MAX_LEVEL && left >= xpToNext(lvl)) {
                 left -= xpToNext(lvl)
                 lvl++
             }
             return lvl
         }
 
-    /** Опыт внутри текущего уровня. */
-    val levelXp: Long get() = xp - totalXpFor(level)
+    /** Опыт внутри текущего уровня (на 50-м — полный). */
+    val levelXp: Long get() = if (level >= MAX_LEVEL) xpToNext(MAX_LEVEL) else xp - totalXpFor(level)
+
+    /** Доля пути до 50 уровня (0…1). */
+    val passProgress: Float get() = (xp.toFloat() / totalXpFor(MAX_LEVEL)).coerceIn(0f, 1f)
+
+    /** Ступень оформления уровня: 0 (1–9) … 5 (50). Чем выше, тем наряднее значок. */
+    fun tier(level: Int): Int = when {
+        level >= 50 -> 5
+        level >= 40 -> 4
+        level >= 30 -> 3
+        level >= 20 -> 2
+        level >= 10 -> 1
+        else -> 0
+    }
+
+    fun tierName(level: Int): String = when (tier(level)) {
+        0 -> "Железо"
+        1 -> "Бронза"
+        2 -> "Серебро"
+        3 -> "Золото"
+        4 -> "Рубин"
+        else -> "Космос"
+    }
+
+    /** Порог «серия просмотрена»: 15 минут реального просмотра, у коротких серий — 90% длины. */
+    fun episodeThreshold(durationSec: Int): Int = minOf(15 * 60, durationSec * 9 / 10).coerceAtLeast(30)
 
     fun rank(level: Int = this.level): String = when {
-        level >= 30 -> "Легенда"
+        level >= 50 -> "Ками"
+        level >= 40 -> "Легенда"
+        level >= 30 -> "Сёгун"
         level >= 20 -> "Сенсей"
         level >= 15 -> "Знаток"
         level >= 10 -> "Отаку"
@@ -213,8 +249,12 @@ object Game {
         else -> "Новичок"
     }
 
-    /** Монетки за достижение уровня. */
-    fun levelCoins(level: Int): Int = 25 * level
+    /** Монетки за достижение уровня (на круглых уровнях — больше). */
+    fun levelCoins(level: Int): Int = 20 * level + when {
+        level % 10 == 0 -> 300
+        level % 5 == 0 -> 100
+        else -> 0
+    }
 
     /** Подарки за уровень (выдаются автоматически). */
     fun levelGifts(level: Int): List<ShopItem> = ITEMS.filter { it.giftLevel == level }
@@ -257,17 +297,17 @@ object Game {
             xpRemainder %= 30
         }
         val hour = Calendar.getInstance().get(Calendar.HOUR_OF_DAY)
-        if (hour in 0..4) nightOwl = true
+        if (hour in 0..4) nights += today()
         afterChange(before)
     }
 
     /**
-     * Серия досмотрена до конца. Награда — только если её действительно смотрели не меньше половины
-     * длины (перемотка в конец ничего не даёт) и только один раз за серию.
+     * Серия просмотрена: засчитывается только по таймеру реального просмотра (не меньше 15 минут,
+     * у коротких — 90% длины), перемотка ничего не даёт. Один раз за серию.
      */
     fun onEpisodeFinished(key: String, watchedSec: Int, durationSec: Int) {
         if (!active || durationSec <= 0) return
-        if (watchedSec < maxOf(durationSec / 2, 60)) return
+        if (watchedSec < episodeThreshold(durationSec)) return
         if (!completedKeys.add(key)) return
         val before = level
         episodes++
@@ -279,7 +319,8 @@ object Game {
             dayEpisodes = 0
         }
         dayEpisodes++
-        events += GameEvent("Серия просмотрена", "+30 XP", GameEvent.Kind.Reward, coins = 5)
+        bestDay = maxOf(bestDay, dayEpisodes)
+        events += GameEvent("Серия засчитана", "+30 XP", GameEvent.Kind.Reward, coins = 5)
         afterChange(before)
     }
 
@@ -325,7 +366,7 @@ object Game {
         dailyStreak = if (dailyLast == yesterday()) dailyStreak + 1 else 1
         dailyLast = today()
         coins += reward
-        events += GameEvent("Награда дня", "День $dailyStreak подряд", GameEvent.Kind.Reward, coins = reward)
+        emit(GameEvent("Награда дня", "День $dailyStreak подряд", GameEvent.Kind.Reward, coins = reward))
         afterChange(level)
         return reward
     }
@@ -353,7 +394,7 @@ object Game {
             ItemKind.Frame -> activeFrame = id
             ItemKind.Avatar -> Unit
         }
-        events += GameEvent("Покупка", "«${p.name}» — ${p.kind.title.lowercase()}", GameEvent.Kind.Item)
+        emit(GameEvent("Покупка", "«${p.name}» — ${p.kind.title.lowercase()}", GameEvent.Kind.Item))
         afterChange(level)
         return BuyResult.Ok
     }
@@ -382,8 +423,8 @@ object Game {
             Metric.Favorites -> lib?.favoriteCount() ?: 0
             Metric.ListEntries -> lib?.entries?.values?.count { it.status != null } ?: 0
             Metric.Level -> level
-            Metric.NightOwl -> if (nightOwl) 1 else 0
-            Metric.Marathon -> if (dayKey == today()) dayEpisodes else 0
+            Metric.Nights -> nights.size
+            Metric.BestDay -> bestDay
             Metric.Streak -> dailyStreak
             Metric.Account -> if (Account.loggedIn) 1 else 0
             Metric.Purchases -> purchases
@@ -405,7 +446,7 @@ object Game {
                     val prize = ITEMS.firstOrNull { it.achievement == a.id }
                     if (prize != null && prize.id !in owned) owned += prize.id
                     val text = prize?.let { "${kindWord(it.kind)} «${it.name}»" } ?: a.description
-                    events += GameEvent("Достижение: ${a.title}", text, GameEvent.Kind.Achievement, coins = a.reward)
+                    emit(GameEvent("Достижение: ${a.title}", text, GameEvent.Kind.Achievement, coins = a.reward))
                     changed = true
                 }
             }
@@ -423,7 +464,7 @@ object Game {
         if (after > levelBefore) {
             var reward = 0
             val gifts = mutableListOf<String>()
-            for (l in (levelBefore + 1)..after) {
+            for (l in (levelBefore + 1)..minOf(after, MAX_LEVEL)) {
                 reward += levelCoins(l)
                 levelGifts(l).forEach { g ->
                     if (g.id !in owned) {
@@ -434,10 +475,16 @@ object Game {
             }
             coins += reward
             val text = (listOf(rank(after)) + gifts).joinToString(" · ")
-            events += GameEvent("Новый уровень: $after", text, GameEvent.Kind.Level, coins = reward)
+            emit(GameEvent("Новый уровень: $after", text, GameEvent.Kind.Level, coins = reward))
         }
         evaluate()
         touch()
+    }
+
+    /** Всплывающее уведомление + запись в «Уведомления». */
+    private fun emit(e: GameEvent) {
+        events += e
+        Notifications.log(e)
     }
 
     private fun touch() {
@@ -460,7 +507,8 @@ object Game {
         .put("achievements", JSONArray(achievements.toList()))
         .put("completed", JSONArray(completedKeys.toList()))
         .put("purchases", purchases)
-        .put("night", nightOwl)
+        .put("nights", JSONArray(nights.toList()))
+        .put("bestDay", bestDay)
         .put("avatarSet", avatarSet)
         .put("friends", friends)
         .put("dayKey", dayKey)
@@ -479,7 +527,7 @@ object Game {
         activeFrame = o.optString("frame").ifBlank { null }
         owned.clear()
         owned += DEFAULT_TITLE
-        o.optJSONArray("owned").strings().forEach { if (it !in owned) owned += it }
+        o.optJSONArray("owned").strings().forEach { if (it !in owned && item(it) != null) owned += it }
         achievements.clear()
         achievements += o.optJSONArray("achievements").strings()
         // 5.2: «ep1» → «first_ep» (без повторной награды).
@@ -487,7 +535,11 @@ object Game {
         completedKeys.clear()
         completedKeys += o.optJSONArray("completed").strings()
         purchases = o.optInt("purchases")
-        nightOwl = o.optBoolean("night")
+        nights.clear()
+        nights += o.optJSONArray("nights").strings()
+        // До 5.4 хранился только факт ночного просмотра.
+        if (nights.isEmpty() && o.optBoolean("night")) nights += "legacy"
+        bestDay = o.optInt("bestDay", o.optInt("dayEpisodes"))
         avatarSet = o.optBoolean("avatarSet")
         friends = o.optInt("friends")
         dayKey = o.optString("dayKey")
@@ -495,8 +547,13 @@ object Game {
         dailyLast = o.optString("dailyLast")
         dailyStreak = o.optInt("dailyStreak")
         updatedAt = o.optLong("updatedAt")
-        // Достижение открывает свой предмет, даже если он появился в новой версии.
+        // Достижение открывает свой предмет, даже если он появился в новой версии; уровень — подарки.
         ITEMS.filter { it.achievement != null && it.achievement in achievements && it.id !in owned }.forEach { owned += it.id }
+        val lvl = level
+        ITEMS.filter { it.giftLevel != null && it.giftLevel <= lvl && it.id !in owned }.forEach { owned += it.id }
+        // Предметы, убранные в 5.4, снимаются.
+        if (title(activeTitle) == null || activeTitle !in owned) activeTitle = DEFAULT_TITLE
+        if (activeFrame != null && (frame(activeFrame) == null || activeFrame !in owned)) activeFrame = null
     }
 
     /** Слияние с аккаунтом: за основу берётся состояние с большим опытом, предметы и достижения объединяются. */
@@ -507,10 +564,14 @@ object Game {
         val ownedAll = owned.toSet() + remote.optJSONArray("owned").strings()
         val achAll = achievements.toSet() + remote.optJSONArray("achievements").strings()
         val doneAll = completedKeys + remote.optJSONArray("completed").strings()
+        val nightsAll = nights + remote.optJSONArray("nights").strings()
+        val best = maxOf(bestDay, remote.optInt("bestDay"))
         load(base)
-        ownedAll.forEach { if (it !in owned) owned += it }
+        ownedAll.forEach { if (it !in owned && item(it) != null) owned += it }
         achAll.forEach { if (it !in achievements) achievements += it }
         completedKeys += doneAll
+        nights += nightsAll
+        bestDay = maxOf(bestDay, best)
         save()
     }
 

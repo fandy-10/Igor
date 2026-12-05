@@ -136,8 +136,12 @@ fun StatusSheet(anime: Anime, library: Library, onDismiss: () -> Unit) {
                 }
             }
             val fav = entry?.favorite == true
-            SheetRow(if (fav) Icons.Filled.Favorite else Icons.Filled.FavoriteBorder, C.Accent, if (fav) "В любимом" else "Добавить в любимое", fav) {
-                library.toggleFavorite(anime)
+            val context = androidx.compose.ui.platform.LocalContext.current
+            SheetRow(
+                if (fav) Icons.Filled.Favorite else Icons.Filled.FavoriteBorder, C.Accent,
+                if (fav) "В любимом" else "Добавить в любимое · ${library.favoriteCount()}/${Library.MAX_FAVORITES}", fav,
+            ) {
+                toggleFavorite(context, library, anime)
             }
             if (entry?.status != null) {
                 SheetRow(Icons.Filled.Delete, C.TextMuted, "Убрать из списков", false) {
@@ -167,5 +171,14 @@ private fun SheetRow(icon: ImageVector, tint: Color, title: String, selected: Bo
         Spacer(Modifier.width(12.dp))
         Text(title, color = C.Text, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
         if (selected) Icon(Icons.Filled.Check, null, tint = C.Accent)
+    }
+}
+
+/** «Любимое» — до 10 тайтлов; при переполнении — подсказка. */
+internal fun toggleFavorite(context: android.content.Context, library: Library, anime: com.animedroch.app.data.Anime) {
+    if (!library.toggleFavorite(anime)) {
+        android.widget.Toast.makeText(
+            context, "В «Любимом» уже ${Library.MAX_FAVORITES} тайтлов — убери один, чтобы добавить новый", android.widget.Toast.LENGTH_LONG,
+        ).show()
     }
 }

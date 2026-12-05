@@ -12,8 +12,8 @@ android {
         applicationId = "com.animedroch.app"
         minSdk = 24
         targetSdk = 35
-        versionCode = 17
-        versionName = "5.3"
+        versionCode = 18
+        versionName = "5.4"
 
         // Сервер аккаунтов (Supabase). Значения берутся из секретов GitHub Actions
         // SUPABASE_URL и SUPABASE_ANON_KEY, если они заданы, иначе — из gradle.properties.
@@ -61,6 +61,8 @@ dependencies {
     implementation("io.coil-kt:coil-compose:2.7.0")
     implementation("io.coil-kt:coil-gif:2.7.0")
     implementation("io.coil-kt:coil-video:2.7.0")
+    // Размытие шапки профиля при прокрутке (на Android 12+ — настоящий blur, ниже — затемнение).
+    implementation("dev.chrisbanes.haze:haze:1.1.1")
 
     // Плеер для прямых ссылок (MP4/HLS) на собственные или лицензированные видео.
     val media3 = "1.4.1"

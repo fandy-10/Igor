@@ -51,6 +51,7 @@ import androidx.compose.material.icons.automirrored.filled.List
 import androidx.compose.material.icons.filled.Bedtime
 import androidx.compose.material.icons.filled.BrightnessMedium
 import androidx.compose.material.icons.filled.Mic
+import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.FastForward
 import androidx.compose.material.icons.filled.FastRewind
 import androidx.compose.material.icons.filled.Forward10
@@ -115,6 +116,7 @@ import androidx.media3.common.util.UnstableApi
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.ui.AspectRatioFrameLayout
 import androidx.media3.ui.PlayerView
+import com.animedroch.app.data.Game
 import com.animedroch.app.data.NetworkMonitor
 import com.animedroch.app.data.PipController
 import com.animedroch.app.data.PlayerSettings
@@ -186,6 +188,9 @@ fun AnimedrochVideoPlayer(
     // Реальное время просмотра этой серии (мс) и ещё не отправленный остаток для опыта.
     val watch = remember(url) { longArrayOf(0L, 0L) }
     var finishedReported by remember(url) { mutableStateOf(false) }
+    // Ошибка загрузки: сначала тихо пробуем ещё раз, потом показываем экран с выбором.
+    var retries by remember(url) { mutableIntStateOf(0) }
+    var failed by remember(url) { mutableStateOf(false) }
 
     val player = remember(url) {
         ExoPlayer.Builder(context)
@@ -300,10 +305,24 @@ fun AnimedrochVideoPlayer(
                     }
                 } else if (state == Player.STATE_READY) {
                     ended = false
+                    failed = false
                 }
             }
 
-            override fun onPlayerError(error: PlaybackException) = errorCb(-1)
+            override fun onPlayerError(error: PlaybackException) {
+                if (retries < 2) {
+                    // Сеть моргнула или CDN озвучки ответил не сразу — повторяем с той же позиции.
+                    retries++
+                    val pos = player.currentPosition
+                    player.prepare()
+                    if (pos > 0) player.seekTo(pos)
+                    player.play()
+                } else {
+                    failed = true
+                    controls = true
+                    errorCb(-1)
+                }
+            }
         }
         player.addListener(listener)
         PipController.enter = { enterPip() }
@@ -352,7 +371,8 @@ fun AnimedrochVideoPlayer(
             }
             if (!scrubbing) position = player.currentPosition
             duration = player.duration.takeIf { it > 0 } ?: 0L
-            if (!finishedReported && duration > 0 && position >= duration * 9 / 10) {
+            // Серия засчитывается по таймеру: 15 минут реального просмотра (короткие — 90% длины).
+            if (!finishedReported && duration > 0 && watch[0] / 1000L >= Game.episodeThreshold((duration / 1000L).toInt())) {
                 finishedReported = true
                 finishedCb((watch[0] / 1000L).toInt(), (duration / 1000L).toInt())
             }
@@ -784,8 +804,46 @@ fun AnimedrochVideoPlayer(
             }
         }
 
-        if (buffering && !controls && !ended) {
+        if (buffering && !controls && !ended && !failed) {
             CircularProgressIndicator(color = C.Accent, strokeWidth = 3.dp, modifier = Modifier.align(Alignment.Center).size(42.dp))
+        }
+
+        // Видео не загрузилось: повторить, другая озвучка или качество.
+        if (failed) {
+            Column(
+                Modifier.align(Alignment.Center).padding(16.dp).clip(RoundedCornerShape(18.dp)).background(Color(0xE6101014))
+                    .padding(horizontal = 18.dp, vertical = 14.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                Text("Не удалось загрузить видео", color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.Bold)
+                Text(
+                    if (voices.size > 1) "Попробуй ещё раз или выбери другую озвучку" else "Проверь интернет и попробуй ещё раз",
+                    color = Color(0xB3FFFFFF), fontSize = 12.sp, textAlign = TextAlign.Center,
+                )
+                Spacer(Modifier.height(10.dp))
+                OverlayChip("Повторить", Icons.Filled.Refresh, accent = true) {
+                    failed = false
+                    retries = 0
+                    val pos = position
+                    player.prepare()
+                    if (pos > 0) player.seekTo(pos)
+                    player.play()
+                }
+                val others = voices.filter { it != voice }
+                if (others.isNotEmpty()) {
+                    Spacer(Modifier.height(8.dp))
+                    Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        others.forEach { v -> OverlayChip(v, Icons.Filled.Mic) { onVoice(v) } }
+                    }
+                }
+                val otherQ = qualities.filter { it != quality }
+                if (otherQ.isNotEmpty()) {
+                    Spacer(Modifier.height(8.dp))
+                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        otherQ.forEach { q -> OverlayChip("${q}p", null) { onQuality(q) } }
+                    }
+                }
+            }
         }
 
         // Автопереход к следующей серии.

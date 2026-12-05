@@ -104,8 +104,20 @@ fun FriendsScreen(onClose: () -> Unit) {
         }
     }
 
+    var refreshing by remember { mutableStateOf(false) }
     Box(Modifier.fillMaxSize()) {
-        OverlayPage("Друзья", "Найди по нику, @юзернейму или ID", onClose, header = {
+        RefreshBox(
+            refreshing = refreshing,
+            onRefresh = {
+                refreshing = true
+                scope.launch {
+                    runCatching { Social.refreshFriends() }
+                    refreshing = false
+                }
+            },
+            modifier = Modifier.fillMaxSize(),
+        ) {
+        OverlayPage("Друзья", "Найди по нику, @юзернейму или ID · потяни вниз, чтобы обновить", onClose, header = {
             Column(Modifier.padding(horizontal = 16.dp, vertical = 6.dp)) {
                 Row(
                     Modifier.fillMaxWidth().height(50.dp).clip(RoundedCornerShape(14.dp)).background(C.Surface)
@@ -169,6 +181,7 @@ fun FriendsScreen(onClose: () -> Unit) {
             }
             items(list, key = { it.userId }) { p -> ProfileRow(p, onOpen = { opened = p }) }
         }
+        }
 
         opened?.let { p ->
             val fresh = p.copy(status = Social.statusOf(p.userId))
@@ -194,6 +207,20 @@ private fun ProfileRow(p: PublicProfile, onOpen: () -> Unit) {
                 LevelBadge(p.level)
             }
             Text(listOfNotNull(p.username?.let { "@$it" }, p.publicId?.let { "ID $it" }).joinToString(" · "), color = C.TextMuted, fontSize = 12.sp, maxLines = 1)
+            if (p.status == FriendStatus.Friend) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Box(Modifier.size(7.dp).clip(androidx.compose.foundation.shape.CircleShape).background(if (p.online) Color(0xFF22C55E) else C.TextMuted))
+                    Spacer(Modifier.width(5.dp))
+                    Text(
+                        when {
+                            p.online && p.watching != null -> "Смотрит: ${p.watching.title}"
+                            p.online -> "В сети"
+                            else -> lastSeenText(p.lastSeen)
+                        },
+                        color = if (p.online) Color(0xFF4ADE80) else C.TextMuted, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                    )
+                }
+            }
         }
         FriendAction(p, compact = true)
     }
@@ -201,7 +228,7 @@ private fun ProfileRow(p: PublicProfile, onOpen: () -> Unit) {
 
 /** Кнопка «в друзья» по статусу: добавить / заявка отправлена / принять / удалить. */
 @Composable
-private fun FriendAction(p: PublicProfile, compact: Boolean) {
+internal fun FriendAction(p: PublicProfile, compact: Boolean) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var busy by remember(p.userId, p.status) { mutableStateOf(false) }
@@ -234,54 +261,5 @@ private fun ActionPill(text: String, icon: androidx.compose.ui.graphics.vector.I
         IconCircleButton(icon, text, onClick, background = color, tint = if (color == C.Accent) Color.White else C.TextDim, size = 38.dp)
     } else {
         PrimaryButton(text, icon, onClick = onClick, color = color, contentColor = if (color == C.Accent) Color.White else C.Text, modifier = Modifier.fillMaxWidth())
-    }
-}
-
-/** Чужой профиль: баннер, аватарка, титул, ник, уровень, статус и кнопка дружбы. */
-@Composable
-fun UserProfileScreen(p: PublicProfile, onClose: () -> Unit) {
-    Box(
-        Modifier.fillMaxSize().background(C.Bg)
-            .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) {},
-    ) {
-        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
-            Box(Modifier.fillMaxWidth().height(200.dp)) {
-                ProfileMediaView(p.bannerUrl, Modifier.fillMaxSize()) {
-                    Box(Modifier.fillMaxSize().background(Brush.linearGradient(listOf(C.Accent.copy(alpha = 0.45f), C.SurfaceHigh, Color(0xFF1B1530)))))
-                }
-                Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0f to Color(0x550E0E11), 0.45f to Color.Transparent, 1f to C.Bg)))
-                IconCircleButton(
-                    Icons.AutoMirrored.Filled.ArrowBack, "Назад", onClose, background = C.Scrim,
-                    modifier = Modifier.statusBarsPadding().padding(12.dp),
-                )
-            }
-            Column(Modifier.fillMaxWidth().offset(y = (-56).dp).padding(horizontal = 20.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                UserAvatar(p.avatarUrl, 112.dp, frame = Game.frame(p.frame))
-                Spacer(Modifier.height(10.dp))
-                Game.title(p.title)?.let {
-                    TitleChip(it, fontSize = 13.sp)
-                    Spacer(Modifier.height(6.dp))
-                }
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(p.displayName, color = C.Text, fontSize = 24.sp, fontWeight = FontWeight.ExtraBold, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
-                    Spacer(Modifier.width(8.dp))
-                    LevelBadge(p.level)
-                }
-                Text(listOfNotNull(p.username?.let { "@$it" }, p.publicId?.let { "ID $it" }).joinToString(" · "), color = C.TextMuted, fontSize = 13.sp)
-                if (p.badge != null) {
-                    Spacer(Modifier.height(6.dp))
-                    AccountBadge(p.badge)
-                }
-                p.bio?.let {
-                    Spacer(Modifier.height(6.dp))
-                    Text(it, color = C.TextDim, fontSize = 14.sp, textAlign = TextAlign.Center)
-                }
-                Spacer(Modifier.height(18.dp))
-                FriendAction(p, compact = false)
-                Spacer(Modifier.height(10.dp))
-                Text("${Game.rank(p.level)} · уровень ${p.level}", color = C.TextMuted, fontSize = 12.sp)
-                Spacer(Modifier.navigationBarsPadding())
-            }
-        }
     }
 }

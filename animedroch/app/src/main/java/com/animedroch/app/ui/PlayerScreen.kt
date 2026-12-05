@@ -79,6 +79,7 @@ import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.ui.PlayerView
 import com.animedroch.app.data.Game
 import com.animedroch.app.data.PipController
+import com.animedroch.app.data.Presence
 import com.animedroch.app.data.WatchSession
 import com.animedroch.app.data.StreamQuality
 import com.animedroch.app.data.Anime
@@ -146,6 +147,9 @@ fun PlayerScreen(
     }
     BackHandler { if (fullscreen) fullscreen = false else onClose() }
     LaunchedEffect(Unit) { WatchSession.reset() }
+    // «Смотрит сейчас» в профиле — видно друзьям, пока открыт плеер.
+    LaunchedEffect(current?.number) { if (request.trailerId == null) Presence.setWatching(anime, current?.number) }
+    DisposableEffect(Unit) { onDispose { Presence.clearWatching() } }
 
     val ep = current
     val trailer = request.trailerId
