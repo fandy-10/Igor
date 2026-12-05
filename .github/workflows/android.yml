@@ -38,6 +38,40 @@ jobs:
           python3 -m pip install --quiet pillow
           python3 animedroch/tools/fetch_posters.py
 
+      # Проверка токена Kodik: результат виден в аннотациях запуска (Summary → Annotations).
+      - name: Check Kodik token
+        continue-on-error: true
+        timeout-minutes: 2
+        env:
+          KODIK_TOKEN: ${{ secrets.KODIK_TOKEN }}
+        run: |
+          python3 - <<'EOF'
+          import json, os, re, urllib.parse, urllib.request
+          token = os.environ.get("KODIK_TOKEN", "").strip()
+          src = "secret"
+          if not token:
+              m = re.search(r"^KODIK_TOKEN=(.*)$", open("animedroch/gradle.properties", encoding="utf-8").read(), re.M)
+              token, src = (m.group(1).strip() if m else ""), "gradle.properties"
+          if not token:
+              print("::warning title=Kodik::токен не задан"); raise SystemExit
+          for sid in (20, 16498):
+              q = urllib.parse.urlencode({"token": token, "shikimori_id": sid, "with_episodes": "true", "limit": 100})
+              try:
+                  req = urllib.request.Request("https://kodikapi.com/search?" + q, headers={"User-Agent": "Animedroch-CI"})
+                  with urllib.request.urlopen(req, timeout=20) as r:
+                      d = json.load(r)
+              except urllib.error.HTTPError as e:
+                  print(f"::warning title=Kodik ({src})::shikimori_id={sid}: HTTP {e.code} {e.read()[:200].decode('utf-8', 'replace')}"); continue
+              except Exception as e:
+                  print(f"::warning title=Kodik ({src})::shikimori_id={sid}: {type(e).__name__}: {e}"); continue
+              if d.get("error"):
+                  print(f"::warning title=Kodik ({src})::shikimori_id={sid}: error={d['error']}"); continue
+              res = d.get("results") or []
+              studios = sorted({(x.get("translation") or {}).get("title", "?") for x in res})
+              eps = sum(len(s.get("episodes") or {}) for x in res for s in (x.get("seasons") or {}).values())
+              print(f"::notice title=Kodik ({src})::shikimori_id={sid}: results={len(res)}, studios={len(studios)}, episodes={eps}: {', '.join(studios[:8])}")
+          EOF
+
       # Android SDK уже установлен на раннерах ubuntu-latest (ANDROID_HOME).
       # Сервер аккаунтов: секреты репозитория SUPABASE_URL и SUPABASE_ANON_KEY
       # (Settings → Secrets and variables → Actions). Без них вход в аккаунт отключён.

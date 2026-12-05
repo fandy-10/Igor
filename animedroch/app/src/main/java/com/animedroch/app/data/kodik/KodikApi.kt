@@ -15,6 +15,8 @@ import java.util.concurrent.TimeUnit
 
 data class KodikSearchResponse(
     @SerializedName("total") val total: Int?,
+    /** Kodik отвечает {"error": "..."} при неверном токене или параметрах. */
+    @SerializedName("error") val error: String?,
     @SerializedName("results") val results: List<KodikResult>?,
 )
 

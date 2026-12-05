@@ -7,6 +7,8 @@ import com.animedroch.app.data.kodik.ApiClient
 import com.animedroch.app.data.kodik.KodikEpisode
 import com.animedroch.app.data.kodik.KodikResult
 import com.animedroch.app.data.kodik.groupByStudio
+import retrofit2.HttpException
+import java.io.IOException
 import org.json.JSONArray
 import org.json.JSONObject
 import kotlin.math.abs
@@ -31,6 +33,9 @@ object Kodik {
 
     val loading = mutableStateMapOf<Int, Boolean>()
 
+    /** Почему у тайтла нет студий Kodik (показывается под списком серий). */
+    val status = mutableStateMapOf<Int, String>()
+
     private val missing = HashSet<Int>()
 
     val enabled: Boolean get() = ApiClient.TOKEN.isNotBlank()
@@ -50,21 +55,35 @@ object Kodik {
     suspend fun load(anime: Anime, force: Boolean = false) {
         val malId = anime.id
         if (force) missing.remove(malId)
-        if (!enabled || malId <= 0 || malId in missing || loading[malId] == true) return
+        if (!enabled) {
+            status[malId] = "Kodik: токен не задан в сборке"
+            return
+        }
+        if (malId <= 0 || malId in missing || loading[malId] == true) return
         loading[malId] = true
         try {
             val results = search(anime)
             val studios = toSources(groupByStudio(results), isMovie = anime.type == "Movie")
             if (studios.isEmpty()) {
                 if (sources[malId] == null) missing += malId
+                status[malId] = "Kodik: этого тайтла в базе нет"
                 return
             }
+            status.remove(malId)
             sources[malId] = studios
             prefs?.edit()?.putString("src_$malId", toCache(studios))?.apply()
         } catch (e: kotlinx.coroutines.CancellationException) {
             throw e
-        } catch (_: Exception) {
-            // Нет сети / неверный токен — остаёмся на кэше.
+        } catch (e: KodikError) {
+            status[malId] = "Kodik: ${e.message}"
+        } catch (e: HttpException) {
+            val body = runCatching { e.response()?.errorBody()?.string() }.getOrNull()?.take(160).orEmpty()
+            status[malId] = "Kodik: HTTP ${e.code()} $body".trim()
+        } catch (e: IOException) {
+            status[malId] = "Kodik: нет связи с kodikapi.com (${e.javaClass.simpleName})"
+        } catch (e: Exception) {
+            // Остаёмся на кэше, но показываем причину.
+            status[malId] = "Kodik: ошибка ${e.javaClass.simpleName}: ${e.message.orEmpty().take(160)}"
         } finally {
             loading.remove(malId)
         }
@@ -72,7 +91,9 @@ object Kodik {
 
     private suspend fun search(anime: Anime): List<KodikResult> {
         val api = ApiClient.kodik
-        val byId = api.search(ApiClient.TOKEN, shikimoriId = anime.id).results.orEmpty()
+        val first = api.search(ApiClient.TOKEN, shikimoriId = anime.id)
+        first.error?.takeIf { it.isNotBlank() }?.let { throw KodikError(it) }
+        val byId = first.results.orEmpty()
         if (byId.isNotEmpty()) return byId
         val wanted = listOfNotNull(anime.title, anime.altTitle).map(::normalize).filter { it.isNotEmpty() }.toSet()
         for (q in listOfNotNull(anime.altTitle, anime.title).map { it.trim() }.filter { it.length >= 2 }.distinct()) {
@@ -117,6 +138,8 @@ object Kodik {
             EpisodeCache.fromJson(o.getString("data"), o.getString("name"), PROVIDER)
         }
     }
+
+    private class KodikError(message: String) : Exception(message)
 
     private fun normalize(s: String): String =
         s.lowercase().replace('ё', 'е').replace(NON_ALNUM, "")

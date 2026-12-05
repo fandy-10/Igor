@@ -38,6 +38,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import com.animedroch.app.data.Kodik
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -154,6 +155,7 @@ fun EpisodesBlock(anime: Anime, progress: WatchProgress, onPlay: (Episode) -> Un
                     fontSize = 12.sp,
                     lineHeight = 17.sp,
                 )
+                Kodik.status[anime.id]?.let { Text(it, color = C.Gold, fontSize = 12.sp, lineHeight = 17.sp, modifier = Modifier.padding(top = 4.dp)) }
             }
         }
         return
@@ -169,6 +171,13 @@ fun EpisodesBlock(anime: Anime, progress: WatchProgress, onPlay: (Episode) -> Un
             Text(sourceLabel(source), color = C.TextMuted, fontSize = 12.sp)
         }
         DubSwitcher(anime.id, Modifier.padding(top = 10.dp))
+        when {
+            Kodik.loading[anime.id] == true && Kodik.get(anime.id).isEmpty() ->
+                Text("Kodik: ищем озвучки…", color = C.TextMuted, fontSize = 12.sp, modifier = Modifier.padding(top = 8.dp))
+            Kodik.get(anime.id).isEmpty() -> Kodik.status[anime.id]?.let {
+                Text(it, color = C.Gold, fontSize = 12.sp, lineHeight = 17.sp, modifier = Modifier.padding(top = 8.dp))
+            }
+        }
         Spacer(Modifier.height(8.dp))
         list.forEach { e ->
             EpisodeRow(e, progress.get(anime.id, e.number), selected = progress.last(anime.id) != null && e.number == current?.number) { onPlay(e) }
@@ -197,17 +206,30 @@ fun sourceLabel(source: EpisodeSource): String =
 @Composable
 fun DubSwitcher(animeId: Int, modifier: Modifier = Modifier, onSwitch: (EpisodeSource) -> Unit = {}) {
     val all = Episodes.all(animeId)
-    if (all.size < 2) return
-    val current = Episodes.get(animeId)
+    val (kodik, own) = all.partition { it.provider == Kodik.PROVIDER }
+    // Ряд Kodik показываем всегда, когда есть студии; свои источники — если их больше одного или есть Kodik.
+    if (all.size < 2 && kodik.isEmpty()) return
+    val current = Episodes.get(animeId)?.source
+    Column(modifier) {
+        if (own.isNotEmpty()) DubChipsRow("Озвучка", own, current, animeId, onSwitch)
+        if (kodik.isNotEmpty()) {
+            if (own.isNotEmpty()) Spacer(Modifier.height(8.dp))
+            DubChipsRow("Kodik (${kodik.size})", kodik, current, animeId, onSwitch)
+        }
+    }
+}
+
+@Composable
+private fun DubChipsRow(title: String, list: List<EpisodeSource>, current: String?, animeId: Int, onSwitch: (EpisodeSource) -> Unit) {
     Row(
-        modifier.horizontalScroll(rememberScrollState()),
+        Modifier.horizontalScroll(rememberScrollState()),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        Text("Озвучка", color = C.TextMuted, fontSize = 13.sp, modifier = Modifier.padding(end = 4.dp))
-        all.forEach { src ->
+        Text(title, color = C.TextMuted, fontSize = 13.sp, modifier = Modifier.padding(end = 4.dp))
+        list.forEach { src ->
             val label = if (src.official) "${src.source} (офиц.)" else src.source
-            SelectChip(label, selected = src.source == current?.source) {
+            SelectChip(label, selected = src.source == current) {
                 Episodes.select(animeId, src.source)
                 onSwitch(src)
             }
