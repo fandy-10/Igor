@@ -32,11 +32,15 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.CalendarToday
 import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.FavoriteBorder
 import androidx.compose.material.icons.filled.Lock
+import androidx.compose.material.icons.filled.Movie
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Share
+import androidx.compose.material.icons.filled.Star
+import androidx.compose.material.icons.filled.Tv
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -50,6 +54,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -73,7 +78,6 @@ fun DetailsScreen(
     var anime by remember(initial.id) { mutableStateOf(initial) }
     var expanded by remember { mutableStateOf(false) }
     val entry = library.entry(anime.id)
-    val accent = anime.sections.firstOrNull()?.let { sectionAccent(it) } ?: accentFor(anime.title)
     val similar = remember(anime.id) { if (anime.local) Catalog.similar(anime) else emptyList() }
 
     LaunchedEffect(initial.id) {
@@ -91,97 +95,70 @@ fun DetailsScreen(
     }
 
     Box(Modifier.fillMaxSize().background(C.Bg)) {
-        AuroraBackground()
-        Column(
-            Modifier
-                .fillMaxSize()
-                .verticalScroll(rememberScrollState()),
-        ) {
-            Box(Modifier.fillMaxWidth().height(500.dp)) {
+        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
+            Box(Modifier.fillMaxWidth().height(480.dp)) {
                 AnimePoster(anime, Modifier.fillMaxSize(), corner = 0.dp)
                 Box(
                     Modifier
                         .fillMaxSize()
-                        .background(
-                            Brush.verticalGradient(
-                                0f to Color(0x990E0820),
-                                0.22f to Color.Transparent,
-                                0.62f to Color(0x550E0820),
-                                1f to C.Bg,
-                            ),
-                        ),
+                        .background(Brush.verticalGradient(0f to Color(0x880E0E11), 0.22f to Color.Transparent, 0.6f to Color(0x440E0E11), 1f to C.Bg)),
                 )
                 Column(Modifier.align(Alignment.BottomStart).padding(horizontal = 20.dp)) {
-                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        anime.sections.take(2).forEach { key ->
-                            Catalog.section(key)?.let { s -> Tag("${s.emoji} ${s.title}", sectionAccent(key).horizontal) }
-                        }
-                        anime.status?.let { Tag(statusRu(it), Brush.horizontalGradient(listOf(C.SurfaceHigh, C.Stroke))) }
+                    val tags = anime.sections.take(2).mapNotNull { Catalog.section(it)?.title } + listOfNotNull(anime.status?.let(::statusRu))
+                    if (tags.isNotEmpty()) {
+                        Text(tags.joinToString("  ·  "), color = C.TextDim, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                        Spacer(Modifier.height(6.dp))
                     }
-                    Spacer(Modifier.height(10.dp))
-                    Text(anime.title, color = Color.White, fontSize = 30.sp, fontWeight = FontWeight.Black, lineHeight = 34.sp)
+                    Text(anime.title, color = Color.White, fontSize = 28.sp, fontWeight = FontWeight.ExtraBold, lineHeight = 32.sp)
                     anime.altTitle?.let {
                         Spacer(Modifier.height(4.dp))
-                        Text(it, color = accent.a, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Text(it, color = C.TextMuted, fontSize = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
                 }
             }
 
-            Column(Modifier.padding(horizontal = 18.dp)) {
+            Column(Modifier.padding(horizontal = 20.dp)) {
                 Spacer(Modifier.height(16.dp))
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Stat(Modifier.weight(1f), "⭐", formatScore(anime.score), "Оценка", Accent(C.Gold, C.Orange))
-                    Stat(Modifier.weight(1f), "🎞️", anime.episodes?.toString() ?: "?", "Серий", Accent(C.Cyan, C.Blue))
-                    Stat(Modifier.weight(1f), "📅", anime.year?.toString() ?: "—", "Год", Accent(C.Green, C.Cyan))
-                    Stat(Modifier.weight(1f), "📺", typeRu(anime.type) ?: "—", "Формат", Accent(C.Pink, C.Magenta))
+                Row(
+                    Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(C.Surface).padding(vertical = 12.dp),
+                ) {
+                    Stat(Modifier.weight(1f), Icons.Filled.Star, C.Gold, formatScore(anime.score), "Оценка")
+                    Stat(Modifier.weight(1f), Icons.Filled.Movie, C.TextDim, anime.episodes?.toString() ?: "?", "Серий")
+                    Stat(Modifier.weight(1f), Icons.Filled.CalendarToday, C.TextDim, anime.year?.toString() ?: "—", "Год")
+                    Stat(Modifier.weight(1f), Icons.Filled.Tv, C.TextDim, typeRu(anime.type) ?: "—", "Формат")
                 }
 
                 Spacer(Modifier.height(16.dp))
                 val st = entry?.status
-                GradientButton(
-                    if (st != null) "${st.emoji}  ${st.title}" else "Добавить в список",
-                    if (st != null) null else Icons.Filled.Add,
-                    onClick = { onAddToList(anime) },
-                    modifier = Modifier.fillMaxWidth(),
-                    brush = st?.let { statusAccent(it).horizontal } ?: Brush.horizontalGradient(listOf(C.Pink, C.Magenta, C.Purple)),
-                )
+                if (st == null) {
+                    PrimaryButton("Добавить в список", Icons.Filled.Add, onClick = { onAddToList(anime) }, modifier = Modifier.fillMaxWidth())
+                } else {
+                    SecondaryButton(st.title, statusIcon(st), onClick = { onAddToList(anime) }, modifier = Modifier.fillMaxWidth(), iconTint = statusColor(st))
+                }
                 Spacer(Modifier.height(10.dp))
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    OutlineButton(
-                        "Трейлер",
-                        Icons.Filled.PlayArrow,
-                        onClick = { open(anime.trailerUrl ?: anime.url) },
-                        modifier = Modifier.weight(1f),
-                        tint = C.Cyan,
-                        borderBrush = Accent(C.Cyan, C.Blue).brush,
-                    )
+                    SecondaryButton("Трейлер", Icons.Filled.PlayArrow, onClick = { open(anime.trailerUrl ?: anime.url) }, modifier = Modifier.weight(1f))
                     val fav = entry?.favorite == true
-                    OutlineButton(
-                        if (fav) "Любимое" else "В любимое",
+                    SecondaryButton(
+                        if (fav) "В любимом" else "В любимое",
                         if (fav) Icons.Filled.Favorite else Icons.Filled.FavoriteBorder,
                         onClick = { library.toggleFavorite(anime) },
                         modifier = Modifier.weight(1f),
-                        tint = C.Pink,
-                        borderBrush = FavoriteAccent.brush,
+                        iconTint = C.Accent,
                     )
                 }
 
                 if (anime.genres.isNotEmpty()) {
                     Spacer(Modifier.height(20.dp))
-                    FlowRow(
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        verticalArrangement = Arrangement.spacedBy(8.dp),
-                    ) {
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         anime.genres.forEach { g ->
-                            val a = accentFor(g)
                             Text(
-                                "${Catalog.genreEmoji[g] ?: "✨"} $g",
-                                color = Color.White,
+                                g,
+                                color = C.TextDim,
                                 fontSize = 12.sp,
-                                fontWeight = FontWeight.Bold,
                                 modifier = Modifier
                                     .clip(RoundedCornerShape(50))
-                                    .background(a.horizontal)
+                                    .border(1.dp, C.Stroke, RoundedCornerShape(50))
                                     .padding(horizontal = 12.dp, vertical = 6.dp),
                             )
                         }
@@ -189,8 +166,8 @@ fun DetailsScreen(
                 }
 
                 Spacer(Modifier.height(24.dp))
-                SectionTitle("Описание", accent)
-                Spacer(Modifier.height(10.dp))
+                Title("Описание")
+                Spacer(Modifier.height(8.dp))
                 val synopsis = anime.synopsis
                 if (synopsis.isNullOrBlank()) {
                     ShimmerBox(Modifier.fillMaxWidth().height(90.dp), 12.dp)
@@ -205,31 +182,24 @@ fun DetailsScreen(
                         modifier = Modifier.animateContentSize(),
                     )
                     Text(
-                        if (expanded) "Свернуть ▲" else "Читать полностью ▼",
-                        color = accent.a,
+                        if (expanded) "Свернуть" else "Читать полностью",
+                        color = C.Accent,
                         fontSize = 13.sp,
-                        fontWeight = FontWeight.Bold,
-                        modifier = Modifier
-                            .padding(top = 6.dp)
-                            .clickable { expanded = !expanded },
+                        fontWeight = FontWeight.SemiBold,
+                        modifier = Modifier.padding(top = 6.dp).clickable { expanded = !expanded },
                     )
                 }
 
                 Spacer(Modifier.height(24.dp))
-                SectionTitle("Серии", Accent(C.Cyan, C.Blue))
-                Spacer(Modifier.height(10.dp))
+                Title("Серии")
+                Spacer(Modifier.height(8.dp))
                 EpisodesPlaceholder(anime)
 
                 Spacer(Modifier.height(24.dp))
-                SectionTitle("Информация", Accent(C.Green, C.Cyan))
-                Spacer(Modifier.height(10.dp))
+                Title("Информация")
+                Spacer(Modifier.height(8.dp))
                 Column(
-                    Modifier
-                        .fillMaxWidth()
-                        .clip(RoundedCornerShape(20.dp))
-                        .background(C.Surface)
-                        .border(1.dp, Accent(C.Green, C.Cyan).brush, RoundedCornerShape(20.dp))
-                        .padding(horizontal = 16.dp, vertical = 6.dp),
+                    Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(C.Surface).padding(horizontal = 16.dp, vertical = 4.dp),
                 ) {
                     InfoRow("Формат", typeRu(anime.type))
                     InfoRow("Статус", anime.status?.let(::statusRu))
@@ -242,39 +212,32 @@ fun DetailsScreen(
 
             if (similar.isNotEmpty()) {
                 Spacer(Modifier.height(26.dp))
-                SectionHeader("Похожее", "✨", Accent(C.Magenta, C.Pink))
+                SectionHeader("Похожее")
                 Spacer(Modifier.height(12.dp))
-                LazyRow(
-                    contentPadding = PaddingValues(horizontal = 18.dp),
-                    horizontalArrangement = Arrangement.spacedBy(14.dp),
-                ) {
-                    items(similar, key = { it.id }) { a -> PosterCard(a, onClick = { onOpen(a) }, width = 120.dp) }
+                LazyRow(contentPadding = PaddingValues(horizontal = 20.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    items(similar, key = { it.id }) { a -> PosterCard(a, onClick = { onOpen(a) }, width = 116.dp) }
                 }
             }
             Spacer(Modifier.height(40.dp))
             Spacer(Modifier.navigationBarsPadding())
         }
 
-        Row(
-            Modifier
-                .fillMaxWidth()
-                .statusBarsPadding()
-                .padding(horizontal = 16.dp, vertical = 8.dp),
-        ) {
-            RoundIcon(Icons.AutoMirrored.Filled.ArrowBack, "Назад", onClick = onBack)
+        Row(Modifier.fillMaxWidth().statusBarsPadding().padding(horizontal = 16.dp, vertical = 8.dp)) {
+            IconCircleButton(Icons.AutoMirrored.Filled.ArrowBack, "Назад", onBack, background = C.Scrim)
             Spacer(Modifier.weight(1f))
-            RoundIcon(Icons.Filled.Share, "Поделиться", onClick = {
+            IconCircleButton(Icons.Filled.Share, "Поделиться", {
                 val text = "Смотри «${anime.title}» в Animedroch! ${anime.url ?: ""}".trim()
                 val intent = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, text)
                 runCatching { context.startActivity(Intent.createChooser(intent, "Поделиться")) }
-            })
+            }, background = C.Scrim)
             Spacer(Modifier.width(10.dp))
             val fav = entry?.favorite == true
-            RoundIcon(
+            IconCircleButton(
                 if (fav) Icons.Filled.Favorite else Icons.Filled.FavoriteBorder,
                 "Любимое",
-                tint = if (fav) C.Pink else Color.White,
-                onClick = { library.toggleFavorite(anime) },
+                { library.toggleFavorite(anime) },
+                tint = if (fav) C.Accent else C.Text,
+                background = C.Scrim,
             )
         }
     }
@@ -283,130 +246,52 @@ fun DetailsScreen(
 @Composable
 private fun EpisodesPlaceholder(anime: Anime) {
     val total = anime.episodes
-    Column(
-        Modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(22.dp))
-            .background(Accent(C.Cyan, C.Blue).soft)
-            .border(1.dp, Accent(C.Cyan, C.Blue).brush, RoundedCornerShape(22.dp))
-            .padding(16.dp),
-    ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Text("🎬", fontSize = 26.sp)
-            Spacer(Modifier.width(12.dp))
-            Column {
-                Text("Серии скоро появятся", color = C.Text, fontSize = 16.sp, fontWeight = FontWeight.ExtraBold)
-                Text(
-                    if (total != null && total > 1) "Готовим плеер для всех $total серий" else "Готовим плеер для просмотра",
-                    color = C.TextDim,
-                    fontSize = 12.sp,
-                )
-            }
-        }
-        Spacer(Modifier.height(12.dp))
-        val count = (total ?: 3).coerceIn(1, 3)
-        repeat(count) { i ->
+    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(C.Surface).padding(14.dp)) {
+        Text("Серии скоро появятся", color = C.Text, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+        Text(
+            if (total != null && total > 1) "Готовим плеер для всех $total серий" else "Готовим плеер для просмотра",
+            color = C.TextMuted,
+            fontSize = 12.sp,
+        )
+        Spacer(Modifier.height(10.dp))
+        repeat((total ?: 3).coerceIn(1, 3)) { i ->
             Row(
-                Modifier
-                    .padding(vertical = 4.dp)
-                    .fillMaxWidth()
-                    .clip(RoundedCornerShape(14.dp))
-                    .background(C.Surface.copy(alpha = 0.7f))
-                    .padding(horizontal = 14.dp, vertical = 12.dp),
+                Modifier.padding(vertical = 3.dp).fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(C.SurfaceHigh).padding(horizontal = 12.dp, vertical = 11.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Box(
-                    Modifier
-                        .size(30.dp)
-                        .clip(CircleShape)
-                        .background(Accents[i % Accents.size].brush),
-                    contentAlignment = Alignment.Center,
-                ) { Text("${i + 1}", color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Black) }
+                Box(Modifier.size(28.dp).clip(CircleShape).background(C.Stroke), contentAlignment = Alignment.Center) {
+                    Text("${i + 1}", color = C.TextDim, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                }
                 Spacer(Modifier.width(12.dp))
-                Text(
-                    if (anime.type == "Movie") "Фильм" else "Серия ${i + 1}",
-                    color = C.TextDim,
-                    fontSize = 14.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    modifier = Modifier.weight(1f),
-                )
-                Icon(Icons.Filled.Lock, null, tint = C.TextMuted, modifier = Modifier.size(18.dp))
-                Spacer(Modifier.width(6.dp))
-                Text("скоро", color = C.TextMuted, fontSize = 12.sp)
+                Text(if (anime.type == "Movie") "Фильм" else "Серия ${i + 1}", color = C.TextDim, fontSize = 14.sp, modifier = Modifier.weight(1f))
+                Icon(Icons.Filled.Lock, null, tint = C.TextMuted, modifier = Modifier.size(16.dp))
             }
         }
     }
 }
 
 @Composable
-private fun Tag(text: String, brush: Brush) {
-    Text(
-        text.uppercase(),
-        color = Color.White,
-        fontSize = 10.sp,
-        fontWeight = FontWeight.Black,
-        letterSpacing = 0.5.sp,
-        maxLines = 1,
-        modifier = Modifier
-            .clip(RoundedCornerShape(8.dp))
-            .background(brush)
-            .padding(horizontal = 9.dp, vertical = 5.dp),
-    )
-}
-
-@Composable
-private fun Stat(modifier: Modifier, emoji: String, value: String, label: String, accent: Accent) {
-    Column(
-        modifier
-            .clip(RoundedCornerShape(18.dp))
-            .background(accent.soft)
-            .border(1.dp, accent.brush, RoundedCornerShape(18.dp))
-            .padding(vertical = 10.dp, horizontal = 4.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-    ) {
-        Text(emoji, fontSize = 16.sp)
-        Spacer(Modifier.height(2.dp))
-        Text(value, color = C.Text, fontSize = 15.sp, fontWeight = FontWeight.Black, maxLines = 1, overflow = TextOverflow.Ellipsis)
-        Text(label, color = accent.a, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+private fun Stat(modifier: Modifier, icon: ImageVector, tint: Color, value: String, label: String) {
+    Column(modifier, horizontalAlignment = Alignment.CenterHorizontally) {
+        Icon(icon, null, tint = tint, modifier = Modifier.size(18.dp))
+        Spacer(Modifier.height(4.dp))
+        Text(value, color = C.Text, fontSize = 15.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Text(label, color = C.TextMuted, fontSize = 11.sp)
     }
 }
 
 @Composable
-private fun SectionTitle(text: String, accent: Accent) {
-    Row(verticalAlignment = Alignment.CenterVertically) {
-        Box(
-            Modifier
-                .size(width = 5.dp, height = 20.dp)
-                .clip(RoundedCornerShape(3.dp))
-                .background(Brush.verticalGradient(listOf(accent.a, accent.b))),
-        )
-        Spacer(Modifier.width(10.dp))
-        Text(text, color = C.Text, fontSize = 19.sp, fontWeight = FontWeight.ExtraBold)
-    }
+private fun Title(text: String) {
+    Text(text, color = C.Text, fontSize = 18.sp, fontWeight = FontWeight.Bold)
 }
 
 @Composable
 private fun InfoRow(label: String, value: String?, last: Boolean = false) {
     Row(Modifier.fillMaxWidth().padding(vertical = 11.dp)) {
-        Text(label, color = C.TextMuted, fontSize = 14.sp, modifier = Modifier.width(130.dp))
-        Text(value ?: "—", color = C.Text, fontSize = 14.sp, fontWeight = FontWeight.Medium, modifier = Modifier.weight(1f))
+        Text(label, color = C.TextMuted, fontSize = 14.sp, modifier = Modifier.width(150.dp))
+        Text(value ?: "—", color = C.Text, fontSize = 14.sp, modifier = Modifier.weight(1f))
     }
     if (!last) Box(Modifier.fillMaxWidth().height(1.dp).background(C.Stroke))
-}
-
-@Composable
-private fun RoundIcon(icon: androidx.compose.ui.graphics.vector.ImageVector, desc: String, tint: Color = Color.White, onClick: () -> Unit) {
-    Box(
-        Modifier
-            .size(44.dp)
-            .clip(CircleShape)
-            .background(Color(0x990E0820))
-            .border(1.dp, BrandBrush, CircleShape)
-            .clickable(onClick = onClick),
-        contentAlignment = Alignment.Center,
-    ) {
-        Icon(icon, desc, tint = tint, modifier = Modifier.size(22.dp))
-    }
 }
 
 fun statusRu(status: String): String = when (status) {

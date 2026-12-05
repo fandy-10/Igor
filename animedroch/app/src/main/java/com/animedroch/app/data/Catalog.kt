@@ -3,7 +3,7 @@ package com.animedroch.app.data
 import android.content.Context
 import org.json.JSONObject
 
-data class Section(val key: String, val title: String, val emoji: String)
+data class Section(val key: String, val title: String)
 
 /**
  * Встроенный каталог: русские названия и описания из assets/catalog.json.
@@ -19,13 +19,6 @@ object Catalog {
     /** Подборка для карусели на главной. */
     val editorsPicks = listOf(52991, 5114, 16498, 38000, 40748, 50265, 32281, 9253, 57334, 199)
 
-    val genreEmoji = mapOf(
-        "Экшен" to "💥", "Приключения" to "🗺️", "Комедия" to "😂", "Драма" to "🎭",
-        "Фэнтези" to "🧙", "Романтика" to "💕", "Фантастика" to "🚀", "Повседневность" to "☕",
-        "Ужасы" to "👻", "Детектив" to "🔍", "Триллер" to "🔪", "Спорт" to "⚽",
-        "Сверхъестественное" to "🔮", "Исекай" to "🌀", "Музыка" to "🎸", "Психология" to "🧠",
-        "Меха" to "🤖", "Школа" to "🏫", "Тайна" to "🗝️",
-    )
 
     val genres: List<String> get() =
         all.flatMap { it.genres }.groupingBy { it }.eachCount().entries.sortedByDescending { it.value }.map { it.key }
@@ -41,7 +34,7 @@ object Catalog {
         val secArr = json.getJSONArray("sections")
         sections = (0 until secArr.length()).map {
             val o = secArr.getJSONObject(it)
-            Section(o.getString("key"), o.getString("title"), o.getString("emoji"))
+            Section(o.getString("key"), o.getString("title"))
         }
 
         val arr = json.getJSONArray("anime")

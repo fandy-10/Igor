@@ -25,7 +25,9 @@ import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.History
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
@@ -36,7 +38,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.text.TextStyle
@@ -100,7 +101,7 @@ class SearchState(private val scope: CoroutineScope) {
     }
 }
 
-private val popularQueries = listOf("Наруто", "Ван-Пис", "Фрирен", "Атака титанов", "Магическая битва", "Тетрадь смерти", "Евангелион", "Миядзаки")
+private val popularQueries = listOf("Наруто", "Ван-Пис", "Фрирен", "Атака титанов", "Магическая битва", "Тетрадь смерти", "Евангелион")
 
 @Composable
 fun SearchScreen(state: SearchState, library: Library, onOpen: (Anime) -> Unit) {
@@ -114,53 +115,40 @@ fun SearchScreen(state: SearchState, library: Library, onOpen: (Anime) -> Unit) 
 
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(bottom = 120.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
+        contentPadding = PaddingValues(bottom = 110.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
         item {
-            Column(Modifier.statusBarsPadding().padding(start = 18.dp, end = 18.dp, top = 14.dp)) {
-                GradientText("Поиск", size = 32.sp, brush = Accent(C.Cyan, C.Green).horizontal)
+            Column(Modifier.statusBarsPadding().padding(start = 20.dp, end = 20.dp, top = 14.dp)) {
+                ScreenTitle("Поиск")
                 Spacer(Modifier.height(12.dp))
                 Row(
                     Modifier
                         .fillMaxWidth()
-                        .height(56.dp)
-                        .clip(RoundedCornerShape(20.dp))
+                        .height(52.dp)
+                        .clip(RoundedCornerShape(14.dp))
                         .background(C.Surface)
-                        .border(2.dp, Accent(C.Cyan, C.Pink).brush, RoundedCornerShape(20.dp))
-                        .padding(horizontal = 16.dp),
+                        .border(1.dp, C.Stroke, RoundedCornerShape(14.dp))
+                        .padding(horizontal = 14.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Icon(Icons.Filled.Search, null, tint = C.Cyan, modifier = Modifier.size(23.dp))
+                    Icon(Icons.Filled.Search, null, tint = C.TextMuted, modifier = Modifier.size(22.dp))
                     Spacer(Modifier.width(10.dp))
                     Box(Modifier.weight(1f)) {
-                        if (state.query.isEmpty()) {
-                            Text("Название по-русски или по-английски…", color = C.TextMuted, fontSize = 15.sp)
-                        }
+                        if (state.query.isEmpty()) Text("Название по-русски или по-английски", color = C.TextMuted, fontSize = 15.sp)
                         BasicTextField(
                             value = state.query,
                             onValueChange = state::onQueryChange,
                             singleLine = true,
                             textStyle = TextStyle(color = C.Text, fontSize = 16.sp),
-                            cursorBrush = SolidColor(C.Pink),
+                            cursorBrush = SolidColor(C.Accent),
                             keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-                            keyboardActions = KeyboardActions(onSearch = {
-                                focus.clearFocus()
-                                state.searchOnline()
-                            }),
+                            keyboardActions = KeyboardActions(onSearch = { focus.clearFocus(); state.searchOnline() }),
                             modifier = Modifier.fillMaxWidth(),
                         )
                     }
                     if (state.query.isNotEmpty() || state.genre != null) {
-                        Icon(
-                            Icons.Filled.Close,
-                            "Очистить",
-                            tint = C.TextDim,
-                            modifier = Modifier
-                                .size(24.dp)
-                                .clip(RoundedCornerShape(50))
-                                .clickable { state.pickGenre(null) },
-                        )
+                        IconCircleButton(Icons.Filled.Close, "Очистить", { state.pickGenre(null) }, background = C.SurfaceHigh, size = 30.dp, tint = C.TextDim)
                     }
                 }
             }
@@ -169,37 +157,24 @@ fun SearchScreen(state: SearchState, library: Library, onOpen: (Anime) -> Unit) 
         if (idle) {
             item {
                 Column {
-                    SectionHeader("Часто ищут", "🔥", Accent(C.Orange, C.Pink))
+                    Spacer(Modifier.height(6.dp))
+                    SectionHeader("Часто ищут")
                     Spacer(Modifier.height(10.dp))
-                    LazyRow(
-                        contentPadding = PaddingValues(horizontal = 18.dp),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    ) {
-                        items(popularQueries) { q -> ColorChip(q, accentFor(q), false) { state.onQueryChange(q) } }
+                    LazyRow(contentPadding = PaddingValues(horizontal = 20.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        items(popularQueries) { q -> Chip(q, false, { state.onQueryChange(q) }, icon = Icons.Filled.History) }
                     }
                     Spacer(Modifier.height(18.dp))
-                    SectionHeader("Жанры", "🎨", Accent(C.Green, C.Cyan))
+                    SectionHeader("Жанры")
                 }
             }
-            items(Catalog.genres.chunked(2)) { row ->
-                Row(Modifier.padding(horizontal = 18.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    row.forEach { g -> GenreTile(g, Modifier.weight(1f)) { state.pickGenre(g) } }
-                    if (row.size == 1) Spacer(Modifier.weight(1f))
-                }
-            }
+            items(Catalog.genres) { g -> GenreRow(g) { state.pickGenre(g) } }
         } else {
             item {
-                val label = if (state.genre != null) "${Catalog.genreEmoji[state.genre!!] ?: ""} ${state.genre}" else "В приложении"
-                SectionHeader(label, "📚", Accent(C.Pink, C.Purple), action = "${local.size}")
+                SectionHeader(state.genre ?: "В приложении", action = "${local.size}")
             }
             if (local.isEmpty()) {
                 item {
-                    Text(
-                        "Во встроенном каталоге не нашлось — смотри онлайн-результаты ниже",
-                        color = C.TextDim,
-                        fontSize = 13.sp,
-                        modifier = Modifier.padding(horizontal = 20.dp),
-                    )
+                    Text("Во встроенном каталоге не нашлось", color = C.TextMuted, fontSize = 13.sp, modifier = Modifier.padding(horizontal = 20.dp))
                 }
             }
             items(local, key = { "l${it.id}" }) { a ->
@@ -207,29 +182,22 @@ fun SearchScreen(state: SearchState, library: Library, onOpen: (Anime) -> Unit) 
                 WideAnimeCard(a, onClick = { onOpen(a) }, modifier = Modifier.padding(horizontal = 16.dp), status = e?.status, favorite = e?.favorite ?: false)
             }
             if (state.query.isNotBlank()) {
-                item {
-                    Column {
-                        Spacer(Modifier.height(8.dp))
-                        SectionHeader("В базе MyAnimeList", "🌐", Accent(C.Cyan, C.Blue))
-                    }
-                }
+                item { Column { Spacer(Modifier.height(10.dp)); SectionHeader("В базе MyAnimeList") } }
                 when {
                     state.onlineLoading -> item {
-                        Row(Modifier.padding(horizontal = 18.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        Row(Modifier.padding(horizontal = 20.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                             repeat(3) { ShimmerBox(Modifier.weight(1f).aspectRatio(0.7f)) }
                         }
                     }
                     state.onlineFailed -> item {
-                        Text("Онлайн-поиск недоступен. Проверь интернет.", color = C.TextDim, fontSize = 13.sp, modifier = Modifier.padding(horizontal = 20.dp))
+                        Text("Онлайн-поиск недоступен. Проверь интернет.", color = C.TextMuted, fontSize = 13.sp, modifier = Modifier.padding(horizontal = 20.dp))
                     }
                     state.online.isEmpty() -> item {
-                        Text("Онлайн ничего не нашлось", color = C.TextDim, fontSize = 13.sp, modifier = Modifier.padding(horizontal = 20.dp))
+                        Text("Онлайн ничего не нашлось", color = C.TextMuted, fontSize = 13.sp, modifier = Modifier.padding(horizontal = 20.dp))
                     }
                     else -> items(state.online.chunked(3)) { row ->
-                        Row(Modifier.padding(horizontal = 18.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                            row.forEach { a ->
-                                PosterCard(a, onClick = { onOpen(a) }, width = null, modifier = Modifier.weight(1f), accent = Accent(C.Cyan, C.Blue))
-                            }
+                        Row(Modifier.padding(horizontal = 20.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                            row.forEach { a -> PosterCard(a, onClick = { onOpen(a) }, width = null, modifier = Modifier.weight(1f)) }
                             repeat(3 - row.size) { Spacer(Modifier.weight(1f)) }
                         }
                     }
@@ -240,24 +208,20 @@ fun SearchScreen(state: SearchState, library: Library, onOpen: (Anime) -> Unit) 
 }
 
 @Composable
-private fun GenreTile(genre: String, modifier: Modifier, onClick: () -> Unit) {
-    val a = accentFor(genre)
-    Box(
-        modifier
-            .height(78.dp)
-            .clip(RoundedCornerShape(20.dp))
-            .background(a.brush)
+private fun GenreRow(genre: String, onClick: () -> Unit) {
+    Row(
+        Modifier
+            .padding(horizontal = 16.dp)
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(14.dp))
+            .background(C.Surface)
             .clickable(onClick = onClick)
-            .padding(14.dp),
+            .padding(horizontal = 16.dp, vertical = 14.dp),
+        verticalAlignment = Alignment.CenterVertically,
     ) {
-        Text(genre, color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.Black, modifier = Modifier.align(Alignment.TopStart))
-        Text(Catalog.genreEmoji[genre] ?: "✨", fontSize = 28.sp, modifier = Modifier.align(Alignment.BottomEnd))
-        Text(
-            "${Catalog.byGenre(genre).size} тайтлов",
-            color = Color.White.copy(alpha = 0.85f),
-            fontSize = 11.sp,
-            fontWeight = FontWeight.Bold,
-            modifier = Modifier.align(Alignment.BottomStart),
-        )
+        Text(genre, color = C.Text, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+        Text("${Catalog.byGenre(genre).size}", color = C.TextMuted, fontSize = 13.sp)
+        Spacer(Modifier.width(6.dp))
+        Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null, tint = C.TextMuted)
     }
 }

@@ -25,7 +25,7 @@ class Settings(private val context: Context) {
     val tabOrder = mutableStateListOf<AppTab>().apply { addAll(loadOrder()) }
     var nickname by mutableStateOf(prefs.getString("nickname", null) ?: "Отаку")
         private set
-    var bio by mutableStateOf(prefs.getString("bio", null) ?: "Смотрю аниме и не стыжусь ✨")
+    var bio by mutableStateOf(prefs.getString("bio", null) ?: "Смотрю аниме и не стыжусь")
         private set
     var bannerPath by mutableStateOf(prefs.getString("banner", null)?.takeIf { File(it).exists() })
         private set

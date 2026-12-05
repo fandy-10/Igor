@@ -5,12 +5,12 @@ import androidx.compose.runtime.mutableStateMapOf
 import org.json.JSONArray
 import org.json.JSONObject
 
-enum class ListStatus(val title: String, val emoji: String) {
-    WATCHING("Смотрю", "👀"),
-    PLANNED("В планах", "📌"),
-    COMPLETED("Просмотрено", "✅"),
-    ON_HOLD("Отложено", "⏸️"),
-    DROPPED("Брошено", "💔"),
+enum class ListStatus(val title: String) {
+    WATCHING("Смотрю"),
+    PLANNED("В планах"),
+    COMPLETED("Просмотрено"),
+    ON_HOLD("Отложено"),
+    DROPPED("Брошено"),
 }
 
 data class LibraryEntry(
