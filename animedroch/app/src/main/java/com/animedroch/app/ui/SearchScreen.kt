@@ -25,6 +25,7 @@ import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.History
@@ -104,8 +105,7 @@ class SearchState(private val scope: CoroutineScope) {
 private val popularQueries = listOf("Наруто", "Ван-Пис", "Фрирен", "Атака титанов", "Магическая битва", "Тетрадь смерти", "Евангелион")
 
 @Composable
-fun SearchScreen(state: SearchState, library: Library, onOpen: (Anime) -> Unit) {
-    val focus = LocalFocusManager.current
+fun SearchScreen(state: SearchState, library: Library, onOpen: (Anime) -> Unit, onBack: (() -> Unit)? = null) {
     val local = when {
         state.query.isNotBlank() -> Catalog.search(state.query)
         state.genre != null -> Catalog.byGenre(state.genre!!)
@@ -120,37 +120,15 @@ fun SearchScreen(state: SearchState, library: Library, onOpen: (Anime) -> Unit) 
     ) {
         item {
             Column(Modifier.statusBarsPadding().padding(start = 20.dp, end = 20.dp, top = 14.dp)) {
-                ScreenTitle("Поиск")
-                Spacer(Modifier.height(12.dp))
-                Row(
-                    Modifier
-                        .fillMaxWidth()
-                        .height(52.dp)
-                        .clip(RoundedCornerShape(14.dp))
-                        .background(C.Surface)
-                        .border(1.dp, C.Stroke, RoundedCornerShape(14.dp))
-                        .padding(horizontal = 14.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Icon(Icons.Filled.Search, null, tint = C.TextMuted, modifier = Modifier.size(22.dp))
-                    Spacer(Modifier.width(10.dp))
-                    Box(Modifier.weight(1f)) {
-                        if (state.query.isEmpty()) Text("Название по-русски или по-английски", color = C.TextMuted, fontSize = 15.sp)
-                        BasicTextField(
-                            value = state.query,
-                            onValueChange = state::onQueryChange,
-                            singleLine = true,
-                            textStyle = TextStyle(color = C.Text, fontSize = 16.sp),
-                            cursorBrush = SolidColor(C.Accent),
-                            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-                            keyboardActions = KeyboardActions(onSearch = { focus.clearFocus(); state.searchOnline() }),
-                            modifier = Modifier.fillMaxWidth(),
-                        )
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    if (onBack != null) {
+                        IconCircleButton(Icons.AutoMirrored.Filled.ArrowBack, "Назад", onBack)
+                        Spacer(Modifier.width(12.dp))
                     }
-                    if (state.query.isNotEmpty() || state.genre != null) {
-                        IconCircleButton(Icons.Filled.Close, "Очистить", { state.pickGenre(null) }, background = C.SurfaceHigh, size = 30.dp, tint = C.TextDim)
-                    }
+                    ScreenTitle("Поиск")
                 }
+                Spacer(Modifier.height(12.dp))
+                SearchField(state)
             }
         }
 
@@ -181,7 +159,48 @@ fun SearchScreen(state: SearchState, library: Library, onOpen: (Anime) -> Unit) 
                 val e = library.entry(a.id)
                 WideAnimeCard(a, onClick = { onOpen(a) }, modifier = Modifier.padding(horizontal = 16.dp), status = e?.status, favorite = e?.favorite ?: false)
             }
-            if (state.query.isNotBlank()) {
+            if (state.query.isNotBlank()) onlineResults(state, onOpen)
+        }
+    }
+}
+
+/** Поле поиска (Поиск и Каталог). */
+@Composable
+fun SearchField(state: SearchState, placeholder: String = "Название по-русски или по-английски") {
+    val focus = LocalFocusManager.current
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .height(52.dp)
+            .clip(RoundedCornerShape(14.dp))
+            .background(C.Surface)
+            .border(1.dp, C.Stroke, RoundedCornerShape(14.dp))
+            .padding(horizontal = 14.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(Icons.Filled.Search, null, tint = C.TextMuted, modifier = Modifier.size(22.dp))
+        Spacer(Modifier.width(10.dp))
+        Box(Modifier.weight(1f)) {
+            if (state.query.isEmpty()) Text(placeholder, color = C.TextMuted, fontSize = 15.sp, maxLines = 1)
+            BasicTextField(
+                value = state.query,
+                onValueChange = state::onQueryChange,
+                singleLine = true,
+                textStyle = TextStyle(color = C.Text, fontSize = 16.sp),
+                cursorBrush = SolidColor(C.Accent),
+                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+                keyboardActions = KeyboardActions(onSearch = { focus.clearFocus(); state.searchOnline() }),
+                modifier = Modifier.fillMaxWidth(),
+            )
+        }
+        if (state.query.isNotEmpty() || state.genre != null) {
+            IconCircleButton(Icons.Filled.Close, "Очистить", { state.pickGenre(null) }, background = C.SurfaceHigh, size = 30.dp, tint = C.TextDim)
+        }
+    }
+}
+
+/** Результаты онлайн-поиска Shikimori (сеткой по 3). */
+fun androidx.compose.foundation.lazy.LazyListScope.onlineResults(state: SearchState, onOpen: (Anime) -> Unit) {
                 item { Column { Spacer(Modifier.height(10.dp)); SectionHeader("В базе Shikimori") } }
                 when {
                     state.onlineLoading -> item {
@@ -202,9 +221,6 @@ fun SearchScreen(state: SearchState, library: Library, onOpen: (Anime) -> Unit) 
                         }
                     }
                 }
-            }
-        }
-    }
 }
 
 @Composable

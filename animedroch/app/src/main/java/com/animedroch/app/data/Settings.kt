@@ -14,7 +14,6 @@ import java.io.File
 enum class AppTab(val title: String) {
     Home("Главная"),
     Catalog("Каталог"),
-    Search("Поиск"),
     Lists("Списки"),
     Profile("Профиль"),
 }

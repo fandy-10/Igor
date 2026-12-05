@@ -21,6 +21,10 @@ object PlayerSettings {
     var autoSkipOpening by mutableStateOf(false)
         private set
 
+    /** Автоматически пропускать эндинг (сразу следующая серия или конец эндинга). */
+    var autoSkipEnding by mutableStateOf(false)
+        private set
+
     /** Шаг перемотки двойным тапом, секунд. */
     var seekStep by mutableStateOf(10)
         private set
@@ -45,6 +49,7 @@ object PlayerSettings {
         prefs = p
         autoNext = p.getBoolean("auto_next", true)
         autoSkipOpening = p.getBoolean("auto_skip_op", false)
+        autoSkipEnding = p.getBoolean("auto_skip_ed", false)
         seekStep = p.getInt("seek_step", 10)
         rememberSpeed = p.getBoolean("remember_speed", true)
         speed = if (rememberSpeed) p.getFloat("speed", 1f) else 1f
@@ -54,6 +59,7 @@ object PlayerSettings {
 
     fun updateAutoNext(v: Boolean) { autoNext = v; prefs?.edit()?.putBoolean("auto_next", v)?.apply() }
     fun updateAutoSkipOpening(v: Boolean) { autoSkipOpening = v; prefs?.edit()?.putBoolean("auto_skip_op", v)?.apply() }
+    fun updateAutoSkipEnding(v: Boolean) { autoSkipEnding = v; prefs?.edit()?.putBoolean("auto_skip_ed", v)?.apply() }
     fun updateSeekStep(v: Int) { seekStep = v; prefs?.edit()?.putInt("seek_step", v)?.apply() }
     fun updateAutoPip(v: Boolean) { autoPip = v; prefs?.edit()?.putBoolean("auto_pip", v)?.apply() }
     fun updateResizeMode(v: Int) { resizeMode = v; prefs?.edit()?.putInt("resize", v)?.apply() }

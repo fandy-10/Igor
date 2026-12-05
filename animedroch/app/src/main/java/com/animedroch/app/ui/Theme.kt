@@ -53,7 +53,6 @@ fun statusIcon(s: ListStatus): ImageVector = when (s) {
 fun AppTab.icon(): ImageVector = when (this) {
     AppTab.Home -> Icons.Filled.Home
     AppTab.Catalog -> Icons.Filled.VideoLibrary
-    AppTab.Search -> Icons.Filled.Search
     AppTab.Lists -> Icons.Filled.CollectionsBookmark
     AppTab.Profile -> Icons.Filled.Person
 }

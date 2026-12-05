@@ -106,6 +106,10 @@ private fun MainContent(library: Library, settings: Settings, progress: WatchPro
     var playing by remember { mutableStateOf<PlayRequest?>(null) }
     var accountOpen by rememberSaveable { mutableStateOf(false) }
     var menuOpen by rememberSaveable { mutableStateOf(false) }
+    var searchOpen by rememberSaveable { mutableStateOf(false) }
+    var shopOpen by rememberSaveable { mutableStateOf(false) }
+    var achievementsOpen by rememberSaveable { mutableStateOf(false) }
+    val catalogSearch = remember { SearchState(scope) }
 
     var catalogSection by rememberSaveable { mutableStateOf<String?>(null) }
     var catalogGenre by rememberSaveable { mutableStateOf<String?>(null) }
@@ -113,9 +117,10 @@ private fun MainContent(library: Library, settings: Settings, progress: WatchPro
     var listFilter by rememberSaveable { mutableStateOf("all") }
 
     val homeTab = settings.tabOrder.firstOrNull() ?: AppTab.Home
-    BackHandler(enabled = stack.isNotEmpty() || tab != homeTab || menuOpen) {
+    BackHandler(enabled = stack.isNotEmpty() || tab != homeTab || menuOpen || searchOpen) {
         when {
             stack.isNotEmpty() -> stack.removeAt(stack.lastIndex)
+            searchOpen -> { searchOpen = false }
             menuOpen -> { menuOpen = false }
             else -> { tab = homeTab }
         }
@@ -131,7 +136,13 @@ private fun MainContent(library: Library, settings: Settings, progress: WatchPro
             label = "tabs",
         ) { current ->
             when (current) {
-                null -> MenuScreen(settings = settings, onAccount = { accountOpen = true }, onEditTabs = { editTabs = true })
+                null -> MenuScreen(
+                    settings = settings,
+                    onAccount = { accountOpen = true },
+                    onEditTabs = { editTabs = true },
+                    onShop = { shopOpen = true },
+                    onAchievements = { achievementsOpen = true },
+                )
                 AppTab.Home -> HomeScreen(
                     online = online,
                     library = library,
@@ -141,12 +152,13 @@ private fun MainContent(library: Library, settings: Settings, progress: WatchPro
                     onAddToList = addToList,
                     onGenre = { g -> catalogGenre = g; catalogSection = null; tab = AppTab.Catalog },
                     onSection = { s -> catalogSection = s; catalogGenre = null; tab = AppTab.Catalog },
-                    onSearch = { tab = AppTab.Search },
+                    onSearch = { searchOpen = true },
                     onNotifications = { Toast.makeText(context, "Новых уведомлений нет", Toast.LENGTH_SHORT).show() },
                     progress = progress,
                     onPlay = { a, e -> playing = PlayRequest(a, e) },
                 )
                 AppTab.Catalog -> CatalogScreen(
+                    search = catalogSearch,
                     section = catalogSection,
                     genre = catalogGenre,
                     sort = catalogSort,
@@ -156,7 +168,6 @@ private fun MainContent(library: Library, settings: Settings, progress: WatchPro
                     onSort = { catalogSort = it },
                     onOpen = open,
                 )
-                AppTab.Search -> SearchScreen(search, library, onOpen = open)
                 AppTab.Lists -> ListsScreen(
                     library = library,
                     filter = listFilter,
@@ -164,7 +175,14 @@ private fun MainContent(library: Library, settings: Settings, progress: WatchPro
                     onOpen = open,
                     onExplore = { tab = AppTab.Catalog },
                 )
-                AppTab.Profile -> ProfileScreen(settings = settings, library = library, progress = progress, onAccount = { accountOpen = true })
+                AppTab.Profile -> ProfileScreen(
+                    settings = settings,
+                    library = library,
+                    progress = progress,
+                    onAccount = { accountOpen = true },
+                    onShop = { shopOpen = true },
+                    onAchievements = { achievementsOpen = true },
+                )
             }
         }
 
@@ -180,6 +198,12 @@ private fun MainContent(library: Library, settings: Settings, progress: WatchPro
             onMenu = { menuOpen = !menuOpen },
             modifier = Modifier.align(Alignment.BottomCenter),
         )
+
+        AnimatedVisibility(visible = searchOpen, enter = fadeIn(tween(200)), exit = fadeOut(tween(200))) {
+            Box(Modifier.fillMaxSize().background(C.Bg)) {
+                SearchScreen(search, library, onOpen = open, onBack = { searchOpen = false })
+            }
+        }
 
         AnimatedContent(
             targetState = stack.lastOrNull(),
@@ -211,6 +235,14 @@ private fun MainContent(library: Library, settings: Settings, progress: WatchPro
         AnimatedVisibility(visible = accountOpen, enter = fadeIn(tween(200)), exit = fadeOut(tween(200))) {
             AccountScreen(onClose = { accountOpen = false })
         }
+        AnimatedVisibility(visible = shopOpen, enter = fadeIn(tween(200)), exit = fadeOut(tween(200))) {
+            ShopScreen(onClose = { shopOpen = false })
+        }
+        AnimatedVisibility(visible = achievementsOpen, enter = fadeIn(tween(200)), exit = fadeOut(tween(200))) {
+            AchievementsScreen(onClose = { achievementsOpen = false })
+        }
+        // Уровень, достижение, награда — всплывающее уведомление сверху.
+        GameToastHost(Modifier.align(Alignment.TopCenter))
     }
 
     // Вход через Google или старый аккаунт без никнейма — сначала выбираем уникальный никнейм.

@@ -1,6 +1,7 @@
 package com.animedroch.app.ui
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
@@ -25,6 +26,7 @@ enum class CatalogSort(val title: String) { Score("По оценке"), Year("С
 
 @Composable
 fun CatalogScreen(
+    search: SearchState,
     section: String?,
     genre: String?,
     sort: CatalogSort,
@@ -34,11 +36,14 @@ fun CatalogScreen(
     onSort: (CatalogSort) -> Unit,
     onOpen: (Anime) -> Unit,
 ) {
-    val list = Catalog.all
+    val query = search.query.trim()
+    val base = if (query.isEmpty()) Catalog.all else Catalog.search(query)
+    val list = base
         .filter { section == null || section in it.sections }
         .filter { genre == null || genre in it.genres }
         .let { l ->
-            when (sort) {
+            // При поиске с сортировкой «По оценке» оставляем порядок по релевантности.
+            if (query.isNotEmpty() && sort == CatalogSort.Score) l else when (sort) {
                 CatalogSort.Score -> l.sortedByDescending { it.score ?: 0.0 }
                 CatalogSort.Year -> l.sortedByDescending { it.year ?: 0 }
                 CatalogSort.Name -> l.sortedBy { it.title }
@@ -64,6 +69,9 @@ fun CatalogScreen(
             }
         }
         item {
+            Box(Modifier.padding(horizontal = 16.dp)) { SearchField(search, "Поиск по каталогу и Shikimori") }
+        }
+        item {
             LazyRow(contentPadding = PaddingValues(horizontal = 20.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 item { Chip("Все разделы", section == null, { onSection(null) }) }
                 items(Catalog.sections) { s ->
@@ -78,12 +86,15 @@ fun CatalogScreen(
             }
         }
         if (list.isEmpty()) {
-            item { EmptyState(Icons.Filled.SearchOff, "Ничего не нашлось", "Попробуй убрать фильтры") }
+            item {
+                EmptyState(Icons.Filled.SearchOff, "Ничего не нашлось", if (query.isEmpty()) "Попробуй убрать фильтры" else "В каталоге нет — смотри результаты Shikimori ниже")
+            }
         } else {
             items(list, key = { it.id }) { a ->
                 val e = library.entry(a.id)
                 WideAnimeCard(a, onClick = { onOpen(a) }, modifier = Modifier.padding(horizontal = 16.dp), status = e?.status, favorite = e?.favorite ?: false)
             }
         }
+        if (query.isNotEmpty()) onlineResults(search, onOpen)
     }
 }

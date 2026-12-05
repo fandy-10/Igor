@@ -16,6 +16,7 @@ import com.animedroch.app.data.Animevost
 import com.animedroch.app.data.Catalog
 import com.animedroch.app.data.CloudSync
 import com.animedroch.app.data.Episodes
+import com.animedroch.app.data.Game
 import com.animedroch.app.data.Library
 import com.animedroch.app.data.NetworkMonitor
 import com.animedroch.app.data.PipController
@@ -47,7 +48,9 @@ class MainActivity : ComponentActivity() {
         val progress = WatchProgress(applicationContext)
         NetworkMonitor.init(applicationContext)
         Account.init(applicationContext)
+        Game.init(applicationContext, library, progress)
         CloudSync.attach(library, progress, settings)
+        Game.onLibraryChanged()
         // Подтягиваем списки и прогресс из аккаунта (если вход выполнен).
         CloudSync.syncNow()
         // Подтягиваем свежий список официальных серий из репозитория (без обновления APK).

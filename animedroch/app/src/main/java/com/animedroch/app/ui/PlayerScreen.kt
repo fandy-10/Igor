@@ -216,6 +216,9 @@ fun PlayerScreen(
                         quality = le?.streams?.let { StreamQuality.effective(it, quality) },
                         hasPrev = le != null && episodes.any { it.number < le.number },
                         hasNext = le != null && episodes.any { it.number > le.number },
+                        episodeNumbers = episodes.map { it.number },
+                        currentEpisode = le?.number,
+                        onEpisode = { n -> episodes.firstOrNull { it.number == n }?.let(::select) },
                         onQuality = { q ->
                             quality = q
                             StreamQuality.preferred = q

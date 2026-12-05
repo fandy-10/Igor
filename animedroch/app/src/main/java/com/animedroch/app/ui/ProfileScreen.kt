@@ -70,6 +70,7 @@ import coil.compose.AsyncImage
 import com.animedroch.app.data.Account
 import com.animedroch.app.data.Catalog
 import com.animedroch.app.data.CloudSync
+import com.animedroch.app.data.Game
 import com.animedroch.app.data.Library
 import com.animedroch.app.data.ListStatus
 import com.animedroch.app.data.Settings
@@ -79,7 +80,14 @@ import java.io.File
 
 /** Профиль: баннер, аватар, никнейм, значок и статистика. Настройки — в «Меню» (кнопка по центру внизу). */
 @Composable
-fun ProfileScreen(settings: Settings, library: Library, progress: WatchProgress, onAccount: () -> Unit) {
+fun ProfileScreen(
+    settings: Settings,
+    library: Library,
+    progress: WatchProgress,
+    onAccount: () -> Unit,
+    onShop: () -> Unit,
+    onAchievements: () -> Unit,
+) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var editing by remember { mutableStateOf(false) }
@@ -153,6 +161,10 @@ fun ProfileScreen(settings: Settings, library: Library, progress: WatchProgress,
                 ) { Icon(Icons.Filled.PhotoCamera, "Сменить аватар", tint = Color.White, modifier = Modifier.size(16.dp)) }
             }
             Spacer(Modifier.height(12.dp))
+            Game.prefix(Game.activePrefix)?.let { p ->
+                PrefixChip(p, Modifier.clickable(onClick = onShop), fontSize = 13.sp)
+                Spacer(Modifier.height(6.dp))
+            }
             Text(settings.nickname, color = C.Text, fontSize = 24.sp, fontWeight = FontWeight.ExtraBold)
             if (Account.user != null && Account.badge != null) {
                 Spacer(Modifier.height(6.dp))
@@ -167,6 +179,8 @@ fun ProfileScreen(settings: Settings, library: Library, progress: WatchProgress,
         }
 
         Column(Modifier.offset(y = (-36).dp).padding(horizontal = 16.dp)) {
+            LevelCard(onShop = onShop, onAchievements = onAchievements)
+            Spacer(Modifier.height(12.dp))
             ProfileStats(library, progress)
             if (Account.user == null) {
                 Spacer(Modifier.height(12.dp))

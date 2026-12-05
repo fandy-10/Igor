@@ -58,9 +58,14 @@ object CloudSync {
         this.library = library
         this.progress = progress
         this.settings = settings
-        library.onChange = { schedule(QUICK_MS) }
+        library.onChange = {
+            schedule(QUICK_MS)
+            Game.onLibraryChanged()
+        }
         settings.onProfileChange = { schedule(QUICK_MS) }
         progress.onChange = { schedule(PROGRESS_MS) }
+        progress.onWatch = { delta, completed -> Game.onWatch(delta, completed) }
+        Game.onChange = { schedule(PROGRESS_MS) }
     }
 
     /** Полная синхронизация: скачать, слить, отправить. */
@@ -109,6 +114,7 @@ object CloudSync {
             if (pull) {
                 val row = Account.loadUserData()
                 library.mergeJson(row?.optJSONObject("library"))
+                Game.mergeJson(row?.optJSONObject("library")?.optJSONObject("game"))
                 progress.mergeJson(row?.optJSONArray("progress"))
                 // Никнейм — только с сервера: он уникален и задаётся при регистрации или в окне «Никнейм».
                 val name = row?.takeIf { !it.isNull("nickname") }?.optString("nickname")?.trim()?.takeIf { it.isNotEmpty() }
@@ -125,11 +131,12 @@ object CloudSync {
             Account.saveUserData(
                 JSONObject()
                     .put("bio", settings.bio)
-                    .put("library", library.exportJson())
+                    .put("library", library.exportJson().put("game", Game.exportJson()))
                     .put("progress", progress.exportJson())
                     .put("updated_at", isoNow()),
             )
             lastSync = System.currentTimeMillis()
+            if (pull) Game.refresh()
             error = null
         } catch (e: kotlinx.coroutines.CancellationException) {
             throw e

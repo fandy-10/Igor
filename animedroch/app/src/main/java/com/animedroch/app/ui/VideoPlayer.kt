@@ -12,8 +12,14 @@ import androidx.activity.ComponentActivity
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
@@ -41,6 +47,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.filled.List
 import androidx.compose.material.icons.filled.BrightnessMedium
 import androidx.compose.material.icons.filled.FastForward
 import androidx.compose.material.icons.filled.FastRewind
@@ -149,6 +156,9 @@ fun AnimedrochVideoPlayer(
     quality: Int?,
     hasPrev: Boolean,
     hasNext: Boolean,
+    episodeNumbers: List<Int>,
+    currentEpisode: Int?,
+    onEpisode: (Int) -> Unit,
     onQuality: (Int) -> Unit,
     onPrev: () -> Unit,
     onNext: () -> Unit,
@@ -198,7 +208,9 @@ fun AnimedrochVideoPlayer(
     var seekAcc by remember { mutableIntStateOf(0) }
     var seekSide by remember { mutableIntStateOf(0) }
     var boosting by remember { mutableStateOf(false) }
-    var openingSkipped by remember { mutableStateOf(false) }
+    var openingSkipped by remember(url) { mutableStateOf(false) }
+    var endingSkipped by remember(url) { mutableStateOf(false) }
+    var episodesOpen by remember { mutableStateOf(false) }
     var countdown by remember { mutableIntStateOf(-1) }
     var toast by remember { mutableStateOf<String?>(null) }
     var playerView by remember { mutableStateOf<PlayerView?>(null) }
@@ -320,6 +332,19 @@ fun AnimedrochVideoPlayer(
                 player.seekTo(openingSec.last * 1000L)
                 toast = "Опенинг пропущен"
             }
+            if (endingSec != null && PlayerSettings.autoSkipEnding && !endingSkipped &&
+                sec >= endingSec.first && sec < endingSec.last - 1 && !SleepTimer.endOfEpisode
+            ) {
+                endingSkipped = true
+                if (hasNextNow) {
+                    reportProgress()
+                    toast = "Эндинг пропущен — следующая серия"
+                    nextCb()
+                } else {
+                    player.seekTo(endingSec.last * 1000L)
+                    toast = "Эндинг пропущен"
+                }
+            }
             SleepTimer.endAt?.let { end ->
                 if (System.currentTimeMillis() >= end) {
                     SleepTimer.clear()
@@ -341,8 +366,8 @@ fun AnimedrochVideoPlayer(
     LaunchedEffect(online) { if (!online) player.pause() }
     LaunchedEffect(PipController.inPip) { if (PipController.inPip) controls = false }
     // Панель прячется через 3,5 с, пока видео играет.
-    LaunchedEffect(controls, isPlaying, interaction, settingsOpen, scrubbing) {
-        if (controls && isPlaying && !settingsOpen && !scrubbing) {
+    LaunchedEffect(controls, isPlaying, interaction, settingsOpen, scrubbing, episodesOpen) {
+        if (controls && isPlaying && !settingsOpen && !scrubbing && !episodesOpen) {
             delay(3500)
             controls = false
         }
@@ -383,6 +408,7 @@ fun AnimedrochVideoPlayer(
     val inPip = PipController.inPip
     val posSec = (position / 1000).toInt()
     val inOpening = openingSec != null && posSec >= openingSec.first && posSec < openingSec.last
+    val inEnding = endingSec != null && posSec >= endingSec.first && posSec < endingSec.last
     val nearEnd = duration > 0 && (
         (endingSec != null && posSec >= endingSec.first) || (endingSec == null && duration - position < 60_000)
         )
@@ -544,9 +570,16 @@ fun AnimedrochVideoPlayer(
                     Column(Modifier.weight(1f).padding(horizontal = 6.dp)) {
                         if (fullscreen) {
                             Text(title, color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.Bold, maxLines = 1)
-                            Text(subtitle, color = Color(0xCCFFFFFF), fontSize = 12.sp, maxLines = 1)
+                        }
+                        if (subtitle.isNotBlank()) {
+                            Text(
+                                subtitle, color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.SemiBold, maxLines = 1,
+                                modifier = Modifier.padding(top = 2.dp).clip(RoundedCornerShape(50)).background(C.Accent.copy(alpha = 0.35f))
+                                    .padding(horizontal = 8.dp, vertical = 2.dp),
+                            )
                         }
                     }
+                    if (episodeNumbers.size > 1) PlayerIcon(Icons.AutoMirrored.Filled.List, "Серии", { episodesOpen = true })
                     if (SleepTimer.active) PlayerIcon(Icons.Filled.Timer, "Таймер сна", { settingsOpen = true }, tint = C.Accent)
                     SpeedPill(PlayerSettings.speed) {
                         val i = PlayerSettings.SPEEDS.indexOf(PlayerSettings.speed)
@@ -568,21 +601,29 @@ fun AnimedrochVideoPlayer(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(if (fullscreen) 28.dp else 14.dp),
                 ) {
-                    PlayerIcon(Icons.Filled.SkipPrevious, "Предыдущая серия", { if (hasPrev) onPrev() }, size = 44.dp, tint = if (hasPrev) Color.White else Color(0x55FFFFFF))
-                    PlayerIcon(Icons.Filled.Replay10, "Назад на ${PlayerSettings.seekStep} с", { seekBy(-PlayerSettings.seekStep); poke() }, size = 44.dp)
-                    Box(
-                        Modifier.size(if (fullscreen) 72.dp else 60.dp).clip(CircleShape).background(C.Accent).clickable { togglePlay() },
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        when {
-                            buffering && !ended -> CircularProgressIndicator(color = Color.White, strokeWidth = 3.dp, modifier = Modifier.size(30.dp))
-                            ended -> Icon(Icons.Filled.Replay, "Сначала", tint = Color.White, modifier = Modifier.size(34.dp))
-                            isPlaying -> Icon(Icons.Filled.Pause, "Пауза", tint = Color.White, modifier = Modifier.size(36.dp))
-                            else -> Icon(Icons.Filled.PlayArrow, "Смотреть", tint = Color.White, modifier = Modifier.size(38.dp))
+                    GlassIcon(Icons.Filled.SkipPrevious, "Предыдущая серия", { if (hasPrev) onPrev() }, enabled = hasPrev)
+                    GlassIcon(Icons.Filled.Replay10, "Назад на ${PlayerSettings.seekStep} с", { seekBy(-PlayerSettings.seekStep); poke() })
+                    val pulse = rememberInfiniteTransition(label = "pulse")
+                    val halo by pulse.animateFloat(1f, if (isPlaying) 1f else 1.18f, infiniteRepeatable(tween(1100), RepeatMode.Reverse), label = "halo")
+                    val big = if (fullscreen) 72.dp else 60.dp
+                    Box(Modifier.size(big + 26.dp), contentAlignment = Alignment.Center) {
+                        Box(Modifier.size(big * halo + 12.dp).clip(CircleShape).background(C.Accent.copy(alpha = 0.22f)))
+                        Box(
+                            Modifier.size(big).clip(CircleShape)
+                                .background(Brush.linearGradient(listOf(C.Accent, Color(0xFFB45CF0))))
+                                .clickable { togglePlay() },
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            when {
+                                buffering && !ended -> CircularProgressIndicator(color = Color.White, strokeWidth = 3.dp, modifier = Modifier.size(30.dp))
+                                ended -> Icon(Icons.Filled.Replay, "Сначала", tint = Color.White, modifier = Modifier.size(34.dp))
+                                isPlaying -> Icon(Icons.Filled.Pause, "Пауза", tint = Color.White, modifier = Modifier.size(36.dp))
+                                else -> Icon(Icons.Filled.PlayArrow, "Смотреть", tint = Color.White, modifier = Modifier.size(38.dp))
+                            }
                         }
                     }
-                    PlayerIcon(Icons.Filled.Forward10, "Вперёд на ${PlayerSettings.seekStep} с", { seekBy(PlayerSettings.seekStep); poke() }, size = 44.dp)
-                    PlayerIcon(Icons.Filled.SkipNext, "Следующая серия", { if (hasNext) onNext() }, size = 44.dp, tint = if (hasNext) Color.White else Color(0x55FFFFFF))
+                    GlassIcon(Icons.Filled.Forward10, "Вперёд на ${PlayerSettings.seekStep} с", { seekBy(PlayerSettings.seekStep); poke() })
+                    GlassIcon(Icons.Filled.SkipNext, "Следующая серия", { if (hasNext) onNext() }, enabled = hasNext)
                 }
 
                 // Низ: время, полоса перемотки, полный экран.
@@ -592,6 +633,7 @@ fun AnimedrochVideoPlayer(
                         buffered = buffered,
                         duration = duration,
                         opening = openingSec,
+                        ending = endingSec,
                         onScrub = { ms ->
                             scrubbing = true
                             position = ms
@@ -609,7 +651,8 @@ fun AnimedrochVideoPlayer(
                         Text(
                             formatTime(position) + " / " + if (showRemaining && duration > 0) "−" + formatTime(duration - position) else formatTime(duration),
                             color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.SemiBold,
-                            modifier = Modifier.clip(RoundedCornerShape(6.dp)).clickable { showRemaining = !showRemaining; poke() }.padding(4.dp),
+                            modifier = Modifier.clip(RoundedCornerShape(50)).background(Color(0x33FFFFFF))
+                                .clickable { showRemaining = !showRemaining; poke() }.padding(horizontal = 10.dp, vertical = 4.dp),
                         )
                         Spacer(Modifier.weight(1f))
                         Text(
@@ -636,6 +679,15 @@ fun AnimedrochVideoPlayer(
             OverlayChip("Пропустить опенинг", Icons.Filled.FastForward, Modifier.align(Alignment.BottomEnd).padding(end = 12.dp, bottom = chipBottom)) {
                 openingSec?.let { player.seekTo(it.last * 1000L) }
             }
+        } else if (!locked && inEnding && !ended && countdown < 0) {
+            OverlayChip(
+                if (hasNext) "Пропустить эндинг · далее" else "Пропустить эндинг", Icons.Filled.SkipNext,
+                Modifier.align(Alignment.BottomEnd).padding(end = 12.dp, bottom = chipBottom),
+                accent = true,
+            ) {
+                endingSkipped = true
+                if (hasNext) onNext() else endingSec?.let { player.seekTo(it.last * 1000L) }
+            }
         } else if (!locked && hasNext && nearEnd && !ended && countdown < 0) {
             OverlayChip("Следующая серия", Icons.Filled.SkipNext, Modifier.align(Alignment.BottomEnd).padding(end = 12.dp, bottom = chipBottom)) { onNext() }
         }
@@ -656,6 +708,18 @@ fun AnimedrochVideoPlayer(
                     Text("Разблокировать", color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
                 }
             }
+        }
+
+        // Подсветка стороны при двойном тапе.
+        feedback?.takeIf { it.side != 0 }?.let { f ->
+            Box(
+                Modifier
+                    .align(if (f.side < 0) Alignment.CenterStart else Alignment.CenterEnd)
+                    .fillMaxHeight()
+                    .fillMaxWidth(0.36f)
+                    .clip(if (f.side < 0) RoundedCornerShape(topEndPercent = 50, bottomEndPercent = 50) else RoundedCornerShape(topStartPercent = 50, bottomStartPercent = 50))
+                    .background(Color(0x22FFFFFF)),
+            )
         }
 
         // Подсказка жеста.
@@ -718,6 +782,41 @@ fun AnimedrochVideoPlayer(
         }
     }
 
+    if (episodesOpen) {
+        ModalBottomSheet(
+            onDismissRequest = { episodesOpen = false },
+            sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+            containerColor = C.Surface,
+        ) {
+            Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp).padding(bottom = 24.dp).navigationBarsPadding()) {
+                Text("Серии", color = C.Text, fontSize = 19.sp, fontWeight = FontWeight.Bold)
+                Spacer(Modifier.height(12.dp))
+                episodeNumbers.chunked(6).forEach { row ->
+                    Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        row.forEach { n ->
+                            val selected = n == currentEpisode
+                            Box(
+                                Modifier.weight(1f).height(44.dp).clip(RoundedCornerShape(12.dp))
+                                    .background(if (selected) Brush.linearGradient(listOf(C.Accent, Color(0xFFB45CF0))) else Brush.linearGradient(listOf(C.SurfaceHigh, C.SurfaceHigh)))
+                                    .clickable {
+                                        episodesOpen = false
+                                        if (!selected) {
+                                            reportProgress()
+                                            onEpisode(n)
+                                        }
+                                    },
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                Text("$n", color = if (selected) Color.White else C.TextDim, fontSize = 15.sp, fontWeight = FontWeight.Bold)
+                            }
+                        }
+                        repeat(6 - row.size) { Spacer(Modifier.weight(1f)) }
+                    }
+                }
+            }
+        }
+    }
+
     if (settingsOpen) {
         ModalBottomSheet(
             onDismissRequest = { settingsOpen = false },
@@ -769,6 +868,7 @@ private fun PlayerSettingsSheet(qualities: List<Int>, quality: Int?, onQuality: 
         Spacer(Modifier.height(10.dp))
         SettingSwitchRow("Следующая серия автоматически", PlayerSettings.autoNext) { PlayerSettings.updateAutoNext(it) }
         SettingSwitchRow("Пропускать опенинг", PlayerSettings.autoSkipOpening) { PlayerSettings.updateAutoSkipOpening(it) }
+        SettingSwitchRow("Пропускать эндинг", PlayerSettings.autoSkipEnding) { PlayerSettings.updateAutoSkipEnding(it) }
     }
 }
 
@@ -807,6 +907,22 @@ private fun PlayerIcon(icon: ImageVector, desc: String, onClick: () -> Unit, siz
     }
 }
 
+/** Кнопка в «стеклянном» круге (центр плеера). */
+@Composable
+private fun GlassIcon(icon: ImageVector, desc: String, onClick: () -> Unit, enabled: Boolean = true) {
+    Box(
+        Modifier
+            .size(46.dp)
+            .clip(CircleShape)
+            .background(Color(0x40000000))
+            .border(1.dp, Color(0x26FFFFFF), CircleShape)
+            .clickable(onClick = onClick),
+        contentAlignment = Alignment.Center,
+    ) {
+        Icon(icon, desc, tint = if (enabled) Color.White else Color(0x55FFFFFF), modifier = Modifier.size(26.dp))
+    }
+}
+
 @Composable
 private fun SpeedPill(speed: Float, onClick: () -> Unit) {
     Text(
@@ -840,6 +956,7 @@ private fun SeekBar(
     buffered: Long,
     duration: Long,
     opening: IntRange?,
+    ending: IntRange?,
     onScrub: (Long) -> Unit,
     onScrubEnd: (Long) -> Unit,
 ) {
@@ -891,8 +1008,14 @@ private fun SeekBar(
                     val x2 = size.width * (opening.last * 1000f / duration).coerceIn(0f, 1f)
                     drawRect(C.Gold.copy(alpha = 0.7f), Offset(x1, y), Size((x2 - x1).coerceAtLeast(2f), h))
                 }
+                if (ending != null) {
+                    val x1 = size.width * (ending.first * 1000f / duration).coerceIn(0f, 1f)
+                    val x2 = size.width * (ending.last * 1000f / duration).coerceIn(0f, 1f)
+                    drawRect(Color(0xFFA78BFA).copy(alpha = 0.7f), Offset(x1, y), Size((x2 - x1).coerceAtLeast(2f), h))
+                }
                 val px = size.width * (shown.toFloat() / duration).coerceIn(0f, 1f)
-                drawRoundRect(C.Accent, Offset(0f, y), Size(px, h), r)
+                drawRoundRect(Brush.horizontalGradient(listOf(C.Accent, Color(0xFFB45CF0)), startX = 0f, endX = px.coerceAtLeast(1f)), Offset(0f, y), Size(px, h), r)
+                drawCircle(C.Accent.copy(alpha = 0.3f), radius = if (dragging) 15.dp.toPx() else 10.dp.toPx(), center = Offset(px, size.height / 2f))
                 drawCircle(C.Accent, radius = if (dragging) 9.dp.toPx() else 6.5.dp.toPx(), center = Offset(px, size.height / 2f))
                 drawCircle(Color.White, radius = if (dragging) 3.5.dp.toPx() else 2.5.dp.toPx(), center = Offset(px, size.height / 2f))
             }

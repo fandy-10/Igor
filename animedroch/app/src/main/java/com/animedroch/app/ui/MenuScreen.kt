@@ -26,6 +26,11 @@ import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.automirrored.filled.Login
 import androidx.compose.material.icons.automirrored.filled.Logout
 import androidx.compose.material.icons.filled.Badge
+import androidx.compose.material.icons.filled.CardGiftcard
+import androidx.compose.material.icons.filled.EmojiEvents
+import androidx.compose.material.icons.filled.SkipNext
+import androidx.compose.material.icons.filled.Star
+import androidx.compose.material.icons.filled.Storefront
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.FastForward
 import androidx.compose.material.icons.filled.HighQuality
@@ -66,6 +71,7 @@ import androidx.compose.ui.unit.sp
 import com.animedroch.app.data.Account
 import com.animedroch.app.data.Catalog
 import com.animedroch.app.data.CloudSync
+import com.animedroch.app.data.Game
 import com.animedroch.app.data.PlayerSettings
 import com.animedroch.app.data.Settings
 import com.animedroch.app.data.StreamQuality
@@ -73,7 +79,13 @@ import kotlinx.coroutines.launch
 
 /** «Меню» (кнопка по центру нижней панели): аккаунт, плеер, оформление, уведомления, о приложении. */
 @Composable
-fun MenuScreen(settings: Settings, onAccount: () -> Unit, onEditTabs: () -> Unit) {
+fun MenuScreen(
+    settings: Settings,
+    onAccount: () -> Unit,
+    onEditTabs: () -> Unit,
+    onShop: () -> Unit,
+    onAchievements: () -> Unit,
+) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var confirmLogout by remember { mutableStateOf(false) }
@@ -114,6 +126,10 @@ fun MenuScreen(settings: Settings, onAccount: () -> Unit, onEditTabs: () -> Unit
                     Text("Войти или создать аккаунт", color = C.Text, fontSize = 16.sp, fontWeight = FontWeight.Bold)
                     Text("Синхронизация списков и прогресса", color = C.TextMuted, fontSize = 12.sp)
                 } else {
+                    Game.prefix(Game.activePrefix)?.let { p ->
+                        PrefixChip(p, fontSize = 11.sp)
+                        Spacer(Modifier.height(4.dp))
+                    }
                     Text(user.nickname ?: settings.nickname, color = C.Text, fontSize = 17.sp, fontWeight = FontWeight.Bold)
                     Text(user.email, color = C.TextMuted, fontSize = 12.sp, maxLines = 1)
                     if (Account.badge != null) {
@@ -123,6 +139,22 @@ fun MenuScreen(settings: Settings, onAccount: () -> Unit, onEditTabs: () -> Unit
                 }
             }
             if (user == null) Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null, tint = C.TextMuted)
+            else Column(horizontalAlignment = Alignment.End) {
+                Text("${Game.level} ур.", color = C.Accent, fontSize = 14.sp, fontWeight = FontWeight.ExtraBold)
+                TokenAmount(Game.tokens, fontSize = 13.sp)
+            }
+        }
+
+        MenuGroup("Прогресс") {
+            MenuRow(Icons.Filled.Star, "Уровень ${Game.level} · ${Game.rank()}", "${Game.levelXp}/${Game.xpToNext(Game.level)} XP", onAchievements)
+            MenuDivider()
+            MenuRow(Icons.Filled.Storefront, "Магазин префиксов", formatTokens(Game.tokens) + " ток.", onShop)
+            MenuDivider()
+            MenuRow(Icons.Filled.EmojiEvents, "Достижения", "${Game.achievements.size}/${Game.ACHIEVEMENTS.size}", onAchievements)
+            if (Game.dailyAvailable) {
+                MenuDivider()
+                MenuRow(Icons.Filled.CardGiftcard, "Ежедневная награда", "+${Game.nextDailyReward()}") { Game.claimDaily() }
+            }
         }
 
         if (user == null) {
@@ -169,6 +201,8 @@ fun MenuScreen(settings: Settings, onAccount: () -> Unit, onEditTabs: () -> Unit
             SettingSwitchRow("Следующая серия автоматически", PlayerSettings.autoNext, Icons.Filled.SkipNext) { PlayerSettings.updateAutoNext(it) }
             MenuDivider()
             SettingSwitchRow("Пропускать опенинг", PlayerSettings.autoSkipOpening, Icons.Filled.FastForward) { PlayerSettings.updateAutoSkipOpening(it) }
+            MenuDivider()
+            SettingSwitchRow("Пропускать эндинг", PlayerSettings.autoSkipEnding, Icons.Filled.SkipNext) { PlayerSettings.updateAutoSkipEnding(it) }
             MenuDivider()
             SettingSwitchRow("Запоминать скорость", PlayerSettings.rememberSpeed, Icons.Filled.Speed) { PlayerSettings.updateRememberSpeed(it) }
             MenuDivider()

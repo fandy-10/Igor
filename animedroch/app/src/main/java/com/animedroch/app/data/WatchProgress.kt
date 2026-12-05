@@ -24,6 +24,9 @@ class WatchProgress(context: Context) {
     /** Вызывается после каждого изменения (синхронизация с аккаунтом). */
     var onChange: (() -> Unit)? = null
 
+    /** Для уровней: (секунд просмотра с прошлой отметки, серия только что досмотрена). */
+    var onWatch: ((Int, Boolean) -> Unit)? = null
+
     init {
         prefs.getString("items", null)?.let { raw ->
             runCatching {
@@ -46,9 +49,14 @@ class WatchProgress(context: Context) {
         val old = items[key(animeId, ep)]
         // Если серия уже досмотрена, не сбрасываем отметку при повторном открытии с начала.
         val pos = if (old != null && old.watched && positionSec < 5) old.positionSec else positionSec
-        items[key(animeId, ep)] = EpisodeProgress(animeId, ep, pos, maxOf(durationSec, old?.durationSec ?: 0), System.currentTimeMillis())
+        val updated = EpisodeProgress(animeId, ep, pos, maxOf(durationSec, old?.durationSec ?: 0), System.currentTimeMillis())
+        items[key(animeId, ep)] = updated
         save()
         onChange?.invoke()
+        // Опыт только за реальный просмотр: прирост позиции за одну отметку (раз в ~3 с), без перемотки.
+        val delta = if (old != null) (positionSec - old.positionSec).takeIf { it in 1..20 } ?: 0 else 0
+        val completed = old?.watched != true && updated.watched
+        if (delta > 0 || completed) onWatch?.invoke(delta, completed)
     }
 
     /** Последняя открытая серия тайтла. */
