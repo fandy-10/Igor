@@ -14,7 +14,7 @@ import java.util.Date
 import java.util.Locale
 
 /** Оформление титулов, рамок и аватарок (цвета и анимация — в ui/GameUi.kt). */
-enum class CosmeticStyle { Plain, Steel, Bronze, Silver, Blue, Pink, Mint, Purple, Fire, Ice, Toxic, Night, Blood, Emerald, Gold, Rainbow, Cosmic }
+enum class CosmeticStyle { Plain, Steel, Bronze, Silver, Blue, Pink, Mint, Purple, Fire, Ice, Toxic, Night, Blood, Emerald, Gold, Rainbow, Cosmic, Pandora, Vintage, Elder }
 
 enum class ItemKind(val title: String) { Title("Титулы"), Frame("Рамки"), Avatar("Аватарки") }
 
@@ -31,11 +31,13 @@ data class ShopItem(
     val style: CosmeticStyle,
     val achievement: String? = null,
     val giftLevel: Int? = null,
+    /** Особый предмет с сервера: "old" (первые 100), "grandpa" (первые 1000), "tg" (подписка на канал). */
+    val special: String? = null,
 ) {
-    val purchasable: Boolean get() = achievement == null && giftLevel == null && price > 0
+    val purchasable: Boolean get() = achievement == null && giftLevel == null && special == null && price > 0
 }
 
-enum class Metric { Episodes, Minutes, Favorites, ListEntries, Level, Nights, BestDay, Streak, Account, Purchases, Avatar, Friends }
+enum class Metric { Episodes, Minutes, Favorites, ListEntries, Level, Nights, BestDay, Streak, Account, Purchases, Avatar, Friends, Completed, Chat, Telegram }
 
 data class Achievement(
     val id: String,
@@ -97,6 +99,16 @@ object Game {
         ShopItem("t_living", ItemKind.Title, "Живу в аниме", 0, 1, CosmeticStyle.Blood, achievement = "ep500"),
         ShopItem("t_hikki", ItemKind.Title, "Хикикомори", 0, 1, CosmeticStyle.Emerald, achievement = "h300"),
         ShopItem("t_immortal", ItemKind.Title, "Бессмертный", 0, 1, CosmeticStyle.Fire, achievement = "ep1000"),
+        ShopItem("t_collector", ItemKind.Title, "Коллекционер", 0, 1, CosmeticStyle.Silver, achievement = "list100"),
+        ShopItem("t_finisher", ItemKind.Title, "Финалист", 0, 1, CosmeticStyle.Mint, achievement = "done50"),
+        ShopItem("t_chatter", ItemKind.Title, "Болтун", 0, 1, CosmeticStyle.Pink, achievement = "chat100"),
+        ShopItem("t_owl", ItemKind.Title, "Сова", 0, 1, CosmeticStyle.Night, achievement = "night20"),
+        ShopItem("t_sleepless", ItemKind.Title, "Без сна", 0, 1, CosmeticStyle.Blood, achievement = "marathon24"),
+        ShopItem("t_unbreakable", ItemKind.Title, "Несгибаемый", 0, 1, CosmeticStyle.Gold, achievement = "streak100"),
+        // Особые: выдаёт сервер
+        ShopItem("t_pandora", ItemKind.Title, "Ящик пандоры", 0, 1, CosmeticStyle.Pandora, special = "tg"),
+        ShopItem("t_old", ItemKind.Title, "Олд", 0, 1, CosmeticStyle.Vintage, special = "old"),
+        ShopItem("t_grandpa", ItemKind.Title, "Дедушка", 0, 1, CosmeticStyle.Elder, special = "grandpa"),
         // За уровни
         ShopItem("t_veteran", ItemKind.Title, "Ветеран", 0, 1, CosmeticStyle.Silver, giftLevel = 10),
         ShopItem("t_shogun", ItemKind.Title, "Сёгун", 0, 1, CosmeticStyle.Gold, giftLevel = 30),
@@ -147,6 +159,24 @@ object Game {
         Achievement("h300", "300 часов", "Проведи 300 часов за просмотром", Metric.Minutes, 18000, 1500),
         Achievement("lvl50", "Предел", "Достигни 50 уровня", Metric.Level, 50, 3000),
         Achievement("ep1000", "Бессмертный", "Посмотри 1000 серий", Metric.Episodes, 1000, 3000),
+        // 5.5
+        Achievement("tg", "Свой человек", "Подпишись на наш Telegram-канал", Metric.Telegram, 1, 100),
+        Achievement("chat1", "Привет всем", "Напиши в общий чат", Metric.Chat, 1, 20),
+        Achievement("done1", "До финала", "Отметь первый тайтл как просмотренный", Metric.Completed, 1, 20),
+        Achievement("ep25", "Четверть сотни", "Посмотри 25 серий", Metric.Episodes, 25, 80),
+        Achievement("shop5", "Шопоголик", "Сделай 5 покупок в лавке", Metric.Purchases, 5, 200),
+        Achievement("done10", "Десять историй", "Досмотри 10 тайтлов", Metric.Completed, 10, 200),
+        Achievement("streak14", "Две недели", "Забирай награду дня 14 дней подряд", Metric.Streak, 14, 300),
+        Achievement("chat100", "Болтун", "Отправь 100 сообщений в чат", Metric.Chat, 100, 300),
+        Achievement("list100", "Коллекционер", "Добавь 100 тайтлов в списки", Metric.ListEntries, 100, 400),
+        Achievement("friends25", "Звезда тусовки", "Добавь 25 друзей", Metric.Friends, 25, 500),
+        Achievement("night20", "Сова", "Смотри аниме после полуночи 20 разных ночей", Metric.Nights, 20, 500),
+        Achievement("ep250", "Четверть тысячи", "Посмотри 250 серий", Metric.Episodes, 250, 700),
+        Achievement("h100", "100 часов", "Проведи 100 часов за просмотром", Metric.Minutes, 6000, 800),
+        Achievement("done50", "Финалист", "Досмотри 50 тайтлов", Metric.Completed, 50, 800),
+        Achievement("marathon24", "Без сна", "Посмотри 24 серии за один день", Metric.BestDay, 24, 900),
+        Achievement("lvl40", "Уровень 40", "Достигни 40 уровня", Metric.Level, 40, 1500),
+        Achievement("streak100", "Сто дней", "Забирай награду дня 100 дней подряд", Metric.Streak, 100, 2500),
     )
 
     private var prefs: SharedPreferences? = null
@@ -177,6 +207,8 @@ object Game {
     private val nights = HashSet<String>()
     private var bestDay = 0
     private var avatarSet = false
+    private var chatMessages = 0
+    private var tgJoined = false
     private var dayKey = ""
     private var dayEpisodes = 0
     private var xpRemainder = 0L
@@ -291,7 +323,8 @@ object Game {
         if (!active || seconds <= 0) return
         val before = level
         watchSeconds += seconds
-        xpRemainder += seconds
+        // Премиум: опыт за просмотр ×1.5.
+        xpRemainder += if (Perks.premium) seconds * 3 / 2 else seconds
         if (xpRemainder >= 30) {
             xp += xpRemainder / 30
             xpRemainder %= 30
@@ -357,7 +390,36 @@ object Game {
     /** Награда за следующий день серии: 10, 15, 20 … 40 монеток, на 7-й день +50. */
     fun nextDailyReward(): Int {
         val streak = if (dailyLast == yesterday()) dailyStreak + 1 else 1
-        return 10 + 5 * ((streak - 1) % 7).coerceAtMost(6) + if (streak % 7 == 0) 50 else 0
+        val base = 10 + 5 * ((streak - 1) % 7).coerceAtMost(6) + if (streak % 7 == 0) 50 else 0
+        return if (Perks.premium) base * 2 else base
+    }
+
+    // ---------- Сервер: особые титулы, чат, Telegram ----------
+
+    /** Выдаёт особый предмет (с сервера). Повторно не выдаётся. */
+    fun grantSpecial(special: String) {
+        if (!active) return
+        val item = ITEMS.firstOrNull { it.special == special } ?: return
+        if (special == "tg") tgJoined = true
+        if (item.id in owned) {
+            refresh()
+            return
+        }
+        owned += item.id
+        val why = when (special) {
+            "old" -> "Ты среди первых 100 пользователей Animedroch"
+            "grandpa" -> "Ты среди первых 1000 пользователей Animedroch"
+            else -> "Спасибо за подписку на канал"
+        }
+        emit(GameEvent("Титул «${item.name}»", why, GameEvent.Kind.Item))
+        afterChange(level)
+    }
+
+    /** Отправлено сообщение в чат. */
+    fun onChatMessage() {
+        if (!active) return
+        chatMessages++
+        refresh()
     }
 
     fun claimDaily(): Int {
@@ -384,6 +446,7 @@ object Game {
         if (id in owned) return BuyResult.Fail("Уже есть")
         if (p.achievement != null) return BuyResult.Fail("Открывается достижением")
         if (p.giftLevel != null) return BuyResult.Fail("Подарок за ${p.giftLevel} уровень")
+        if (p.special != null) return BuyResult.Fail("Особый титул")
         if (level < p.minLevel) return BuyResult.Fail("Нужен ${p.minLevel} уровень")
         if (coins < p.price) return BuyResult.Fail("Не хватает ${p.price - coins} монеток")
         coins -= p.price
@@ -430,6 +493,9 @@ object Game {
             Metric.Purchases -> purchases
             Metric.Avatar -> if (avatarSet) 1 else 0
             Metric.Friends -> friends
+            Metric.Completed -> lib?.entries?.values?.count { it.status == ListStatus.COMPLETED } ?: 0
+            Metric.Chat -> chatMessages
+            Metric.Telegram -> if (tgJoined) 1 else 0
         }.coerceAtMost(a.goal)
     }
 
@@ -511,6 +577,8 @@ object Game {
         .put("bestDay", bestDay)
         .put("avatarSet", avatarSet)
         .put("friends", friends)
+        .put("chat", chatMessages)
+        .put("tg", tgJoined)
         .put("dayKey", dayKey)
         .put("dayEpisodes", dayEpisodes)
         .put("dailyLast", dailyLast)
@@ -542,6 +610,8 @@ object Game {
         bestDay = o.optInt("bestDay", o.optInt("dayEpisodes"))
         avatarSet = o.optBoolean("avatarSet")
         friends = o.optInt("friends")
+        chatMessages = o.optInt("chat")
+        tgJoined = o.optBoolean("tg")
         dayKey = o.optString("dayKey")
         dayEpisodes = o.optInt("dayEpisodes")
         dailyLast = o.optString("dailyLast")
@@ -566,7 +636,11 @@ object Game {
         val doneAll = completedKeys + remote.optJSONArray("completed").strings()
         val nightsAll = nights + remote.optJSONArray("nights").strings()
         val best = maxOf(bestDay, remote.optInt("bestDay"))
+        val chatMax = maxOf(chatMessages, remote.optInt("chat"))
+        val tgAny = tgJoined || remote.optBoolean("tg")
         load(base)
+        chatMessages = chatMax
+        tgJoined = tgAny
         ownedAll.forEach { if (it !in owned && item(it) != null) owned += it }
         achAll.forEach { if (it !in achievements) achievements += it }
         completedKeys += doneAll

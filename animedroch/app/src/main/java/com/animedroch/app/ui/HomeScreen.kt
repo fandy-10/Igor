@@ -27,6 +27,7 @@ import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Forum
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Notifications
@@ -116,6 +117,7 @@ fun HomeScreen(
     onSection: (String) -> Unit,
     onSearch: () -> Unit,
     onNotifications: () -> Unit,
+    onChat: () -> Unit,
     progress: WatchProgress,
     onPlay: (Anime, Episode) -> Unit,
 ) {
@@ -148,6 +150,8 @@ fun HomeScreen(
             ) {
                 AppLogo(Modifier.weight(1f))
                 IconCircleButton(Icons.Filled.Search, "Поиск", onSearch)
+                Spacer(Modifier.width(8.dp))
+                IconCircleButton(Icons.Filled.Forum, "Чат", onChat)
                 Spacer(Modifier.width(8.dp))
                 NotificationBell(onNotifications, background = C.Surface)
             }

@@ -153,6 +153,8 @@ object CloudSync {
         Social.reset()
         Notifications.reset()
         Presence.reset()
+        Perks.reset()
+        Chat.reset()
         settings.resetProfile()
     }
 

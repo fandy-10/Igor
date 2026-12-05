@@ -23,6 +23,8 @@ import androidx.compose.material.icons.filled.CardGiftcard
 import androidx.compose.material.icons.filled.EmojiEvents
 import androidx.compose.material.icons.filled.NotificationsNone
 import androidx.compose.material.icons.filled.ShoppingBag
+import androidx.compose.material.icons.filled.SystemUpdate
+import androidx.compose.ui.graphics.Color
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -52,6 +54,7 @@ import kotlinx.coroutines.launch
 @Composable
 fun NotificationsScreen(onClose: () -> Unit) {
     val scope = rememberCoroutineScope()
+    val context = androidx.compose.ui.platform.LocalContext.current
     var opened by remember { mutableStateOf<PublicProfile?>(null) }
     var refreshing by remember { mutableStateOf(false) }
     // Что было новым на момент открытия — подсвечиваем, а счётчик сразу обнуляем.
@@ -94,7 +97,7 @@ fun NotificationsScreen(onClose: () -> Unit) {
                 }
                 items(list, key = { it.id }) { n ->
                     NoticeRow(n, fresh = n.time > since || (n.kind == AppNotice.Kind.FriendRequest && n.time == 0L)) {
-                        n.profile?.let { opened = it }
+                        if (n.kind == AppNotice.Kind.Update) openTelegram(context) else n.profile?.let { opened = it }
                     }
                 }
             }
@@ -123,7 +126,7 @@ private fun NoticeRow(n: AppNotice, fresh: Boolean, onClick: () -> Unit) {
             .clip(RoundedCornerShape(16.dp))
             .background(if (fresh) C.SurfaceHigh else C.Surface)
             .then(if (fresh) Modifier.border(1.dp, C.Accent.copy(alpha = 0.45f), RoundedCornerShape(16.dp)) else Modifier)
-            .clickable(enabled = n.profile != null, onClick = onClick)
+            .clickable(enabled = n.profile != null || n.kind == AppNotice.Kind.Update, onClick = onClick)
             .padding(12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -136,6 +139,7 @@ private fun NoticeRow(n: AppNotice, fresh: Boolean, onClick: () -> Unit) {
                     AppNotice.Kind.Level -> Icons.AutoMirrored.Filled.TrendingUp to C.Accent
                     AppNotice.Kind.Achievement -> Icons.Filled.EmojiEvents to CoinGold
                     AppNotice.Kind.Item -> Icons.Filled.ShoppingBag to C.Accent
+                    AppNotice.Kind.Update -> Icons.Filled.SystemUpdate to Color(0xFF38BDF8)
                     else -> Icons.Filled.CardGiftcard to CoinGold
                 }
                 Box(Modifier.size(46.dp).clip(CircleShape).background(tint.copy(alpha = 0.16f)), contentAlignment = Alignment.Center) {
@@ -156,5 +160,15 @@ private fun NoticeRow(n: AppNotice, fresh: Boolean, onClick: () -> Unit) {
         } else if (fresh) {
             Box(Modifier.size(8.dp).clip(CircleShape).background(C.Accent))
         }
+    }
+}
+
+/** Открыть Telegram-канал Animedroch. */
+fun openTelegram(context: android.content.Context) {
+    runCatching {
+        context.startActivity(
+            android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(com.animedroch.app.data.Perks.TG_URL))
+                .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK),
+        )
     }
 }

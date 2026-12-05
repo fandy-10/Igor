@@ -25,7 +25,7 @@ data class AppNotice(
     val coins: Int = 0,
     val profile: PublicProfile? = null,
 ) {
-    enum class Kind { FriendRequest, FriendAccepted, Level, Achievement, Reward, Item }
+    enum class Kind { FriendRequest, FriendAccepted, Level, Achievement, Reward, Item, Update }
 }
 
 /**
@@ -66,6 +66,14 @@ object Notifications {
             GameEvent.Kind.Item -> AppNotice.Kind.Item
         }
         history.add(0, AppNotice("g${e.id}", kind, e.title, e.text, e.time, e.coins))
+        while (history.size > MAX) history.removeAt(history.lastIndex)
+        store()
+    }
+
+    /** Вышло обновление приложения. */
+    fun logUpdate(version: String) {
+        val now = System.currentTimeMillis()
+        history.add(0, AppNotice("upd_$version", AppNotice.Kind.Update, "Вышло обновление $version", "Новая версия Animedroch — подробности и APK в нашем Telegram-канале", now))
         while (history.size > MAX) history.removeAt(history.lastIndex)
         store()
     }
@@ -131,6 +139,7 @@ object Presence {
             while (true) {
                 touch()
                 if (tick % 2 == 0) Social.refreshFriends()
+                if (tick % 10 == 0) Perks.refresh()
                 tick++
                 delay(60_000)
             }

@@ -51,6 +51,7 @@ import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.CardGiftcard
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Diamond
+import androidx.compose.material.icons.filled.History
 import androidx.compose.material.icons.filled.EmojiEvents
 import androidx.compose.material.icons.filled.LocalFireDepartment
 import androidx.compose.material.icons.filled.Lock
@@ -127,12 +128,16 @@ fun styleColors(style: CosmeticStyle): List<Color> = when (style) {
         Color(0xFFF87171), Color(0xFFFBBF24), Color(0xFF4ADE80), Color(0xFF60A5FA), Color(0xFFA78BFA), Color(0xFFF472B6), Color(0xFFF87171),
     )
     CosmeticStyle.Cosmic -> listOf(Color(0xFF4338CA), Color(0xFFC084FC), Color(0xFF22D3EE), Color(0xFFF0ABFC), Color(0xFF4338CA))
+    CosmeticStyle.Pandora -> listOf(Color(0xFF2E1065), Color(0xFF9333EA), Color(0xFFFDE68A), Color(0xFF9333EA), Color(0xFF2E1065))
+    CosmeticStyle.Vintage -> listOf(Color(0xFF78350F), Color(0xFFD97706), Color(0xFFFEF3C7), Color(0xFFD97706), Color(0xFF78350F))
+    CosmeticStyle.Elder -> listOf(Color(0xFF44403C), Color(0xFFA8A29E), Color(0xFFF5F5F4), Color(0xFFA8A29E), Color(0xFF44403C))
 }
 
 /** Переливаются и светятся только редкие (сложные достижения, 30–50 уровни). */
 internal fun animated(style: CosmeticStyle) = style in setOf(
     CosmeticStyle.Fire, CosmeticStyle.Ice, CosmeticStyle.Toxic, CosmeticStyle.Blood,
     CosmeticStyle.Emerald, CosmeticStyle.Gold, CosmeticStyle.Rainbow, CosmeticStyle.Cosmic,
+    CosmeticStyle.Pandora, CosmeticStyle.Vintage, CosmeticStyle.Elder,
 )
 
 /** Скромные: одноцветная плашка без градиента. */
@@ -143,7 +148,8 @@ private fun styleIcon(style: CosmeticStyle): ImageVector? = when (style) {
     CosmeticStyle.Night -> Icons.Filled.Nightlight
     CosmeticStyle.Gold, CosmeticStyle.Emerald -> Icons.Filled.WorkspacePremium
     CosmeticStyle.Rainbow, CosmeticStyle.Cosmic -> Icons.Filled.Diamond
-    CosmeticStyle.Ice, CosmeticStyle.Toxic -> Icons.Filled.AutoAwesome
+    CosmeticStyle.Ice, CosmeticStyle.Toxic, CosmeticStyle.Pandora -> Icons.Filled.AutoAwesome
+    CosmeticStyle.Vintage, CosmeticStyle.Elder -> Icons.Filled.History
     CosmeticStyle.Plain, CosmeticStyle.Steel -> null
     CosmeticStyle.Bronze, CosmeticStyle.Silver -> Icons.Filled.MilitaryTech
     else -> Icons.Filled.Star
@@ -465,6 +471,9 @@ fun ShopScreen(onClose: () -> Unit) {
                             owned -> if (active) "Надет" else "Есть"
                             achievement != null -> "За достижение «${achievement.title}»"
                             p.giftLevel != null -> "Подарок за ${p.giftLevel} уровень"
+                            p.special == "tg" -> "За подписку на Telegram-канал"
+                            p.special == "old" -> "Первым 100 пользователям"
+                            p.special == "grandpa" -> "Первым 1000 пользователям"
                             Game.level < p.minLevel -> "С ${p.minLevel} уровня"
                             else -> "Можно купить"
                         },

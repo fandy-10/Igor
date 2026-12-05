@@ -121,6 +121,9 @@ private fun MainContent(library: Library, settings: Settings, progress: WatchPro
     var friendsOpen by rememberSaveable { mutableStateOf(false) }
     var notificationsOpen by rememberSaveable { mutableStateOf(false) }
     var previewOpen by rememberSaveable { mutableStateOf(false) }
+    var chatOpen by rememberSaveable { mutableStateOf(false) }
+    var tgOpen by rememberSaveable { mutableStateOf(false) }
+    var linkedProfile by remember { mutableStateOf<com.animedroch.app.data.PublicProfile?>(null) }
     var loginPrompt by remember { mutableStateOf(false) }
     val activity = remember { context.findActivity() }
 
@@ -170,6 +173,8 @@ private fun MainContent(library: Library, settings: Settings, progress: WatchPro
                     onFriends = { friendsOpen = true },
                     onEditProfile = { editOpen = true },
                     onNotifications = { notificationsOpen = true },
+                    onChat = { chatOpen = true },
+                    onTelegram = { tgOpen = true },
                 )
                 AppTab.Home -> HomeScreen(
                     online = online,
@@ -182,6 +187,7 @@ private fun MainContent(library: Library, settings: Settings, progress: WatchPro
                     onSection = { s -> catalogSection = s; tab = AppTab.Catalog },
                     onSearch = { searchOpen = true },
                     onNotifications = { notificationsOpen = true },
+                    onChat = { chatOpen = true },
                     progress = progress,
                     onPlay = { a, e -> play(PlayRequest(a, e)) },
                 )
@@ -292,6 +298,14 @@ private fun MainContent(library: Library, settings: Settings, progress: WatchPro
         AnimatedVisibility(visible = shopOpen, enter = fadeIn(tween(200)), exit = fadeOut(tween(200))) {
             ShopScreen(onClose = { shopOpen = false })
         }
+        AnimatedVisibility(visible = chatOpen, enter = fadeIn(tween(200)), exit = fadeOut(tween(200))) {
+            ChatScreen(onClose = { chatOpen = false }, onLogin = { accountOpen = true })
+        }
+        // Профиль по ссылке animedroch://u/ID (открывается и без входа).
+        linkedProfile?.let { p ->
+            BackHandler { linkedProfile = null }
+            UserProfileScreen(p.copy(status = com.animedroch.app.data.Social.statusOf(p.userId)), onClose = { linkedProfile = null })
+        }
         // Уровень, достижение, награда — всплывающее уведомление сверху.
         GameToastHost(Modifier.align(Alignment.TopCenter))
     }
@@ -316,6 +330,15 @@ private fun MainContent(library: Library, settings: Settings, progress: WatchPro
     }
 
     sheetFor?.let { a -> StatusSheet(a, library, onDismiss = { sheetFor = null }) }
+    if (tgOpen) TelegramRewardDialog(onDismiss = { tgOpen = false }, onLogin = { accountOpen = true })
+    com.animedroch.app.data.Updates.available?.let { UpdateDialog(it) }
+    val linkId = com.animedroch.app.data.DeepLinks.profileId
+    LaunchedEffect(linkId) {
+        val id = linkId ?: return@LaunchedEffect
+        com.animedroch.app.data.DeepLinks.profileId = null
+        val p = runCatching { com.animedroch.app.data.Social.profileByPublicId(id) }.getOrNull()
+        if (p != null) linkedProfile = p else android.widget.Toast.makeText(context, "Профиль #$id не найден", android.widget.Toast.LENGTH_SHORT).show()
+    }
     if (editTabs) TabOrderDialog(settings, onDismiss = { editTabs = false })
 }
 

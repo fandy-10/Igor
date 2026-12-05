@@ -31,6 +31,13 @@
                 <category android:name="android.intent.category.BROWSABLE" />
                 <data android:scheme="animedroch" android:host="auth" />
             </intent-filter>
+            <!-- Ссылка на профиль: animedroch://u/<ID>. -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="animedroch" android:host="u" />
+            </intent-filter>
         </activity>
     </application>
 </manifest>

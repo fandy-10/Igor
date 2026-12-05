@@ -28,6 +28,9 @@ import com.animedroch.app.data.ProfileMedia
 import com.animedroch.app.data.SearchHistory
 import com.animedroch.app.data.Settings
 import com.animedroch.app.data.StreamQuality
+import com.animedroch.app.data.Perks
+import com.animedroch.app.data.Updates
+import com.animedroch.app.data.DeepLinks
 import com.animedroch.app.data.WatchProgress
 import com.animedroch.app.ui.AnimedrochApp
 import com.animedroch.app.ui.AnimedrochTheme
@@ -46,6 +49,7 @@ class MainActivity : ComponentActivity() {
             // Серии AniLibria загружаются на странице тайтла (см. AniLibria.load).
             app.scope.launch { runCatching { Episodes.refresh() } }
             clearAnime365Session()
+            app.scope.launch { runCatching { Updates.check() } }
         }
         handleAuthIntent(intent)
         setContent {
@@ -64,6 +68,12 @@ class MainActivity : ComponentActivity() {
     private fun handleAuthIntent(intent: Intent?) {
         val i = intent ?: return
         val uri = i.data ?: return
+        // animedroch://u/123 — профиль по публичному ID.
+        if (uri.scheme == "animedroch" && uri.host == "u") {
+            uri.lastPathSegment?.trimStart('#')?.toLongOrNull()?.let { DeepLinks.profileId = it }
+            i.data = null
+            return
+        }
         if (uri.scheme != "animedroch" || uri.host != "auth") return
         i.data = null
         val previous = Account.user?.id
@@ -138,6 +148,8 @@ class AppGraph private constructor(context: android.content.Context) {
         Account.init(context)
         SearchHistory.init(context)
         Notifications.init(context)
+        Perks.init(context)
+        Updates.init(context)
         Game.init(context, library)
         ProfileMedia.attach(settings)
         CloudSync.attach(library, progress, settings)

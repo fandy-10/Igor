@@ -417,6 +417,10 @@ object Account {
     internal suspend fun rest(method: String, path: String, body: Any? = null, prefer: String? = null): Any? =
         call(method, path, body, prefer = prefer).json
 
+    /** Запрос от имени пользователя, а без входа — от гостя (публичные профили). */
+    internal suspend fun restAny(method: String, path: String, body: Any? = null): Any? =
+        call(method, path, body, auth = loggedIn).json
+
     // ---------- Файлы (Supabase Storage, бакет media) ----------
 
     /** Загружает файл в папку пользователя и возвращает его публичный адрес. */
@@ -593,11 +597,14 @@ object Account {
         val lower = (code + " " + msg).lowercase()
         return when {
             "nickname_cooldown" in lower -> "Ник можно менять раз в 7 дней"
+            "chat_rate" in lower -> "Не так быстро: подожди пару секунд"
+            "chat_muted" in lower -> "Тебе временно нельзя писать в чат"
+            "pgrst205" in lower || "42p01" in lower || "could not find the table" in lower -> "На сервере не выполнен SQL из README (обновление 5.5)"
             "username_locked" in lower -> "Юзернейм уже задан и не меняется"
             "too_many_attempts" in lower -> "Слишком много попыток входа, подождите 15 минут"
             "23505" in lower || "duplicate key" in lower || "database error saving new user" in lower -> "Этот юзернейм уже занят"
-            "pgrst202" in lower || "could not find the function" in lower -> "На сервере не выполнен SQL из README (обновление 5.4)"
-            "pgrst204" in lower || "42703" in lower || "column" in lower && "does not exist" in lower -> "На сервере не выполнен SQL из README (обновление 5.4)"
+            "pgrst202" in lower || "could not find the function" in lower -> "На сервере не выполнен SQL из README (обновление 5.5)"
+            "pgrst204" in lower || "42703" in lower || "column" in lower && "does not exist" in lower -> "На сервере не выполнен SQL из README (обновление 5.5)"
             "invalid_credentials" in lower || "invalid login credentials" in lower -> "Неверная почта, юзернейм или пароль"
             "email_not_confirmed" in lower || "email not confirmed" in lower -> "Почта не подтверждена: откройте письмо и перейдите по ссылке"
             "user_already_exists" in lower || "already registered" in lower -> "Аккаунт с этой почтой уже есть — войдите"

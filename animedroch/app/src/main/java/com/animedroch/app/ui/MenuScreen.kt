@@ -24,6 +24,11 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Forum
+import androidx.compose.material.icons.filled.WorkspacePremium
+import androidx.compose.material.icons.automirrored.filled.Send
+import com.animedroch.app.data.Chat
+import com.animedroch.app.data.Perks
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.automirrored.filled.Login
 import androidx.compose.material.icons.automirrored.filled.Logout
@@ -101,6 +106,8 @@ fun MenuScreen(
     onFriends: () -> Unit,
     onEditProfile: () -> Unit,
     onNotifications: () -> Unit,
+    onChat: () -> Unit,
+    onTelegram: () -> Unit,
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -150,6 +157,23 @@ fun MenuScreen(
             }
             if (user == null) Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null, tint = C.TextMuted)
             else CoinAmount(Game.coins, fontSize = 14.sp)
+        }
+
+        MenuGroup("Сообщество") {
+            MenuRow(Icons.Filled.Forum, "Общий чат", "${Chat.messages.size.takeIf { it > 0 }?.let { "$it сообщ." } ?: ""}", onChat)
+            MenuDivider()
+            MenuRow(
+                Icons.AutoMirrored.Filled.Send, "Telegram-канал",
+                when {
+                    Perks.tgClaimed -> "подписан ✓"
+                    else -> "награда: титул + премиум"
+                },
+                onTelegram,
+            )
+            if (user != null && Perks.premium) {
+                MenuDivider()
+                MenuRow(Icons.Filled.WorkspacePremium, "Премиум", "ещё ${Perks.premiumDaysLeft} дн.", onClick = {})
+            }
         }
 
         if (user != null) {
@@ -240,7 +264,7 @@ fun MenuScreen(
             }
             MenuRow(Icons.Filled.Info, "Версия", version, onClick = {})
             MenuDivider()
-            MenuRow(Icons.Filled.VideoLibrary, "В каталоге", "${Catalog.all.size} тайтлов", onClick = {})
+            MenuRow(Icons.Filled.VideoLibrary, "Каталог", "Shikimori + ${Catalog.all.size} в подборках", onClick = {})
         }
         Spacer(Modifier.height(24.dp))
         Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) { AppLogo(emblem = 32.dp, textSize = 17.sp) }

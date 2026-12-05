@@ -30,6 +30,8 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.WorkspacePremium
+import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.automirrored.filled.Login
@@ -89,6 +91,7 @@ import com.animedroch.app.data.PublicStats
 import com.animedroch.app.data.Settings
 import com.animedroch.app.data.ShopItem
 import com.animedroch.app.data.Social
+import com.animedroch.app.data.Perks
 import com.animedroch.app.data.WatchProgress
 import com.animedroch.app.data.WatchingNow
 import dev.chrisbanes.haze.HazeState
@@ -118,6 +121,7 @@ data class ProfileModel(
     val watching: WatchingNow?,
     val joined: Long?,
     val stats: PublicStats?,
+    val premium: Boolean = false,
 )
 
 private fun ownModel(settings: Settings, library: Library): ProfileModel {
@@ -139,6 +143,7 @@ private fun ownModel(settings: Settings, library: Library): ProfileModel {
         watching = null,
         joined = Social.me?.joined,
         stats = PublicStats.local(library),
+        premium = Perks.premium,
     )
 }
 
@@ -159,6 +164,7 @@ private fun PublicProfile.toModel(): ProfileModel = ProfileModel(
     watching = watching.takeIf { online },
     joined = joined,
     stats = stats,
+    premium = premium,
 )
 
 /** Свой профиль глазами других (кнопка «Так тебя видят другие»). */
@@ -177,6 +183,7 @@ fun ownPublicProfile(settings: Settings, library: Library): PublicProfile = Publ
     online = true,
     stats = PublicStats.local(library),
     joined = Social.me?.joined,
+    premium = Perks.premium,
 )
 
 /** Вкладка «Профиль». Без аккаунта — только приглашение войти. */
@@ -225,39 +232,21 @@ fun ProfileScreen(
             IconCircleButton(Icons.Filled.Group, "Друзья", onFriends, background = C.Scrim, size = 40.dp)
         },
     ) {
+        val context = LocalContext.current
         ContinueCard(library, progress, onContinue)
-        Row(
-            Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(C.Surface).border(1.dp, C.Stroke, RoundedCornerShape(18.dp))
-                .padding(start = 14.dp, end = 8.dp, top = 8.dp, bottom = 8.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Row(
-                Modifier.weight(1f).clip(RoundedCornerShape(10.dp)).clickable(onClick = onPreview).padding(vertical = 8.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Icon(Icons.Filled.Visibility, null, tint = C.TextDim, modifier = Modifier.size(20.dp))
-                Spacer(Modifier.width(10.dp))
-                Text("Так тебя видят другие", color = C.TextDim, fontSize = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            }
-            Row(
-                Modifier.clip(RoundedCornerShape(14.dp)).background(C.SurfaceHigh).border(1.dp, C.Stroke, RoundedCornerShape(14.dp))
-                    .clickable(onClick = onEdit).padding(horizontal = 14.dp, vertical = 10.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Icon(Icons.Filled.Edit, null, tint = C.Text, modifier = Modifier.size(18.dp))
-                Spacer(Modifier.width(8.dp))
-                Text("Редактировать", color = C.Text, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            QuickAction(Icons.Filled.Group, "Друзья", "${Social.accepted.size}", Modifier.weight(1f), badge = Social.incoming.size, onClick = onFriends)
+            QuickAction(Icons.Filled.EmojiEvents, "Награды", "${Game.unlockedCount}/${Game.ACHIEVEMENTS.size}", Modifier.weight(1f), tint = CoinGold, onClick = onAchievements)
+            QuickAction(Icons.Filled.ShoppingBag, "Лавка", formatCoins(Game.coins), Modifier.weight(1f), tint = CoinGold, onClick = onShop)
+            QuickAction(Icons.Filled.Share, "Профиль", "поделиться", Modifier.weight(1f), tint = C.Accent) {
+                Account.publicId?.let { shareProfile(context, it, model.username) }
+                    ?: Toast.makeText(context, "ID появится после синхронизации", Toast.LENGTH_SHORT).show()
             }
         }
-        Spacer(Modifier.height(10.dp))
-        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            QuickTile(Icons.Filled.Group, "Друзья", "${Social.accepted.size}", Modifier.weight(1f), badge = Social.incoming.size, onClick = onFriends)
-            QuickTile(Icons.Filled.EmojiEvents, "Достижения", "${Game.unlockedCount}/${Game.ACHIEVEMENTS.size}", Modifier.weight(1f), tint = CoinGold, onClick = onAchievements)
-        }
-        Spacer(Modifier.height(10.dp))
-        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            QuickTile(Icons.Filled.ShoppingBag, "Лавка", formatCoins(Game.coins), Modifier.weight(1f), tint = CoinGold, onClick = onShop)
-            QuickTile(Icons.Filled.Notifications, "Уведомления", "${Notifications.unread}", Modifier.weight(1f), badge = Notifications.unread, onClick = onNotifications)
+        Spacer(Modifier.height(8.dp))
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            SmallPill(Icons.Filled.Visibility, "Как видят другие", Modifier.weight(1f), onPreview)
+            SmallPill(Icons.Filled.Edit, "Редактировать", Modifier.weight(1f), onEdit)
         }
     }
 }
@@ -295,7 +284,14 @@ fun UserProfileScreen(p: PublicProfile, onClose: () -> Unit, preview: Boolean = 
                     color = C.TextMuted, fontSize = 13.sp, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth().padding(vertical = 6.dp),
                 )
             } else {
-                FriendAction(profile.copy(status = Social.statusOf(profile.userId)), compact = false)
+                val context = LocalContext.current
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Box(Modifier.weight(1f)) { FriendAction(profile.copy(status = Social.statusOf(profile.userId)), compact = false) }
+                    profile.publicId?.let { id ->
+                        Spacer(Modifier.width(8.dp))
+                        IconCircleButton(Icons.Filled.Share, "Поделиться", { shareProfile(context, id, profile.username) }, size = 44.dp)
+                    }
+                }
             }
         }
     }
@@ -318,13 +314,26 @@ fun NotificationBell(onClick: () -> Unit, background: Color = C.Scrim) {
 
 // ---------- Общая разметка профиля ----------
 
-private val BANNER = 230.dp
+private val BANNER = 150.dp
 
 /** Поднять элемент на [by] вверх, не оставляя пустого места под ним. */
 private fun Modifier.pullUp(by: Dp): Modifier = layout { measurable, constraints ->
     val p = measurable.measure(constraints)
     val shift = by.roundToPx()
     layout(p.width, (p.height - shift).coerceAtLeast(0)) { p.place(0, -shift) }
+}
+
+/** Поделиться профилем: ссылка animedroch://u/ID и ID для поиска. */
+internal fun shareProfile(context: android.content.Context, id: Long, username: String?) {
+    val text = "Профиль ${username?.let { "@$it " } ?: ""}в Animedroch — ID $id\nanimedroch://u/$id\nПриложение: ${Perks.TG_URL}"
+    runCatching {
+        context.startActivity(
+            android.content.Intent.createChooser(
+                android.content.Intent(android.content.Intent.ACTION_SEND).setType("text/plain").putExtra(android.content.Intent.EXTRA_TEXT, text),
+                "Поделиться профилем",
+            ),
+        )
+    }
 }
 
 @Composable
@@ -345,79 +354,93 @@ private fun ProfileView(
     Box(Modifier.fillMaxSize().background(C.Bg)) {
         RefreshBox(refreshing, onRefresh, Modifier.fillMaxSize()) {
             Column(Modifier.fillMaxSize().haze(hazeState).verticalScroll(scroll)) {
-                // ----- Баннер -----
+                // ----- Фон -----
                 Box(Modifier.fillMaxWidth().height(BANNER)) {
                     ProfileMediaView(model.bannerUrl, Modifier.fillMaxSize().graphicsLayer { translationY = scroll.value * 0.35f }) {
-                        Box(Modifier.fillMaxSize().background(Brush.linearGradient(listOf(C.Accent.copy(alpha = 0.45f), C.SurfaceHigh, Color(0xFF1B1530)))))
+                        Box(Modifier.fillMaxSize().background(Brush.linearGradient(listOf(Color(0xFF1B1530), C.Accent.copy(alpha = 0.35f), Color(0xFF0F2A3A)))))
                     }
-                    Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0f to Color(0x660E0E11), 0.4f to Color.Transparent, 1f to C.Bg)))
+                    Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0f to Color(0x550E0E11), 0.5f to Color.Transparent, 1f to C.Bg)))
                     if (onChangeBanner != null) {
-                        Row(
-                            Modifier.align(Alignment.BottomEnd).padding(end = 16.dp, bottom = 14.dp).clip(RoundedCornerShape(50))
-                                .background(C.Scrim).border(1.dp, Color(0x33FFFFFF), RoundedCornerShape(50))
-                                .clickable(onClick = onChangeBanner).padding(horizontal = 14.dp, vertical = 8.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            Icon(Icons.Filled.Wallpaper, null, tint = C.Text, modifier = Modifier.size(16.dp))
-                            Spacer(Modifier.width(6.dp))
-                            Text("Сменить фон", color = C.Text, fontSize = 13.sp)
-                        }
+                        Box(
+                            Modifier.align(Alignment.BottomEnd).padding(end = 14.dp, bottom = 10.dp).size(32.dp).clip(CircleShape)
+                                .background(C.Scrim).clickable(onClick = onChangeBanner),
+                            contentAlignment = Alignment.Center,
+                        ) { Icon(Icons.Filled.Wallpaper, "Сменить фон", tint = C.Text, modifier = Modifier.size(16.dp)) }
                     }
                 }
 
-                Column(Modifier.padding(horizontal = 20.dp)) {
-                    // ----- Аватарка -----
-                    Box(Modifier.pullUp(58.dp)) {
-                        UserAvatar(model.avatarUrl, 112.dp, frame = model.frame)
-                        if (onEditAvatar != null) {
-                            Box(
-                                Modifier.align(Alignment.BottomEnd).size(34.dp).clip(CircleShape).background(C.Bg).padding(3.dp)
-                                    .clip(CircleShape).background(C.Accent).clickable(onClick = onEditAvatar),
-                                contentAlignment = Alignment.Center,
-                            ) { Icon(Icons.Filled.Edit, "Изменить", tint = Color.White, modifier = Modifier.size(16.dp)) }
+                Column(Modifier.padding(horizontal = 16.dp)) {
+                    // ----- Аватар слева, имя справа -----
+                    Row(Modifier.pullUp(36.dp), verticalAlignment = Alignment.Bottom) {
+                        Box {
+                            UserAvatar(model.avatarUrl, 86.dp, frame = model.frame)
+                            if (onEditAvatar != null) {
+                                Box(
+                                    Modifier.align(Alignment.BottomEnd).size(28.dp).clip(CircleShape).background(C.Bg).padding(3.dp)
+                                        .clip(CircleShape).background(C.Accent).clickable(onClick = onEditAvatar),
+                                    contentAlignment = Alignment.Center,
+                                ) { Icon(Icons.Filled.Edit, "Изменить", tint = Color.White, modifier = Modifier.size(13.dp)) }
+                            }
+                            if (model.online) {
+                                Box(
+                                    Modifier.align(Alignment.TopEnd).padding(top = 6.dp, end = 6.dp).size(16.dp).clip(CircleShape).background(C.Bg)
+                                        .padding(3.dp).clip(CircleShape).background(Color(0xFF22C55E)),
+                                )
+                            }
                         }
-                    }
-                    Spacer(Modifier.height(8.dp))
-                    Text(model.nickname, color = C.Text, fontSize = 32.sp, fontWeight = FontWeight.Black, lineHeight = 36.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                    Spacer(Modifier.height(6.dp))
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        model.username?.let {
-                            Text("@$it", color = C.TextMuted, fontSize = 14.sp, fontFamily = FontFamily.Monospace, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
-                            Spacer(Modifier.width(10.dp))
+                        Spacer(Modifier.width(12.dp))
+                        Column(Modifier.weight(1f).padding(bottom = 4.dp)) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Text(
+                                    model.nickname, color = C.Text, fontSize = 22.sp, fontWeight = FontWeight.ExtraBold, maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false),
+                                )
+                                if (model.premium) {
+                                    Spacer(Modifier.width(6.dp))
+                                    Icon(Icons.Filled.WorkspacePremium, "Премиум", tint = CoinGold, modifier = Modifier.size(20.dp))
+                                }
+                            }
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                model.username?.let {
+                                    Text("@$it", color = C.TextMuted, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
+                                    Spacer(Modifier.width(8.dp))
+                                }
+                                LevelBadge(model.level, percent = model.percent, onClick = onLevel)
+                            }
                         }
-                        LevelBadge(model.level, percent = model.percent, onClick = onLevel)
                     }
                     Spacer(Modifier.height(8.dp))
                     StatusLine(model)
+                    val streak = model.stats?.streak ?: 0
+                    if (model.title != null || streak > 0 || model.badge != null || model.premium) {
+                        Spacer(Modifier.height(8.dp))
+                        Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                            model.title?.let { TitleChip(it, fontSize = 12.sp) }
+                            if (model.premium) PremiumBadge()
+                            if (streak > 0) StreakChip(streak)
+                            if (model.badge != null) AccountBadge(model.badge, fontSize = 12.sp)
+                        }
+                    }
+                    model.bio?.let {
+                        Spacer(Modifier.height(8.dp))
+                        Text(it, color = C.TextDim, fontSize = 14.sp, lineHeight = 19.sp, maxLines = 4, overflow = TextOverflow.Ellipsis)
+                    }
                     model.watching?.let { w ->
                         Spacer(Modifier.height(10.dp))
                         WatchingCard(w)
                     }
-                    val streak = model.stats?.streak ?: 0
-                    if (model.title != null || streak > 0 || model.badge != null) {
-                        Spacer(Modifier.height(12.dp))
-                        Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                            model.title?.let { TitleChip(it, fontSize = 13.sp) }
-                            if (streak > 0) StreakChip(streak)
-                            if (model.badge != null) AccountBadge(model.badge)
-                        }
-                    }
-                    model.bio?.let {
-                        Spacer(Modifier.height(12.dp))
-                        Text(it, color = C.Text, fontSize = 15.sp, lineHeight = 21.sp)
-                    }
-                    Spacer(Modifier.height(16.dp))
-                    model.stats?.let { StatsCard(it) }
                     Spacer(Modifier.height(12.dp))
+                    model.stats?.let { StatsStrip(it) }
+                    Spacer(Modifier.height(10.dp))
                     extra()
                     model.stats?.let { st ->
-                        Spacer(Modifier.height(24.dp))
+                        Spacer(Modifier.height(16.dp))
                         ListsBlock(st)
-                        Spacer(Modifier.height(24.dp))
+                        Spacer(Modifier.height(16.dp))
                         FavoritesBlock(st.favorites, onFavorite)
                     }
                     model.publicId?.let { id -> IdLine(id, model.username) }
-                    Spacer(Modifier.height(130.dp))
+                    Spacer(Modifier.height(120.dp))
                 }
             }
         }
@@ -467,14 +490,16 @@ private fun ProfileTopBar(
 @Composable
 private fun StatusLine(model: ProfileModel) {
     Row(verticalAlignment = Alignment.CenterVertically) {
-        Box(Modifier.size(8.dp).clip(CircleShape).background(if (model.online) Color(0xFF22C55E) else C.TextMuted))
-        Spacer(Modifier.width(6.dp))
+        if (!model.online) {
+            Box(Modifier.size(7.dp).clip(CircleShape).background(C.TextMuted))
+            Spacer(Modifier.width(6.dp))
+        }
         Text(
             if (model.online) "В сети" else lastSeenText(model.lastSeen),
-            color = if (model.online) C.Text else C.TextDim, fontSize = 13.sp, fontWeight = FontWeight.SemiBold,
+            color = if (model.online) Color(0xFF4ADE80) else C.TextDim, fontSize = 12.sp, fontWeight = FontWeight.SemiBold,
         )
         model.joined?.let {
-            Text("  ·  С нами с ${monthYear(it)}", color = C.TextMuted, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text("  ·  с ${monthYear(it)}", color = C.TextMuted, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
     }
 }
@@ -511,45 +536,28 @@ private fun StreakChip(days: Int) {
     }
 }
 
+/** Статистика одной строкой: часы, серии, досмотрено, награды. */
 @Composable
-private fun StatsCard(st: PublicStats) {
+private fun StatsStrip(st: PublicStats) {
     val hours = st.watchSeconds / 3600
-    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(C.Surface).border(1.dp, C.Stroke, RoundedCornerShape(20.dp)).padding(18.dp)) {
-        Row(verticalAlignment = Alignment.Bottom) {
-            Text("$hours", color = C.Text, fontSize = 38.sp, fontWeight = FontWeight.Black, lineHeight = 40.sp)
-            Spacer(Modifier.width(10.dp))
-            Text(hoursWord(hours) + " в аниме", color = C.TextDim, fontSize = 17.sp, modifier = Modifier.padding(bottom = 5.dp))
-        }
-        val days = st.watchSeconds / 86400
-        Text(
-            when {
-                days >= 1 -> "это $days ${daysWord(days)} без перерыва"
-                else -> "это ${st.watchSeconds / 60} мин чистого просмотра"
-            },
-            color = C.TextMuted, fontSize = 13.sp,
-        )
-        Box(Modifier.padding(vertical = 14.dp).fillMaxWidth().height(1.dp).background(C.Stroke))
-        Row(Modifier.fillMaxWidth()) {
-            StatCol("${st.completed}", "аниме", Modifier.weight(1f))
-            StatDivider()
-            StatCol("${st.episodes}", "серий", Modifier.weight(1f))
-            StatDivider()
-            StatCol("${st.achievements}", "наград", Modifier.weight(1f))
-        }
+    Row(
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(C.Surface).padding(vertical = 10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        StatCell(if (hours > 0) "$hours" else "${st.watchSeconds / 60}", if (hours > 0) hoursWord(hours) else "минут", Color(0xFF38BDF8), Modifier.weight(1f))
+        StatCell("${st.episodes}", "серий", C.Accent, Modifier.weight(1f))
+        StatCell("${st.completed}", "досмотрено", Color(0xFF8B5CF6), Modifier.weight(1f))
+        StatCell("${st.achievements}", "наград", CoinGold, Modifier.weight(1f))
     }
 }
 
 @Composable
-private fun StatCol(value: String, label: String, modifier: Modifier) {
-    Column(modifier.padding(start = 6.dp)) {
-        Text(value, color = C.Text, fontSize = 22.sp, fontWeight = FontWeight.Bold, fontFamily = FontFamily.Monospace)
-        Text(label.uppercase(), color = C.TextMuted, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 0.8.sp)
+private fun StatCell(value: String, label: String, accent: Color, modifier: Modifier) {
+    Column(modifier, horizontalAlignment = Alignment.CenterHorizontally) {
+        Text(value, color = C.Text, fontSize = 18.sp, fontWeight = FontWeight.ExtraBold, maxLines = 1)
+        Box(Modifier.padding(vertical = 3.dp).width(16.dp).height(2.dp).clip(RoundedCornerShape(1.dp)).background(accent))
+        Text(label, color = C.TextMuted, fontSize = 11.sp, maxLines = 1)
     }
-}
-
-@Composable
-private fun StatDivider() {
-    Box(Modifier.width(1.dp).height(40.dp).background(C.Stroke))
 }
 
 private data class Slice(val label: String, val value: Int, val color: Color)
@@ -558,50 +566,31 @@ private data class Slice(val label: String, val value: Int, val color: Color)
 private fun ListsBlock(st: PublicStats) {
     val slices = listOf(
         Slice("Смотрю", st.watching, Color(0xFF22C55E)),
-        Slice("Запланировано", st.planned, Color(0xFF3B82F6)),
+        Slice("В планах", st.planned, Color(0xFF3B82F6)),
         Slice("Просмотрено", st.completed, Color(0xFF8B5CF6)),
         Slice("Отложено", st.onHold, Color(0xFFF2C14E)),
         Slice("Брошено", st.dropped, Color(0xFFEF4444)),
     )
     val total = st.listed
-    Text("Списки", color = C.Text, fontSize = 24.sp, fontWeight = FontWeight.Black)
-    val done = if (total > 0) st.completed * 100 / total else 0
-    Text("$done% досмотрено", color = C.TextDim, fontSize = 13.sp)
-    Spacer(Modifier.height(10.dp))
-    Row(
-        Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(C.Surface).border(1.dp, C.Stroke, RoundedCornerShape(20.dp)).padding(16.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Box(Modifier.size(124.dp), contentAlignment = Alignment.Center) {
-            Canvas(Modifier.fillMaxSize()) {
-                val stroke = size.minDimension * 0.12f
-                val inset = stroke / 2f
-                val arcSize = Size(size.width - stroke, size.height - stroke)
-                if (total == 0) {
-                    drawArc(Color(0xFF2A2A31), 0f, 360f, false, Offset(inset, inset), arcSize, style = Stroke(stroke))
-                } else {
-                    var start = -90f
-                    val gap = if (slices.count { it.value > 0 } > 1) 3f else 0f
-                    slices.filter { it.value > 0 }.forEach { s ->
-                        val sweep = 360f * s.value / total
-                        drawArc(s.color, start + gap / 2f, (sweep - gap).coerceAtLeast(1f), false, Offset(inset, inset), arcSize, style = Stroke(stroke, cap = StrokeCap.Butt))
-                        start += sweep
-                    }
-                }
-            }
-            Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                Text("$total", color = C.Text, fontSize = 26.sp, fontWeight = FontWeight.Black)
-                Text("В СПИСКАХ", color = C.TextMuted, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 0.6.sp)
+    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(C.Surface).padding(12.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text("Списки", color = C.Text, fontSize = 15.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+            Text("$total тайтлов", color = C.TextMuted, fontSize = 12.sp)
+        }
+        Spacer(Modifier.height(8.dp))
+        Row(Modifier.fillMaxWidth().height(8.dp).clip(RoundedCornerShape(4.dp)).background(C.SurfaceHigh)) {
+            if (total > 0) slices.filter { it.value > 0 }.forEach { sl ->
+                Box(Modifier.weight(sl.value.toFloat()).fillMaxHeight().background(sl.color))
             }
         }
-        Spacer(Modifier.width(18.dp))
-        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            slices.forEach { s ->
+        Spacer(Modifier.height(8.dp))
+        Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            slices.forEach { sl ->
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Box(Modifier.size(9.dp).clip(CircleShape).background(s.color))
-                    Spacer(Modifier.width(8.dp))
-                    Text(s.label.uppercase(), color = C.TextDim, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 0.5.sp, modifier = Modifier.weight(1f), maxLines = 1)
-                    Text("${s.value}", color = C.Text, fontSize = 14.sp, fontWeight = FontWeight.Bold, fontFamily = FontFamily.Monospace)
+                    Box(Modifier.size(7.dp).clip(CircleShape).background(sl.color))
+                    Spacer(Modifier.width(4.dp))
+                    Text("${sl.label} ", color = C.TextMuted, fontSize = 11.sp)
+                    Text("${sl.value}", color = C.Text, fontSize = 11.sp, fontWeight = FontWeight.Bold)
                 }
             }
         }
@@ -610,37 +599,39 @@ private fun ListsBlock(st: PublicStats) {
 
 @Composable
 private fun FavoritesBlock(list: List<FavItem>, onClick: ((FavItem) -> Unit)?) {
-    Text("Любимое", color = C.Text, fontSize = 24.sp, fontWeight = FontWeight.Black)
-    Text("${list.size} из ${Library.MAX_FAVORITES}", color = C.TextDim, fontSize = 13.sp)
-    Spacer(Modifier.height(10.dp))
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Text("Любимое", color = C.Text, fontSize = 15.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+        Text("${list.size}/${Library.MAX_FAVORITES}", color = C.TextMuted, fontSize = 12.sp)
+    }
+    Spacer(Modifier.height(8.dp))
     if (list.isEmpty()) {
         Text(
             "Пока пусто. Нажми ♥ на странице тайтла — в «Любимое» помещается 10 аниме.",
-            color = C.TextMuted, fontSize = 13.sp,
-            modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(C.Surface).padding(16.dp),
+            color = C.TextMuted, fontSize = 12.sp,
+            modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(C.Surface).padding(12.dp),
         )
         return
     }
-    LazyRow(contentPadding = PaddingValues(end = 4.dp), horizontalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.padding(end = 0.dp)) {
+    LazyRow(contentPadding = PaddingValues(end = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         itemsIndexed(list, key = { _, f -> f.id }) { i, f ->
             Box(
-                Modifier.width(136.dp).height(196.dp).clip(RoundedCornerShape(18.dp)).background(C.Surface)
-                    .border(1.dp, if (i == 0) CoinGold.copy(alpha = 0.6f) else C.Stroke, RoundedCornerShape(18.dp))
+                Modifier.width(96.dp).height(138.dp).clip(RoundedCornerShape(12.dp)).background(C.Surface)
+                    .border(1.dp, if (i == 0) CoinGold.copy(alpha = 0.6f) else C.Stroke, RoundedCornerShape(12.dp))
                     .then(if (onClick != null) Modifier.clickable { onClick(f) } else Modifier),
             ) {
                 AsyncImage(model = f.image, contentDescription = f.title, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
-                Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0f to Color(0x99000000), 0.3f to Color.Transparent, 0.55f to Color.Transparent, 1f to Color(0xE6000000))))
+                Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0.5f to Color.Transparent, 1f to Color(0xE6000000))))
                 Text(
-                    "№${i + 1}", color = if (i == 0) CoinGold else Color.White, fontSize = 24.sp, fontWeight = FontWeight.Black,
-                    modifier = Modifier.padding(10.dp),
+                    "${i + 1}", color = if (i == 0) Color(0xFF3B2600) else Color.White, fontSize = 11.sp, fontWeight = FontWeight.Black,
+                    modifier = Modifier.padding(6.dp).clip(CircleShape).background(if (i == 0) CoinGold else C.Scrim).padding(horizontal = 7.dp, vertical = 2.dp),
                 )
-                Column(Modifier.align(Alignment.BottomStart).padding(10.dp)) {
-                    Text(f.title, color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis, lineHeight = 16.sp)
+                Column(Modifier.align(Alignment.BottomStart).padding(6.dp)) {
+                    Text(f.title, color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis, lineHeight = 13.sp)
                     f.score?.let {
                         Row(verticalAlignment = Alignment.CenterVertically) {
-                            Icon(Icons.Filled.Star, null, tint = CoinGold, modifier = Modifier.size(13.dp))
-                            Spacer(Modifier.width(3.dp))
-                            Text(formatScore(it), color = CoinGold, fontSize = 12.sp, fontWeight = FontWeight.Bold, fontFamily = FontFamily.Monospace)
+                            Icon(Icons.Filled.Star, null, tint = CoinGold, modifier = Modifier.size(11.dp))
+                            Spacer(Modifier.width(2.dp))
+                            Text(formatScore(it), color = CoinGold, fontSize = 10.sp, fontWeight = FontWeight.Bold)
                         }
                     }
                 }
@@ -652,7 +643,7 @@ private fun FavoritesBlock(list: List<FavItem>, onClick: ((FavItem) -> Unit)?) {
 @Composable
 private fun IdLine(id: Long, username: String?) {
     val context = LocalContext.current
-    Spacer(Modifier.height(20.dp))
+    Spacer(Modifier.height(12.dp))
     Text(
         "ID $id · нажми, чтобы скопировать",
         color = C.TextMuted, fontSize = 12.sp, textAlign = TextAlign.Center,
@@ -676,18 +667,18 @@ private fun ContinueCard(library: Library, progress: WatchProgress, onContinue: 
     } ?: return
     val (anime, n, fraction) = item
     Box(
-        Modifier.padding(bottom = 10.dp).fillMaxWidth().height(84.dp).clip(RoundedCornerShape(18.dp))
+        Modifier.padding(bottom = 8.dp).fillMaxWidth().height(62.dp).clip(RoundedCornerShape(14.dp))
             .background(Brush.horizontalGradient(listOf(Color(0xFF7C3AED), C.Accent)))
             .clickable { onContinue(anime, n) },
     ) {
         Row(Modifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically) {
-            AnimePoster(anime, Modifier.width(66.dp).fillMaxHeight(), corner = 0.dp)
-            Column(Modifier.weight(1f).padding(horizontal = 14.dp)) {
-                Text("Вернуться к: ${anime.title}", color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                Text("Серия $n", color = Color(0xCCFFFFFF), fontSize = 12.sp)
+            AnimePoster(anime, Modifier.width(46.dp).fillMaxHeight(), corner = 0.dp)
+            Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
+                Text(anime.title, color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text("Продолжить · серия $n", color = Color(0xCCFFFFFF), fontSize = 12.sp)
             }
-            Box(Modifier.padding(end = 14.dp).size(46.dp).clip(CircleShape).background(Color(0x33FFFFFF)), contentAlignment = Alignment.Center) {
-                Icon(Icons.Filled.PlayArrow, "Смотреть", tint = Color.White, modifier = Modifier.size(28.dp))
+            Box(Modifier.padding(end = 12.dp).size(38.dp).clip(CircleShape).background(Color(0x33FFFFFF)), contentAlignment = Alignment.Center) {
+                Icon(Icons.Filled.PlayArrow, "Смотреть", tint = Color.White, modifier = Modifier.size(22.dp))
             }
         }
         if (fraction > 0.01f) {
@@ -697,22 +688,32 @@ private fun ContinueCard(library: Library, progress: WatchProgress, onContinue: 
 }
 
 @Composable
-private fun QuickTile(icon: ImageVector, title: String, value: String, modifier: Modifier, tint: Color = C.Text, badge: Int = 0, onClick: () -> Unit) {
-    Row(
-        modifier.clip(RoundedCornerShape(16.dp)).background(C.Surface).border(1.dp, C.Stroke, RoundedCornerShape(16.dp))
-            .clickable(onClick = onClick).padding(horizontal = 12.dp, vertical = 12.dp),
-        verticalAlignment = Alignment.CenterVertically,
+private fun QuickAction(icon: ImageVector, title: String, value: String, modifier: Modifier, tint: Color = C.Text, badge: Int = 0, onClick: () -> Unit) {
+    Column(
+        modifier.clip(RoundedCornerShape(14.dp)).background(C.Surface).clickable(onClick = onClick).padding(vertical = 10.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Box {
             Icon(icon, null, tint = tint, modifier = Modifier.size(22.dp))
             if (badge > 0) Box(Modifier.align(Alignment.TopEnd).size(8.dp).clip(CircleShape).background(C.Accent))
         }
-        Spacer(Modifier.width(10.dp))
-        Column(Modifier.weight(1f)) {
-            Text(title, color = C.TextDim, fontSize = 12.sp, maxLines = 1)
-            Text(value, color = C.Text, fontSize = 15.sp, fontWeight = FontWeight.Bold, maxLines = 1)
-        }
-        Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null, tint = C.TextMuted, modifier = Modifier.size(18.dp))
+        Spacer(Modifier.height(4.dp))
+        Text(title, color = C.Text, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+        Text(value, color = C.TextMuted, fontSize = 10.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+    }
+}
+
+@Composable
+private fun SmallPill(icon: ImageVector, text: String, modifier: Modifier, onClick: () -> Unit) {
+    Row(
+        modifier.clip(RoundedCornerShape(12.dp)).border(1.dp, C.Stroke, RoundedCornerShape(12.dp)).clickable(onClick = onClick)
+            .padding(horizontal = 12.dp, vertical = 9.dp),
+        horizontalArrangement = Arrangement.Center,
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(icon, null, tint = C.TextDim, modifier = Modifier.size(16.dp))
+        Spacer(Modifier.width(6.dp))
+        Text(text, color = C.TextDim, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
 }
 

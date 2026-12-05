@@ -39,6 +39,8 @@ data class PublicProfile(
     val since: Long? = null,
     /** Заявку в друзья отправил я. */
     val iRequested: Boolean = false,
+    /** Активен премиум (SQL 5.5). */
+    val premium: Boolean = false,
 ) {
     val displayName: String get() = nickname ?: username ?: "Без ника"
 }
@@ -141,14 +143,20 @@ object Social {
     suspend fun search(query: String): List<PublicProfile> {
         val q = query.trim()
         if (q.isEmpty()) return emptyList()
-        val res = Account.rest("POST", "/rest/v1/rpc/search_profiles", JSONObject().put("q", q))
+        val res = Account.restAny("POST", "/rest/v1/rpc/search_profiles", JSONObject().put("q", q))
         val me = Account.user?.id
         return parse(res as? JSONArray).filter { it.userId != me }
     }
 
     suspend fun profile(userId: String): PublicProfile? {
-        val res = Account.rest("POST", "/rest/v1/rpc/profile_by_id", JSONObject().put("uid", userId))
+        val res = Account.restAny("POST", "/rest/v1/rpc/profile_by_id", JSONObject().put("uid", userId))
         return parse(res as? JSONArray).firstOrNull()
+    }
+
+    /** Профиль по публичному ID (ссылка animedroch://u/ID); работает и без входа. */
+    suspend fun profileByPublicId(id: Long): PublicProfile? {
+        val res = Account.restAny("POST", "/rest/v1/rpc/search_profiles", JSONObject().put("q", "#$id"))
+        return parse(res as? JSONArray).firstOrNull { it.publicId == id }
     }
 
     suspend fun refreshFriends() {
@@ -228,6 +236,7 @@ object Social {
                 joined = CloudSync.parseIso(str("joined")),
                 since = CloudSync.parseIso(str("since")),
                 iRequested = o.optBoolean("i_requested"),
+                premium = o.optBoolean("premium"),
             )
         }
     }
