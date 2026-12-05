@@ -1,0 +1,9 @@
+<resources>
+    <string name="app_name">Kodik Client</string>
+    <string name="search_hint">Название аниме</string>
+    <string name="search">Найти</string>
+    <string name="empty_results">Ничего не найдено</string>
+    <string name="no_token">Укажите KODIK_TOKEN в android/local.properties и пересоберите приложение</string>
+    <string name="season_episode">Сезон %1$d · Серия %2$d</string>
+    <string name="movie">Фильм</string>
+</resources>

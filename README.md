@@ -68,3 +68,14 @@ python make_video.py --help                     # все параметры
 
 Аудио и видео git игнорирует везде, кроме исключений: своя озвучка в `voice/` (`mp3`, `wav`, `m4a`, `ogg`, `flac`)
 и фоновые видео в `assets/` (`mp4`, `mov`, `webm`) коммитятся и используются в Actions.
+
+## Android-клиент (`android/`)
+
+Учебный клиент на Kotlin: поиск по `https://kodikapi.com/search` (Retrofit + Gson + Coroutines),
+группировка результатов по студии озвучки, список серий, воспроизведение в `WebView`
+(JavaScript, DOM storage, полноэкранное видео через `WebChromeClient.onShowCustomView`).
+
+1. Откройте папку `android/` в Android Studio.
+2. Создайте `android/local.properties` (в git не попадает) и впишите свой токен: `KODIK_TOKEN=...`.
+3. Запустите конфигурацию `app`. Экран `AnimeActivity` можно открыть и сразу с поиском:
+   `startActivity(AnimeActivity.newIntent(context, "Название"))`.
