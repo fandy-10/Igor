@@ -53,21 +53,21 @@ def s_face(L: Layers, c):
     scream = p.get("scream", False)
     # фон: красные удары пульса за головой
     beat = beat_env(c.T, p.get("bpm", 96))
-    if p.get("red", 0) > 0:
-        r = 520 + 60 * beat
-        for k in range(6):
-            a = int((40 - k * 6) * p["red"] * (0.5 + 0.5 * beat))
-            L.g.ellipse((sx - r - k * 40, sy - 560 - r * 0.8 - k * 30, sx + r + k * 40, sy - 560 + r * 0.8 + k * 30),
-                        fill=th.neon + (max(0, a),))
+    if p.get("red", 0) > 0:   # кольца пульса ЗА головой (на base, чтобы не заливать лицо свечением)
+        for k in range(5):
+            r = 470 + k * 70 + 50 * beat
+            a = int((70 - k * 12) * p["red"] * (0.4 + 0.6 * beat))
+            L.d.ellipse((sx - r, sy - 420 - r * 0.95, sx + r, sy - 420 + r * 0.95), outline=th.neon + (max(0, a),),
+                        width=10)
     if scream:   # ударные линии от головы
         k = clamp(1 - c.t / max(0.1, c.dur))
-        for i in range(28):
-            a = i / 28 * 2 * math.pi + hash01(i, 3) * 0.2
+        for i in range(22):
+            a = math.pi * (1.05 + 0.9 * i / 21) + hash01(i, 3) * 0.1    # только вверх и в стороны от головы
             r0 = 560 + 80 * hash01(i, int(c.T * 12))
             r1 = r0 + 300 + 200 * hash01(i, 7)
             cy = sy - 380
             L.line([(sx + math.cos(a) * r0, cy + math.sin(a) * r0 * 1.2), (sx + math.cos(a) * r1, cy + math.sin(a) * r1 * 1.2)],
-                   WHITE, 3, alpha=int(150 * k), glow=th.neon, gw=12, ga=int(200 * k))
+                   WHITE, 3, alpha=int(150 * k), glow=th.neon, gw=10, ga=int(110 * k))
     face.draw_face(L, th, sx, sy, 1.0, c.T, e, shoulders=True, seed=p.get("seed", 1), veins=0.6 + 0.4 * e.flush)
     dust(L, c, 24, (0, 300, W, 1600), seed=2, k=0.6)
     if not scream:
@@ -102,13 +102,13 @@ def s_burn(L: Layers, c):
     """«Просто изжога»: человек трёт грудь; рентген — огонёк в пищеводе, а под ним сердце."""
     background(L, c, room=True)
     e = face_expr(c, "discomfort")
-    torso, _ = _body(L, c, e, hand=ease_out(ramp(c.t, 0.2, 0.9)))
+    torso, _ = _body(L, c, e)
     hx, hy = torso.anchor("heart", W / 2, 1420)
     xr = ramp(c.t, 0.5, 1.2)
     # пищевод и «огонёк» изжоги
     ox = W / 2 - 6
-    L.line([(ox, 1040), (ox + 4, 1300), (ox - 10, 1520)], (255, 190, 120), 16, alpha=int(70 * xr), glow=(255, 140, 60),
-           gw=40, ga=int(120 * xr))
+    L.line([(ox, 1040), (ox + 4, 1300), (ox - 10, 1520)], (255, 190, 120), 8, alpha=int(60 * xr), glow=(255, 140, 60),
+           gw=24, ga=int(90 * xr))
     for i in range(9):
         y = 1450 - i * 22 - (c.T * 140 + i * 37) % 60
         f = 0.5 + 0.5 * math.sin(c.T * 13 + i * 2)
