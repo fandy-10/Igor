@@ -1,6 +1,7 @@
 package com.animedroch.app.data
 
 import android.content.Context
+import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateMapOf
 import org.json.JSONArray
 import org.json.JSONObject
@@ -22,6 +23,14 @@ data class LibraryEntry(
     val favoritedAt: Long = 0L,
 )
 
+/** Пользовательская подборка аниме (например «Любимые сёнены»). Хранится в аккаунте вместе со списками. */
+data class AnimeCollection(
+    val id: String,
+    val name: String,
+    val items: List<Anime>,
+    val updatedAt: Long,
+)
+
 /** Списки пользователя (смотрю, в планах, просмотрено…) и «любимое» (до 10 тайтлов). Хранится в SharedPreferences. */
 class Library(context: Context) {
     companion object {
@@ -31,8 +40,14 @@ class Library(context: Context) {
     private val prefs = context.getSharedPreferences("library", Context.MODE_PRIVATE)
     val entries = mutableStateMapOf<Int, LibraryEntry>()
 
+    /** Подборки пользователя. */
+    val collections = mutableStateListOf<AnimeCollection>()
+
     /** Удалённые из списков тайтлы: ID -> время удаления (чтобы синхронизация не вернула их обратно). */
     private val removed = HashMap<Int, Long>()
+
+    /** Удалённые подборки: id -> время удаления. */
+    private val colRemoved = HashMap<String, Long>()
 
     /** Вызывается после каждого изменения (синхронизация с аккаунтом). */
     var onChange: (() -> Unit)? = null
@@ -53,7 +68,47 @@ class Library(context: Context) {
                 }
             }
         }
+        prefs.getString("collections", null)?.let { raw -> runCatching { loadCollections(JSONArray(raw)) } }
+        prefs.getString("colRemoved", null)?.let { raw ->
+            runCatching {
+                val o = JSONObject(raw)
+                o.keys().forEach { k -> colRemoved[k] = o.optLong(k) }
+            }
+        }
         migrateOldFavorites(context)
+    }
+
+    // ---------- Подборки ----------
+
+    fun createCollection(name: String): AnimeCollection {
+        val c = AnimeCollection("c${System.currentTimeMillis()}_${(0..9999).random()}", name.trim().ifBlank { "Подборка" }, emptyList(), System.currentTimeMillis())
+        collections.add(0, c)
+        save(); onChange?.invoke()
+        return c
+    }
+
+    fun renameCollection(id: String, name: String) = updateCollection(id) { it.copy(name = name.trim().ifBlank { it.name }) }
+
+    fun deleteCollection(id: String) {
+        collections.removeAll { it.id == id }
+        colRemoved[id] = System.currentTimeMillis()
+        save(); onChange?.invoke()
+    }
+
+    fun inCollection(id: String, animeId: Int): Boolean = collections.firstOrNull { it.id == id }?.items?.any { it.id == animeId } == true
+
+    fun toggleInCollection(id: String, anime: Anime) = updateCollection(id) { c ->
+        val items = if (c.items.any { it.id == anime.id }) c.items.filter { it.id != anime.id } else c.items + anime
+        c.copy(items = items)
+    }
+
+    fun collection(id: String): AnimeCollection? = collections.firstOrNull { it.id == id }
+
+    private fun updateCollection(id: String, block: (AnimeCollection) -> AnimeCollection) {
+        val i = collections.indexOfFirst { it.id == id }
+        if (i < 0) return
+        collections[i] = block(collections[i]).copy(updatedAt = System.currentTimeMillis())
+        save(); onChange?.invoke()
     }
 
     fun entry(id: Int): LibraryEntry? = entries[id]
@@ -100,6 +155,8 @@ class Library(context: Context) {
     fun clearAll() {
         entries.clear()
         removed.clear()
+        collections.clear()
+        colRemoved.clear()
         save()
     }
 
@@ -108,21 +165,50 @@ class Library(context: Context) {
         entries.values.forEach { arr.put(toJson(it)) }
         val rm = JSONObject()
         removed.forEach { (id, t) -> rm.put(id.toString(), t) }
-        prefs.edit().putString("entries", arr.toString()).putString("removed", rm.toString()).apply()
+        val cr = JSONObject()
+        colRemoved.forEach { (id, t) -> cr.put(id, t) }
+        prefs.edit()
+            .putString("entries", arr.toString())
+            .putString("removed", rm.toString())
+            .putString("collections", collectionsJson().toString())
+            .putString("colRemoved", cr.toString())
+            .apply()
+    }
+
+    private fun collectionsJson(): JSONArray {
+        val arr = JSONArray()
+        collections.forEach { c ->
+            val items = JSONArray()
+            c.items.forEach { items.put(animeJson(it)) }
+            arr.put(JSONObject().put("id", c.id).put("name", c.name).put("updatedAt", c.updatedAt).put("items", items))
+        }
+        return arr
+    }
+
+    private fun loadCollections(arr: JSONArray) {
+        collections.clear()
+        for (i in 0 until arr.length()) {
+            val o = arr.optJSONObject(i) ?: continue
+            val items = o.optJSONArray("items")
+            val list = if (items == null) emptyList() else (0 until items.length()).mapNotNull { j -> items.optJSONObject(j)?.let(::animeOf) }
+            collections.add(AnimeCollection(o.optString("id"), o.optString("name"), list, o.optLong("updatedAt")))
+        }
     }
 
     // ---------- Синхронизация ----------
 
-    /** Снимок для сервера: {"entries": [...], "removed": {"id": time}}. */
+    /** Снимок для сервера: {"entries": [...], "removed": {...}, "collections": [...], "colRemoved": {...}}. */
     fun exportJson(): JSONObject {
         val arr = JSONArray()
         entries.values.forEach { arr.put(toJson(it)) }
         val rm = JSONObject()
         removed.forEach { (id, t) -> rm.put(id.toString(), t) }
-        return JSONObject().put("entries", arr).put("removed", rm)
+        val cr = JSONObject()
+        colRemoved.forEach { (id, t) -> cr.put(id, t) }
+        return JSONObject().put("entries", arr).put("removed", rm).put("collections", collectionsJson()).put("colRemoved", cr)
     }
 
-    /** Слияние с данными сервера: по каждому тайтлу побеждает более позднее изменение. */
+    /** Слияние с данными сервера: по каждому тайтлу и подборке побеждает более позднее изменение. */
     fun mergeJson(o: JSONObject?) {
         if (o == null) return
         o.optJSONObject("removed")?.let { rm ->
@@ -144,7 +230,61 @@ class Library(context: Context) {
             if (e != null && e.updatedAt <= t) entries.remove(id)
         }
         removed.keys.retainAll { id -> entries[id] == null }
+        mergeCollections(o)
         save()
+    }
+
+    private fun mergeCollections(o: JSONObject) {
+        o.optJSONObject("colRemoved")?.let { cr ->
+            cr.keys().forEach { k -> if (cr.optLong(k) > (colRemoved[k] ?: 0L)) colRemoved[k] = cr.optLong(k) }
+        }
+        o.optJSONArray("collections")?.let { arr ->
+            for (i in 0 until arr.length()) {
+                val co = arr.optJSONObject(i) ?: continue
+                val id = co.optString("id").ifBlank { continue }
+                val updated = co.optLong("updatedAt")
+                val items = co.optJSONArray("items")
+                val list = if (items == null) emptyList() else (0 until items.length()).mapNotNull { j -> items.optJSONObject(j)?.let(::animeOf) }
+                val merged = AnimeCollection(id, co.optString("name"), list, updated)
+                val idx = collections.indexOfFirst { it.id == id }
+                if (idx < 0) collections.add(merged) else if (updated > collections[idx].updatedAt) collections[idx] = merged
+            }
+        }
+        colRemoved.forEach { (id, t) ->
+            val idx = collections.indexOfFirst { it.id == id }
+            if (idx >= 0 && collections[idx].updatedAt <= t) collections.removeAt(idx)
+        }
+        colRemoved.keys.retainAll { id -> collections.none { it.id == id } }
+    }
+
+    private fun animeJson(a: Anime) = JSONObject().apply {
+        put("id", a.id)
+        put("title", a.title)
+        put("alt", a.altTitle ?: "")
+        put("image", a.imageUrl ?: "")
+        put("score", a.score ?: 0.0)
+        put("type", a.type ?: "")
+        put("year", a.year ?: 0)
+        put("episodes", a.episodes ?: 0)
+        put("genres", JSONArray(a.genres))
+    }
+
+    private fun animeOf(o: JSONObject): Anime {
+        val id = o.getInt("id")
+        val g = o.optJSONArray("genres")
+        return Catalog.get(id) ?: Anime(
+            id = id,
+            title = o.optString("title"),
+            altTitle = o.optString("alt").ifBlank { null },
+            imageUrl = o.optString("image").ifBlank { null },
+            score = o.optDouble("score", 0.0).takeIf { it > 0 },
+            episodes = o.optInt("episodes").takeIf { it > 0 },
+            type = o.optString("type").ifBlank { null },
+            year = o.optInt("year").takeIf { it > 0 },
+            status = null,
+            synopsis = null,
+            genres = if (g == null) emptyList() else (0 until g.length()).map { g.optString(it) },
+        )
     }
 
     private fun migrateOldFavorites(context: Context) {
