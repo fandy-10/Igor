@@ -113,7 +113,11 @@ import androidx.media3.common.MimeTypes
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
+import androidx.media3.datasource.DefaultDataSource
+import androidx.media3.datasource.DefaultHttpDataSource
 import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
+import androidx.media3.exoplayer.upstream.DefaultLoadErrorHandlingPolicy
 import androidx.media3.ui.AspectRatioFrameLayout
 import androidx.media3.ui.PlayerView
 import com.animedroch.app.data.Game
@@ -193,7 +197,17 @@ fun AnimedrochVideoPlayer(
     var failed by remember(url) { mutableStateOf(false) }
 
     val player = remember(url) {
+        // Свой HTTP-источник: User-Agent, редиректы http <-> https (видео AnimeVost отдаётся по http
+        // и перенаправляется на зеркала), длинные таймауты и больше повторов при сбое сегмента.
+        val http = DefaultHttpDataSource.Factory()
+            .setUserAgent(com.animedroch.app.data.Http.USER_AGENT)
+            .setAllowCrossProtocolRedirects(true)
+            .setConnectTimeoutMs(20_000)
+            .setReadTimeoutMs(30_000)
+        val media = DefaultMediaSourceFactory(DefaultDataSource.Factory(context, http))
+            .setLoadErrorHandlingPolicy(DefaultLoadErrorHandlingPolicy(6))
         ExoPlayer.Builder(context)
+            .setMediaSourceFactory(media)
             .setAudioAttributes(AudioAttributes.DEFAULT, true)
             .setHandleAudioBecomingNoisy(true)
             .build().apply {
@@ -801,6 +815,16 @@ fun AnimedrochVideoPlayer(
                         Box(Modifier.fillMaxHeight().fillMaxWidth(lvl).background(C.Accent))
                     }
                 }
+            }
+        }
+
+        // Тонкая полоска прогресса, пока панель скрыта.
+        if (!controls && !locked && duration > 0 && !PipController.inPip) {
+            Box(Modifier.align(Alignment.BottomStart).fillMaxWidth().height(2.dp).background(Color(0x33FFFFFF))) {
+                Box(
+                    Modifier.fillMaxHeight().fillMaxWidth((position.toFloat() / duration).coerceIn(0f, 1f))
+                        .background(Brush.horizontalGradient(listOf(C.Accent, Color(0xFFB45CF0)))),
+                )
             }
         }
 

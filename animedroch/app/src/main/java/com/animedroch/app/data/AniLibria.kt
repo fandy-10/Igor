@@ -46,8 +46,9 @@ object AniLibria {
     fun get(malId: Int): EpisodeSource? = sources[malId]
 
     /** Ищет релиз и обновляет список серий. Безопасно вызывать повторно. */
-    suspend fun load(anime: Anime) {
+    suspend fun load(anime: Anime, force: Boolean = false) {
         val malId = anime.id
+        if (force) missing.remove(malId)
         if (malId <= 0 || malId in missing || loading[malId] == true) return
         loading[malId] = true
         try {

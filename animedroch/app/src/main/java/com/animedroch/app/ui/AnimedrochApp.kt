@@ -125,8 +125,7 @@ private fun MainContent(library: Library, settings: Settings, progress: WatchPro
     val activity = remember { context.findActivity() }
 
     var catalogSection by rememberSaveable { mutableStateOf<String?>(null) }
-    var catalogGenre by rememberSaveable { mutableStateOf<String?>(null) }
-    var catalogSort by rememberSaveable { mutableStateOf(CatalogSort.Score) }
+    val catalogFeed = remember { CatalogFeed(scope) }
     var listFilter by rememberSaveable { mutableStateOf("all") }
 
     val homeTab = settings.tabOrder.firstOrNull() ?: AppTab.Home
@@ -179,22 +178,19 @@ private fun MainContent(library: Library, settings: Settings, progress: WatchPro
                     listState = homeList,
                     onOpen = open,
                     onAddToList = addToList,
-                    onGenre = { g -> catalogGenre = g; catalogSection = null; tab = AppTab.Catalog },
-                    onSection = { s -> catalogSection = s; catalogGenre = null; tab = AppTab.Catalog },
+                    onGenre = { g -> catalogFeed.setGenreName(g); catalogSection = null; tab = AppTab.Catalog },
+                    onSection = { s -> catalogSection = s; tab = AppTab.Catalog },
                     onSearch = { searchOpen = true },
                     onNotifications = { notificationsOpen = true },
                     progress = progress,
                     onPlay = { a, e -> play(PlayRequest(a, e)) },
                 )
                 AppTab.Catalog -> CatalogScreen(
+                    feed = catalogFeed,
                     search = catalogSearch,
                     section = catalogSection,
-                    genre = catalogGenre,
-                    sort = catalogSort,
                     library = library,
                     onSection = { catalogSection = it },
-                    onGenre = { catalogGenre = it },
-                    onSort = { catalogSort = it },
                     onOpen = open,
                 )
                 AppTab.Lists -> ListsScreen(

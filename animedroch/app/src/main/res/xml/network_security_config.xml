@@ -1,8 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Видео AnimeVost отдаётся по HTTP (video.animetop.info, media.animetop.info). Остальной трафик — только HTTPS. -->
+<!--
+  Видео AnimeVost отдаётся по HTTP (video.animetop.info) и перенаправляется на зеркала с другими доменами,
+  поэтому HTTP разрешён для видеопотоков. Все API приложения вызываются по HTTPS.
+-->
 <network-security-config>
-    <base-config cleartextTrafficPermitted="false" />
-    <domain-config cleartextTrafficPermitted="true">
-        <domain includeSubdomains="true">animetop.info</domain>
-    </domain-config>
+    <base-config cleartextTrafficPermitted="true" />
 </network-security-config>

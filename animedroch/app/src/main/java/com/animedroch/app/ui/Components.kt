@@ -35,6 +35,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -61,6 +62,7 @@ import com.animedroch.app.R
 import com.animedroch.app.data.Anime
 import com.animedroch.app.data.ListStatus
 import com.animedroch.app.data.PosterResolver
+import com.animedroch.app.data.Http
 import java.util.Locale
 
 // ---------- Логотип ----------
@@ -97,36 +99,51 @@ fun AppLogo(modifier: Modifier = Modifier, emblem: Dp = 38.dp, textSize: TextUni
 // ---------- Постеры ----------
 
 @Composable
-fun Poster(url: String?, title: String, modifier: Modifier = Modifier, corner: Dp = 14.dp) {
+fun Poster(url: String?, title: String, modifier: Modifier = Modifier, corner: Dp = 14.dp, onError: ((String) -> Unit)? = null) {
     val context = LocalContext.current
     Box(
         modifier = modifier
             .clip(RoundedCornerShape(corner))
-            .background(C.SurfaceHigh),
+            .background(Brush.linearGradient(listOf(C.SurfaceHigh, C.Surface))),
         contentAlignment = Alignment.Center,
     ) {
         Text(title.take(1).uppercase(), color = C.TextMuted, fontSize = 36.sp, fontWeight = FontWeight.Bold)
         if (url != null) {
             AsyncImage(
-                model = ImageRequest.Builder(context).data(url).crossfade(true).build(),
+                model = remember(url) {
+                    ImageRequest.Builder(context).data(url).crossfade(true)
+                        .apply { if (url.startsWith("http")) addHeader("User-Agent", Http.USER_AGENT) }
+                        .build()
+                },
                 contentDescription = title,
                 contentScale = ContentScale.Crop,
                 modifier = Modifier.fillMaxSize(),
+                onError = { onError?.invoke(url) },
             )
         }
     }
 }
 
-/** Постер тайтла; для каталога без картинки в APK подгружает ссылку из сети. */
+/**
+ * Постер тайтла. Нет ссылки или картинка не загрузилась — подбирает обложку из других источников
+ * (MyAnimeList, GraphQL Shikimori), поэтому вместо буквы-заглушки почти всегда будет картинка.
+ */
 @Composable
 fun AnimePoster(anime: Anime, modifier: Modifier = Modifier, corner: Dp = 14.dp) {
     var url by remember(anime.id, anime.imageUrl) {
-        mutableStateOf(anime.imageUrl ?: (if (anime.local) PosterResolver.cached(anime.id) else null))
+        mutableStateOf(anime.imageUrl?.takeUnless { PosterResolver.isBroken(it) } ?: PosterResolver.cached(anime.id))
     }
-    if (url == null && anime.local) {
-        LaunchedEffect(anime.id) { url = PosterResolver.resolve(anime.id) }
+    var attempt by remember(anime.id, anime.imageUrl) { mutableIntStateOf(if (url == null) 1 else 0) }
+    if (attempt in 1..2) {
+        LaunchedEffect(anime.id, attempt) {
+            val found = PosterResolver.resolve(anime.id)
+            if (found != null && found != url) url = found else attempt = 3
+        }
     }
-    Poster(url, anime.title, modifier, corner)
+    Poster(url, anime.title, modifier, corner, onError = { failed ->
+        PosterResolver.markBroken(anime.id, failed)
+        if (attempt < 2) attempt++ else attempt = 3
+    })
 }
 
 fun formatScore(score: Double?): String =

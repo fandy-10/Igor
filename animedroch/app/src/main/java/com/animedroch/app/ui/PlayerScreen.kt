@@ -54,13 +54,16 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
@@ -89,6 +92,7 @@ import com.animedroch.app.data.Library
 import com.animedroch.app.data.ListStatus
 import com.animedroch.app.data.WatchProgress
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import org.json.JSONObject
 
 /** Что открыть в плеере: серию тайтла или трейлер (trailerId). */
@@ -154,11 +158,45 @@ fun PlayerScreen(
     val ep = current
     val trailer = request.trailerId
 
+    // Восстановление после ошибки загрузки: свежие ссылки озвучки, потом другое качество.
+    val scope = rememberCoroutineScope()
+    var recoveries by remember { mutableIntStateOf(0) }
+    val triedQualities = remember { mutableSetOf<Int>() }
+
     fun select(e: Episode) {
+        if (e.number != current?.number || e.streams.keys != loaded?.streams?.keys) {
+            recoveries = 0
+            triedQualities.clear()
+        }
         current = e
         loaded = e
         error = null
     }
+
+    fun recover(code: Int) {
+        val e = loaded
+        if (e == null || e.streams.isEmpty() || recoveries >= 3) {
+            error = code
+            return
+        }
+        recoveries++
+        scope.launch {
+            Episodes.refreshDubs(anime)
+            val fresh = Episodes.get(anime.id)?.episodes?.firstOrNull { it.number == e.number }
+            if (fresh != null && fresh.streams != e.streams) {
+                current = fresh
+                loaded = fresh
+                error = null
+                return@launch
+            }
+            val now = StreamQuality.effective(e.streams, quality)
+            now?.let { triedQualities += it }
+            val other = StreamQuality.ALL.firstOrNull { it in e.streams && it !in triedQualities }
+            if (other != null) quality = other else error = code
+        }
+    }
+    // Ссылки из кэша могли устареть — обновляем озвучки при открытии плеера.
+    LaunchedEffect(Unit) { if (request.trailerId == null) Episodes.refreshDubs(anime) }
 
     fun onProgress(pos: Int, dur: Int, playlistIndex: Int) {
         var e = current ?: return
@@ -181,18 +219,6 @@ fun PlayerScreen(
     fun prev() {
         val e = current ?: return
         episodes.lastOrNull { it.number < e.number }?.let(::select)
-    }
-
-    fun openExternal() {
-        val url = when {
-            trailer != null -> "https://www.youtube.com/watch?v=$trailer"
-            ep?.youtubeId != null -> "https://www.youtube.com/watch?v=${ep.youtubeId}"
-            ep?.playlistId != null -> "https://www.youtube.com/playlist?list=${ep.playlistId}"
-            ep?.streams?.isNotEmpty() == true -> StreamQuality.pick(ep.streams, quality)
-            ep?.url != null -> ep.url
-            else -> null
-        } ?: return
-        runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url))) }
     }
 
     val pip = PipController.inPip
@@ -235,7 +261,8 @@ fun PlayerScreen(
                         onVoice = { name ->
                             Episodes.select(anime.id, name)
                             Episodes.get(anime.id)?.let { src ->
-                                (src.episodes.firstOrNull { it.number == current?.number } ?: src.episodes.firstOrNull())?.let(::select)
+                                val n = current?.number ?: 1
+                                (src.episodes.firstOrNull { it.number == n } ?: src.episodes.minByOrNull { kotlin.math.abs(it.number - n) })?.let(::select)
                             }
                         },
                         onWatchTime = { sec -> Game.addWatchTime(sec) },
@@ -243,7 +270,7 @@ fun PlayerScreen(
                         onPrev = { prev() },
                         onNext = { next() },
                         onProgress = { p, d -> onProgress(p, d, -1) },
-                        onError = { error = it },
+                        onError = { recover(it) },
                         onFullscreen = { fullscreen = it },
                         onBack = { if (fullscreen) fullscreen = false else onClose() },
                     )
@@ -297,44 +324,61 @@ fun PlayerScreen(
                 }
 
                 Spacer(Modifier.height(14.dp))
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    if (trailer == null && episodes.size > 1) {
-                        IconCircleButton(Icons.Filled.SkipPrevious, "Предыдущая", { prev() }, size = 48.dp)
-                        IconCircleButton(Icons.Filled.SkipNext, "Следующая", { next() }, size = 48.dp)
+                Row(
+                    Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(C.Surface).padding(6.dp),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    val hasMany = trailer == null && episodes.size > 1
+                    if (hasMany) IconCircleButton(Icons.Filled.SkipPrevious, "Предыдущая", { prev() }, size = 44.dp, background = C.SurfaceHigh)
+                    Row(
+                        Modifier.weight(1f).height(44.dp).clip(RoundedCornerShape(14.dp))
+                            .background(Brush.horizontalGradient(listOf(C.Accent, Color(0xFFB45CF0))))
+                            .clickable { fullscreen = true },
+                        horizontalArrangement = Arrangement.Center,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Icon(Icons.Filled.Fullscreen, null, tint = Color.White, modifier = Modifier.size(20.dp))
+                        Spacer(Modifier.width(8.dp))
+                        Text("Во весь экран", color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.Bold)
                     }
-                    SecondaryButton("Во весь экран", Icons.Filled.Fullscreen, onClick = { fullscreen = true }, modifier = Modifier.weight(1f))
-                }
-                if (trailer == null) {
-                    DubSwitcher(anime.id, Modifier.padding(top = 12.dp)) { src ->
-                        // Та же серия в другой озвучке, иначе первая доступная.
-                        (src.episodes.firstOrNull { it.number == current?.number } ?: src.episodes.firstOrNull())?.let(::select)
-                    }
+                    if (hasMany) IconCircleButton(Icons.Filled.SkipNext, "Следующая", { next() }, size = 44.dp, background = C.SurfaceHigh)
                 }
                 val qualities = StreamQuality.ALL.filter { ep?.streams?.containsKey(it) == true }
-                if (trailer == null && qualities.size > 1) {
-                    Spacer(Modifier.height(12.dp))
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Text("Качество", color = C.TextMuted, fontSize = 13.sp, modifier = Modifier.padding(end = 4.dp))
-                        val active = ep?.streams?.let { StreamQuality.effective(it, quality) }
-                        qualities.forEach { q ->
-                            SelectChip("${q}p", selected = q == active) {
-                                quality = q
-                                StreamQuality.preferred = q
+                val dubs = Episodes.all(anime.id)
+                if (trailer == null && (dubs.size > 1 || qualities.size > 1)) {
+                    Spacer(Modifier.height(10.dp))
+                    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(C.Surface).padding(horizontal = 12.dp, vertical = 10.dp)) {
+                        DubSwitcher(anime.id) { src ->
+                            // Та же серия в другой озвучке, иначе ближайшая по номеру.
+                            val n = current?.number ?: 1
+                            (src.episodes.firstOrNull { it.number == n } ?: src.episodes.minByOrNull { kotlin.math.abs(it.number - n) })?.let(::select)
+                        }
+                        if (qualities.size > 1) {
+                            if (dubs.size > 1) Spacer(Modifier.height(8.dp))
+                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                Text("Качество", color = C.TextMuted, fontSize = 13.sp, modifier = Modifier.padding(end = 4.dp))
+                                val active = ep?.streams?.let { StreamQuality.effective(it, quality) }
+                                qualities.forEach { q ->
+                                    SelectChip("${q}p", selected = q == active) {
+                                        quality = q
+                                        StreamQuality.preferred = q
+                                    }
+                                }
                             }
                         }
                     }
                 }
-                Spacer(Modifier.height(8.dp))
-                val external = if (trailer != null || ep?.youtubeId != null || ep?.playlistId != null) "Открыть в YouTube" else "Открыть во внешнем плеере"
-                SecondaryButton(external, Icons.AutoMirrored.Filled.OpenInNew, onClick = { openExternal() }, modifier = Modifier.fillMaxWidth())
 
                 if (trailer == null && episodes.size > 1) {
-                    Spacer(Modifier.height(20.dp))
-                    Text("Серии", color = C.Text, fontSize = 17.sp, fontWeight = FontWeight.Bold)
-                    Spacer(Modifier.height(8.dp))
-                    episodes.forEach { e ->
-                        EpisodeRow(e, progress.get(anime.id, e.number), selected = e.number == ep?.number) { select(e) }
+                    Spacer(Modifier.height(18.dp))
+                    Row(verticalAlignment = Alignment.Bottom) {
+                        Text("Серии", color = C.Text, fontSize = 17.sp, fontWeight = FontWeight.Bold)
+                        Spacer(Modifier.width(8.dp))
+                        Text("${episodes.size}", color = C.TextMuted, fontSize = 13.sp, modifier = Modifier.padding(bottom = 2.dp))
                     }
+                    Spacer(Modifier.height(10.dp))
+                    EpisodeGrid(episodes, ep?.number, { n -> progress.get(anime.id, n) }) { select(it) }
                 }
                 Spacer(Modifier.navigationBarsPadding())
             }
@@ -344,10 +388,57 @@ fun PlayerScreen(
 
 private fun errorText(code: Int): String = when (code) {
     100 -> "Видео удалено или скрыто владельцем."
-    101, 150, 152, 153 -> "Видео недоступно в твоём регионе или владелец запретил показ в приложениях. Попробуй «Открыть в YouTube»."
-    5 -> "Ошибка плеера. Попробуй ещё раз или открой в YouTube."
-    -1 -> "Не удалось загрузить видео. Проверь интернет или выбери другое качество."
+    101, 150, 152, 153 -> "Видео недоступно в твоём регионе или владелец запретил показ в приложениях. Попробуй другую озвучку."
+    5 -> "Ошибка плеера. Попробуй ещё раз."
+    -1 -> "Не удалось загрузить видео: обновили ссылки и перебрали качество. Попробуй другую озвучку или зайди позже."
     else -> "Не удалось воспроизвести видео (код $code)."
+}
+
+/** Серии плиткой: номер, полоска прогресса, галочка у просмотренных. */
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+@Composable
+private fun EpisodeGrid(
+    episodes: List<Episode>,
+    selected: Int?,
+    progressOf: (Int) -> com.animedroch.app.data.EpisodeProgress?,
+    onClick: (Episode) -> Unit,
+) {
+    androidx.compose.foundation.layout.FlowRow(
+        Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        episodes.forEach { e ->
+            val p = progressOf(e.number)
+            val on = e.number == selected
+            Box(
+                Modifier.width(58.dp).height(46.dp).clip(RoundedCornerShape(12.dp))
+                    .background(
+                        when {
+                            on -> Brush.linearGradient(listOf(C.Accent, Color(0xFFB45CF0)))
+                            p?.watched == true -> Brush.linearGradient(listOf(C.SurfaceHigh, C.SurfaceHigh))
+                            else -> Brush.linearGradient(listOf(C.Surface, C.Surface))
+                        },
+                    )
+                    .clickable { onClick(e) },
+                contentAlignment = Alignment.Center,
+            ) {
+                if (on) {
+                    Icon(Icons.Filled.PlayArrow, "Серия ${e.number}", tint = Color.White, modifier = Modifier.size(20.dp))
+                } else {
+                    Text("${e.number}", color = if (p?.watched == true) C.TextMuted else C.Text, fontSize = 15.sp, fontWeight = FontWeight.Bold)
+                }
+                if (p?.watched == true && !on) {
+                    Icon(Icons.Filled.CheckCircle, null, tint = C.Accent, modifier = Modifier.align(Alignment.TopEnd).padding(3.dp).size(11.dp))
+                }
+                if (p != null && !p.watched && p.fraction > 0.01f) {
+                    Box(Modifier.align(Alignment.BottomStart).fillMaxWidth().height(3.dp).background(Color(0x22FFFFFF))) {
+                        Box(Modifier.fillMaxWidth(p.fraction).fillMaxHeight().background(if (on) Color.White else C.Accent))
+                    }
+                }
+            }
+        }
+    }
 }
 
 @Composable

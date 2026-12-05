@@ -4,6 +4,7 @@ import android.content.Context
 import android.content.SharedPreferences
 import androidx.compose.runtime.mutableStateMapOf
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.json.JSONArray
 import org.json.JSONObject
@@ -176,6 +177,12 @@ object Episodes {
     fun select(animeId: Int, sourceName: String) {
         selected[animeId] = sourceName
         prefs?.edit()?.putString("dub_$animeId", sourceName)?.apply()
+    }
+
+    /** Свежие списки серий озвучек: ссылки на видео в кэше могут устареть. */
+    suspend fun refreshDubs(anime: Anime) = kotlinx.coroutines.coroutineScope {
+        launch { AniLibria.load(anime, force = true) }
+        launch { Animevost.load(anime, force = true) }
     }
 
     /** Идёт ли поиск серий у сторонних источников. */

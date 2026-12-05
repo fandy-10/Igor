@@ -31,6 +31,19 @@ object JikanApi {
     suspend fun search(query: String): List<Anime> =
         list("/anime?limit=24&sfw=true&order_by=members&sort=desc&q=" + URLEncoder.encode(query.trim(), "UTF-8"))
 
+    suspend fun page(page: Int, sort: CatalogOrder, genre: Int?): List<Anime> {
+        val q = StringBuilder("/anime?page=$page&limit=25&sfw=true")
+        when (sort) {
+            CatalogOrder.Popular -> q.append("&order_by=popularity&sort=asc")
+            CatalogOrder.Top -> q.append("&order_by=score&sort=desc")
+            CatalogOrder.Ongoing -> q.append("&status=airing&order_by=popularity&sort=asc")
+            CatalogOrder.Fresh -> q.append("&status=complete&order_by=start_date&sort=desc")
+            CatalogOrder.Anons -> q.append("&status=upcoming&order_by=popularity&sort=asc")
+        }
+        if (genre != null) q.append("&genres=").append(genre)
+        return list(q.toString())
+    }
+
     suspend fun details(id: Int): Anime {
         detailsCache[id]?.let { return it }
         val json = get("/anime/$id/full")

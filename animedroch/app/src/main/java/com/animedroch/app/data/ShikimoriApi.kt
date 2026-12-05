@@ -40,9 +40,23 @@ object ShikimoriApi {
     suspend fun search(query: String): List<Anime> =
         list("/animes?limit=24&censored=true&order=popularity&search=" + URLEncoder.encode(query.trim(), "UTF-8"))
 
+    /**
+     * Страница каталога: [order] — popularity / ranked / aired_on / name, [status] — ongoing / anons / released,
+     * [genre] — ID жанра (совпадает с MyAnimeList). Нумерация страниц с 1.
+     */
+    suspend fun page(page: Int, order: String, status: String?, genre: Int?, limit: Int = 30): List<Anime> {
+        val q = StringBuilder("/animes?page=$page&limit=$limit&censored=true&kind=$KINDS&order=$order")
+        if (status != null) q.append("&status=").append(status)
+        if (genre != null) q.append("&genre=").append(genre)
+        return list(q.toString())
+    }
+
     suspend fun details(id: Int): Anime {
         detailsCache[id]?.let { return it }
-        val anime = parseAnime(JSONObject(get("/animes/$id")))
+        var anime = parseAnime(JSONObject(get("/animes/$id")))
+        if (anime.imageUrl == null) {
+            posters(listOf(id))[id]?.let { anime = anime.copy(imageUrl = it) }
+        }
         detailsCache[id] = anime
         return anime
     }
@@ -51,13 +65,49 @@ object ShikimoriApi {
         cache[path]?.let { return it }
         val arr = JSONArray(get(path))
         val seen = HashSet<Int>()
-        val result = ArrayList<Anime>()
+        var result = ArrayList<Anime>()
         for (i in 0 until arr.length()) {
             val a = parseAnime(arr.getJSONObject(i))
             if (a.id > 0 && seen.add(a.id)) result.add(a)
         }
+        // REST API отдаёт заглушку вместо постера у тайтлов, чьи обложки переехали в новое хранилище:
+        // берём их одним запросом из GraphQL.
+        val noImage = result.filter { it.imageUrl == null }.map { it.id }
+        if (noImage.isNotEmpty()) {
+            val found = posters(noImage)
+            if (found.isNotEmpty()) result = ArrayList(result.map { a -> found[a.id]?.let { a.copy(imageUrl = it) } ?: a })
+        }
         cache[path] = result
         return result
+    }
+
+    /** Постеры по ID через GraphQL Shikimori (poster.originalUrl / mainUrl). Ошибки — пустой результат. */
+    suspend fun posters(ids: List<Int>): Map<Int, String> {
+        if (ids.isEmpty()) return emptyMap()
+        val query = "{ animes(ids: \"${ids.joinToString(",")}\", limit: ${ids.size.coerceAtMost(50)}) { id poster { originalUrl mainUrl } } }"
+        return try {
+            val body = gate.withLock {
+                val wait = 250L - (System.currentTimeMillis() - lastRequestAt)
+                if (wait > 0) delay(wait)
+                lastRequestAt = System.currentTimeMillis()
+                withContext(Dispatchers.IO) { request("$API/graphql", JSONObject().put("query", query).toString()) }
+            }
+            if (body.first != 200) return emptyMap()
+            val arr = JSONObject(body.second).optJSONObject("data")?.optJSONArray("animes") ?: return emptyMap()
+            buildMap {
+                for (i in 0 until arr.length()) {
+                    val o = arr.optJSONObject(i) ?: continue
+                    val id = o.optString("id").toIntOrNull() ?: continue
+                    val p = o.optJSONObject("poster") ?: continue
+                    val url = p.optStringOrNull("originalUrl") ?: p.optStringOrNull("mainUrl") ?: continue
+                    if (!url.contains("missing_")) put(id, absolute(url))
+                }
+            }
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            emptyMap()
+        }
     }
 
     // ---------- Сеть ----------
@@ -81,12 +131,18 @@ object ShikimoriApi {
         }
     }
 
-    private fun request(url: String): Pair<Int, String> {
+    private fun request(url: String, jsonBody: String? = null): Pair<Int, String> {
         val conn = URL(url).openConnection() as HttpURLConnection
         conn.connectTimeout = 15_000
         conn.readTimeout = 20_000
         conn.setRequestProperty("Accept", "application/json")
         conn.setRequestProperty("User-Agent", USER_AGENT)
+        if (jsonBody != null) {
+            conn.requestMethod = "POST"
+            conn.doOutput = true
+            conn.setRequestProperty("Content-Type", "application/json")
+            conn.outputStream.use { it.write(jsonBody.toByteArray(Charsets.UTF_8)) }
+        }
         return try {
             val code = conn.responseCode
             val stream = if (code in 200..299) conn.inputStream else conn.errorStream
@@ -206,6 +262,11 @@ object OnlineCatalog {
     suspend fun popular(): List<Anime> = withFallback({ ShikimoriApi.popular() }) { JikanApi.popular() }
     suspend fun search(query: String): List<Anime> = withFallback({ ShikimoriApi.search(query) }) { JikanApi.search(query) }
 
+    /** Страница онлайн-каталога (Shikimori, при ошибке — Jikan). */
+    suspend fun page(page: Int, sort: CatalogOrder, genre: Int?): List<Anime> = withFallback(
+        { ShikimoriApi.page(page, sort.shikimori, sort.status, genre) },
+    ) { JikanApi.page(page, sort, genre) }
+
     /** Детали с Shikimori; трейлер, если его там нет, берём из Jikan. */
     suspend fun details(id: Int): Anime {
         val shiki = runCatching { ShikimoriApi.details(id) }.getOrNull() ?: return JikanApi.details(id)
@@ -222,4 +283,23 @@ object OnlineCatalog {
         } catch (e: Exception) {
             fallback()
         }
+}
+
+/** Сортировки онлайн-каталога. */
+enum class CatalogOrder(val title: String, val shikimori: String, val status: String?) {
+    Popular("Популярные", "popularity", null),
+    Top("Лучшие", "ranked", null),
+    Ongoing("Онгоинги", "popularity", "ongoing"),
+    Fresh("Новые", "aired_on", "released"),
+    Anons("Анонсы", "popularity", "anons"),
+}
+
+/** Жанры каталога: ID MyAnimeList (Shikimori использует те же). */
+object CatalogGenres {
+    val all: List<Pair<Int, String>> = listOf(
+        1 to "Экшен", 4 to "Комедия", 22 to "Романтика", 10 to "Фэнтези", 2 to "Приключения", 8 to "Драма",
+        36 to "Повседневность", 37 to "Сверхъестественное", 24 to "Фантастика", 7 to "Детектив", 23 to "Школа",
+        30 to "Спорт", 40 to "Психологическое", 14 to "Ужасы", 18 to "Меха", 41 to "Триллер", 19 to "Музыка",
+        62 to "Исекай", 13 to "Исторический", 38 to "Военное", 27 to "Сёнен", 25 to "Сёдзё", 42 to "Сэйнэн",
+    )
 }

@@ -86,7 +86,7 @@ object Catalog {
 
     /** Подмешивает онлайн-данные (трейлер, студии, оценку) к русской карточке. */
     fun merge(local: Anime, remote: Anime): Anime = local.copy(
-        imageUrl = local.imageUrl ?: remote.imageUrl,
+        imageUrl = local.imageUrl?.takeIf { it.startsWith("file:") } ?: remote.imageUrl ?: local.imageUrl,
         score = local.score ?: remote.score,
         status = local.status ?: remote.status,
         studios = local.studios.ifEmpty { remote.studios },
