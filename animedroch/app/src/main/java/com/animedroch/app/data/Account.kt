@@ -36,6 +36,16 @@ object Account {
 
     val loggedIn: Boolean get() = user != null
 
+    /** Значок аккаунта из user_data.badge (выдаётся только на сервере), например "developer". */
+    var badge by mutableStateOf<String?>(null)
+        private set
+
+    fun updateBadge(value: String?) {
+        val v = value?.trim()?.takeIf { it.isNotEmpty() }
+        badge = v
+        prefs?.edit()?.putString("badge", v)?.apply()
+    }
+
     private var prefs: SharedPreferences? = null
     private var accessToken: String? = null
     private var refreshToken: String? = null
@@ -62,6 +72,7 @@ object Account {
             refreshToken = refresh
             expiresAt = p.getLong("expires", 0L)
             user = User(id, p.getString("email", null).orEmpty(), p.getString("nickname", null))
+            badge = p.getString("badge", null)
         }
     }
 
@@ -263,6 +274,7 @@ object Account {
         refreshToken = null
         expiresAt = 0L
         user = null
+        badge = null
         prefs?.edit()?.clear()?.apply()
     }
 

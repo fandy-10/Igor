@@ -113,6 +113,7 @@ object CloudSync {
                 // Никнейм — только с сервера: он уникален и задаётся при регистрации или в окне «Никнейм».
                 val name = row?.takeIf { !it.isNull("nickname") }?.optString("nickname")?.trim()?.takeIf { it.isNotEmpty() }
                 val bio = row?.takeIf { !it.isNull("bio") }?.optString("bio") ?: settings.bio
+                Account.updateBadge(row?.takeIf { !it.isNull("badge") }?.optString("badge"))
                 if (name != null && Account.nicknameProblem(name) == null) {
                     settings.applyProfile(name, bio)
                     Account.updateNickname(name)

@@ -77,7 +77,7 @@ import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.ui.PlayerView
-import com.animedroch.app.data.NetworkMonitor
+import com.animedroch.app.data.PipController
 import com.animedroch.app.data.StreamQuality
 import com.animedroch.app.data.Anime
 import com.animedroch.app.data.Episode
@@ -91,7 +91,7 @@ import org.json.JSONObject
 /** Что открыть в плеере: серию тайтла или трейлер (trailerId). */
 data class PlayRequest(val anime: Anime, val episode: Episode?, val trailerId: String? = null)
 
-private fun Context.findActivity(): Activity? {
+internal fun Context.findActivity(): Activity? {
     var c: Context? = this
     while (c is ContextWrapper) {
         if (c is Activity) return c
@@ -188,10 +188,12 @@ fun PlayerScreen(
         runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url))) }
     }
 
-    Column(Modifier.fillMaxSize().background(if (fullscreen) Color.Black else C.Bg)) {
+    val pip = PipController.inPip
+    val videoOnly = fullscreen || pip
+    Column(Modifier.fillMaxSize().background(if (videoOnly) Color.Black else C.Bg)) {
         Box(
             Modifier
-                .then(if (fullscreen) Modifier.fillMaxSize() else Modifier.statusBarsPadding().fillMaxWidth().aspectRatio(16f / 9f))
+                .then(if (videoOnly) Modifier.fillMaxSize() else Modifier.statusBarsPadding().fillMaxWidth().aspectRatio(16f / 9f))
                 .background(Color.Black),
         ) {
             val le = loaded
@@ -202,18 +204,40 @@ fun PlayerScreen(
                 val progressCb: (Int, Int, Int) -> Unit = { p, d, i -> onProgress(p, d, i) }
                 when {
                     trailer != null -> YouTubeWebPlayer(trailer, null, 0, 0, { _, _, _ -> }, { error = it }, {})
-                    playUrl != null -> ExoVideoPlayer(playUrl, startSec, le?.openingSec, progressCb, { error = it }, { next() }) { fullscreen = it }
+                    playUrl != null -> AnimedrochVideoPlayer(
+                        url = playUrl,
+                        startSec = startSec,
+                        title = anime.title,
+                        subtitle = le?.let { e -> if (anime.type == "Movie") "Фильм" else "Серия ${e.number}" + (e.title?.let { " · $it" } ?: "") } ?: "",
+                        openingSec = le?.openingSec,
+                        endingSec = le?.endingSec,
+                        fullscreen = fullscreen,
+                        qualities = StreamQuality.ALL.filter { le?.streams?.containsKey(it) == true },
+                        quality = le?.streams?.let { StreamQuality.effective(it, quality) },
+                        hasPrev = le != null && episodes.any { it.number < le.number },
+                        hasNext = le != null && episodes.any { it.number > le.number },
+                        onQuality = { q ->
+                            quality = q
+                            StreamQuality.preferred = q
+                        },
+                        onPrev = { prev() },
+                        onNext = { next() },
+                        onProgress = { p, d -> onProgress(p, d, -1) },
+                        onError = { error = it },
+                        onFullscreen = { fullscreen = it },
+                        onBack = { if (fullscreen) fullscreen = false else onClose() },
+                    )
                     le != null -> YouTubeWebPlayer(le.youtubeId, le.playlistId, le.playlistIndex, startSec, progressCb, { error = it }) {
                         if (le.playlistId == null) next()
                     }
                 }
             }
-            if (fullscreen) {
+            if (fullscreen && playUrl == null) {
                 IconCircleButton(Icons.Filled.FullscreenExit, "Свернуть", { fullscreen = false }, Modifier.align(Alignment.TopEnd).padding(12.dp), background = C.Scrim)
             }
         }
 
-        if (!fullscreen) {
+        if (!videoOnly) {
             Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(16.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     IconCircleButton(Icons.AutoMirrored.Filled.ArrowBack, "Назад", onClose)
@@ -438,95 +462,4 @@ private fun YouTubeWebPlayer(
         },
         onRelease = { it.destroy() },
     )
-}
-
-// ---------- Прямые ссылки (MP4/HLS): Media3 ExoPlayer ----------
-
-@androidx.annotation.OptIn(UnstableApi::class)
-@Composable
-private fun ExoVideoPlayer(
-    url: String,
-    startSec: Int,
-    openingSec: IntRange?,
-    onProgress: (Int, Int, Int) -> Unit,
-    onError: (Int) -> Unit,
-    onEnded: () -> Unit,
-    onFullscreen: (Boolean) -> Unit,
-) {
-    val context = LocalContext.current
-    val progressCb by rememberUpdatedState(onProgress)
-    val errorCb by rememberUpdatedState(onError)
-    val endedCb by rememberUpdatedState(onEnded)
-    val player = remember(url) {
-        ExoPlayer.Builder(context).build().apply {
-            val item = MediaItem.Builder().setUri(url)
-            // Ссылки AniLibria — .m3u8 с параметрами в query: тип HLS задаём явно.
-            if (url.substringBefore('?').endsWith(".m3u8", ignoreCase = true)) item.setMimeType(MimeTypes.APPLICATION_M3U8)
-            setMediaItem(item.build())
-            prepare()
-            if (startSec > 0) seekTo(startSec * 1000L)
-            playWhenReady = true
-        }
-    }
-    DisposableEffect(player) {
-        val listener = object : Player.Listener {
-            override fun onPlayerError(error: PlaybackException) = errorCb(-1)
-            override fun onPlaybackStateChanged(state: Int) {
-                if (state == Player.STATE_ENDED) endedCb()
-            }
-        }
-        player.addListener(listener)
-        onDispose {
-            player.removeListener(listener)
-            player.release()
-        }
-    }
-    LaunchedEffect(player) {
-        while (true) {
-            delay(3000)
-            if (player.isPlaying) {
-                val dur = player.duration.takeIf { it > 0 } ?: 0L
-                progressCb((player.currentPosition / 1000).toInt(), (dur / 1000).toInt(), -1)
-            }
-        }
-    }
-    // Пропал интернет — ставим на паузу (поверх плеера показывается экран «Нет подключения»).
-    val online = NetworkMonitor.online
-    LaunchedEffect(player, online) { if (!online) player.pause() }
-    // Кнопка «Пропустить опенинг», пока позиция внутри диапазона опенинга.
-    var inOpening by remember(player) { mutableStateOf(false) }
-    if (openingSec != null) {
-        LaunchedEffect(player, openingSec) {
-            while (true) {
-                inOpening = (player.currentPosition / 1000).toInt() in openingSec.first until openingSec.last
-                delay(500)
-            }
-        }
-    }
-    Box(Modifier.fillMaxSize()) {
-        AndroidView(
-            modifier = Modifier.fillMaxSize(),
-            factory = { ctx ->
-                PlayerView(ctx).apply {
-                    this.player = player
-                    setFullscreenButtonClickListener { onFullscreen(it) }
-                }
-            },
-        )
-        if (inOpening && openingSec != null) {
-            Text(
-                "Пропустить опенинг",
-                color = Color.White,
-                fontSize = 13.sp,
-                fontWeight = FontWeight.SemiBold,
-                modifier = Modifier
-                    .align(Alignment.BottomEnd)
-                    .padding(end = 12.dp, bottom = 56.dp)
-                    .clip(RoundedCornerShape(50))
-                    .background(C.Scrim)
-                    .clickable { player.seekTo(openingSec.last * 1000L) }
-                    .padding(horizontal = 14.dp, vertical = 8.dp),
-            )
-        }
-    }
 }

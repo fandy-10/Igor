@@ -32,8 +32,11 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Apps
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material3.Icon
@@ -51,6 +54,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
@@ -101,6 +105,7 @@ private fun MainContent(library: Library, settings: Settings, progress: WatchPro
     var editTabs by remember { mutableStateOf(false) }
     var playing by remember { mutableStateOf<PlayRequest?>(null) }
     var accountOpen by rememberSaveable { mutableStateOf(false) }
+    var menuOpen by rememberSaveable { mutableStateOf(false) }
 
     var catalogSection by rememberSaveable { mutableStateOf<String?>(null) }
     var catalogGenre by rememberSaveable { mutableStateOf<String?>(null) }
@@ -108,8 +113,12 @@ private fun MainContent(library: Library, settings: Settings, progress: WatchPro
     var listFilter by rememberSaveable { mutableStateOf("all") }
 
     val homeTab = settings.tabOrder.firstOrNull() ?: AppTab.Home
-    BackHandler(enabled = stack.isNotEmpty() || tab != homeTab) {
-        if (stack.isNotEmpty()) stack.removeAt(stack.lastIndex) else tab = homeTab
+    BackHandler(enabled = stack.isNotEmpty() || tab != homeTab || menuOpen) {
+        when {
+            stack.isNotEmpty() -> stack.removeAt(stack.lastIndex)
+            menuOpen -> { menuOpen = false }
+            else -> { tab = homeTab }
+        }
     }
 
     val open: (Anime) -> Unit = { stack.add(Catalog.localize(it)) }
@@ -117,11 +126,12 @@ private fun MainContent(library: Library, settings: Settings, progress: WatchPro
 
     Box(Modifier.fillMaxSize()) {
         AnimatedContent(
-            targetState = tab,
+            targetState = if (menuOpen) null else tab,
             transitionSpec = { fadeIn(tween(200)) togetherWith fadeOut(tween(150)) },
             label = "tabs",
         ) { current ->
             when (current) {
+                null -> MenuScreen(settings = settings, onAccount = { accountOpen = true }, onEditTabs = { editTabs = true })
                 AppTab.Home -> HomeScreen(
                     online = online,
                     library = library,
@@ -154,15 +164,20 @@ private fun MainContent(library: Library, settings: Settings, progress: WatchPro
                     onOpen = open,
                     onExplore = { tab = AppTab.Catalog },
                 )
-                AppTab.Profile -> ProfileScreen(settings = settings, onEditTabs = { editTabs = true }, onAccount = { accountOpen = true })
+                AppTab.Profile -> ProfileScreen(settings = settings, library = library, progress = progress, onAccount = { accountOpen = true })
             }
         }
 
         BottomBar(
             tabs = settings.tabOrder,
-            current = tab,
-            onSelect = { tab = it },
+            current = if (menuOpen) null else tab,
+            onSelect = {
+                menuOpen = false
+                tab = it
+            },
             onLongPress = { editTabs = true },
+            menuSelected = menuOpen,
+            onMenu = { menuOpen = !menuOpen },
             modifier = Modifier.align(Alignment.BottomCenter),
         )
 
@@ -208,12 +223,17 @@ private fun MainContent(library: Library, settings: Settings, progress: WatchPro
 @Composable
 private fun BottomBar(
     tabs: List<AppTab>,
-    current: AppTab,
+    current: AppTab?,
     onSelect: (AppTab) -> Unit,
     onLongPress: () -> Unit,
+    menuSelected: Boolean,
+    onMenu: () -> Unit,
     modifier: Modifier = Modifier,
     preview: Boolean = false,
 ) {
+    // Кнопка «Меню» строго по центру: слева первые две вкладки, справа остальные.
+    val left = tabs.take(2)
+    val right = tabs.drop(2)
     Column(modifier.fillMaxWidth().background(if (preview) C.SurfaceHigh else C.Surface)) {
         if (!preview) Box(Modifier.fillMaxWidth().height(1.dp).background(C.Stroke))
         Row(
@@ -223,42 +243,67 @@ private fun BottomBar(
                 .height(64.dp)
                 .padding(horizontal = 4.dp),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceAround,
         ) {
-            tabs.forEach { t ->
-                val selected = t == current
-                Column(
-                    Modifier
-                        .weight(1f)
-                        .combinedClickable(
-                            interactionSource = remember { MutableInteractionSource() },
-                            indication = null,
-                            onLongClick = onLongPress,
-                            onClick = { onSelect(t) },
-                        )
-                        .padding(vertical = 6.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                ) {
-                    Box(
-                        Modifier
-                            .size(width = 52.dp, height = 28.dp)
-                            .clip(RoundedCornerShape(50))
-                            .background(if (selected) C.AccentSoft else Color.Transparent),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Icon(t.icon(), t.title, tint = if (selected) C.Accent else C.TextMuted, modifier = Modifier.size(22.dp))
-                    }
-                    Spacer(Modifier.height(3.dp))
-                    Text(
-                        t.title,
-                        color = if (selected) C.Text else C.TextMuted,
-                        fontSize = 11.sp,
-                        fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
-                        maxLines = 1,
-                    )
-                }
+            Row(Modifier.weight(1f)) {
+                left.forEach { t -> TabItem(t, t == current, onSelect, onLongPress, Modifier.weight(1f)) }
+            }
+            MenuButton(menuSelected, onMenu, Modifier.padding(horizontal = 6.dp))
+            Row(Modifier.weight(1f)) {
+                right.forEach { t -> TabItem(t, t == current, onSelect, onLongPress, Modifier.weight(1f)) }
             }
         }
+    }
+}
+
+@Composable
+private fun TabItem(t: AppTab, selected: Boolean, onSelect: (AppTab) -> Unit, onLongPress: () -> Unit, modifier: Modifier) {
+    Column(
+        modifier
+            .combinedClickable(
+                interactionSource = remember { MutableInteractionSource() },
+                indication = null,
+                onLongClick = onLongPress,
+                onClick = { onSelect(t) },
+            )
+            .padding(vertical = 6.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Box(
+            Modifier
+                .size(width = 48.dp, height = 28.dp)
+                .clip(RoundedCornerShape(50))
+                .background(if (selected) C.AccentSoft else Color.Transparent),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(t.icon(), t.title, tint = if (selected) C.Accent else C.TextMuted, modifier = Modifier.size(22.dp))
+        }
+        Spacer(Modifier.height(3.dp))
+        Text(
+            t.title,
+            color = if (selected) C.Text else C.TextMuted,
+            fontSize = 11.sp,
+            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
+            maxLines = 1,
+        )
+    }
+}
+
+/** Круглая кнопка «Меню» по центру нижней панели. */
+@Composable
+private fun MenuButton(selected: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier) {
+    Column(modifier, horizontalAlignment = Alignment.CenterHorizontally) {
+        Box(
+            Modifier
+                .size(46.dp)
+                .clip(CircleShape)
+                .background(if (selected) Brush.linearGradient(listOf(C.Accent, Color(0xFFB0457A))) else Brush.linearGradient(listOf(C.Accent.copy(alpha = 0.85f), C.Accent.copy(alpha = 0.6f))))
+                .clickable(onClick = onClick),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(if (selected) Icons.Filled.Close else Icons.Filled.Apps, "Меню", tint = Color.White, modifier = Modifier.size(24.dp))
+        }
+        Spacer(Modifier.height(2.dp))
+        Text("Меню", color = if (selected) C.Text else C.TextMuted, fontSize = 10.sp, fontWeight = FontWeight.SemiBold)
     }
 }
 
@@ -271,7 +316,7 @@ private fun TabOrderDialog(settings: Settings, onDismiss: () -> Unit) {
             Text("Первая кнопка открывается при нажатии «Назад»", color = C.TextMuted, fontSize = 12.sp)
             Spacer(Modifier.height(14.dp))
             Box(Modifier.clip(RoundedCornerShape(14.dp))) {
-                BottomBar(settings.tabOrder, settings.tabOrder.firstOrNull() ?: AppTab.Home, {}, {}, preview = true)
+                BottomBar(settings.tabOrder, settings.tabOrder.firstOrNull() ?: AppTab.Home, {}, {}, menuSelected = false, onMenu = {}, preview = true)
             }
             Spacer(Modifier.height(12.dp))
             settings.tabOrder.forEachIndexed { i, t ->

@@ -12,8 +12,8 @@ android {
         applicationId = "com.animedroch.app"
         minSdk = 24
         targetSdk = 35
-        versionCode = 14
-        versionName = "5.0"
+        versionCode = 15
+        versionName = "5.1"
 
         // Сервер аккаунтов (Supabase). Значения берутся из секретов GitHub Actions
         // SUPABASE_URL и SUPABASE_ANON_KEY, если они заданы, иначе — из gradle.properties.

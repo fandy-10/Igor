@@ -1,6 +1,7 @@
 package com.animedroch.app
 
 import android.content.Intent
+import android.content.res.Configuration
 import android.graphics.Color
 import android.os.Bundle
 import android.webkit.CookieManager
@@ -17,6 +18,8 @@ import com.animedroch.app.data.CloudSync
 import com.animedroch.app.data.Episodes
 import com.animedroch.app.data.Library
 import com.animedroch.app.data.NetworkMonitor
+import com.animedroch.app.data.PipController
+import com.animedroch.app.data.PlayerSettings
 import com.animedroch.app.data.PosterResolver
 import com.animedroch.app.data.Settings
 import com.animedroch.app.data.StreamQuality
@@ -38,6 +41,7 @@ class MainActivity : ComponentActivity() {
         val settings = Settings(applicationContext)
         Episodes.load(applicationContext)
         StreamQuality.init(applicationContext)
+        PlayerSettings.init(applicationContext)
         AniLibria.init(applicationContext)
         Animevost.init(applicationContext)
         val progress = WatchProgress(applicationContext)
@@ -72,6 +76,17 @@ class MainActivity : ComponentActivity() {
         lifecycleScope.launch {
             if (Account.handleOAuthRedirect(uri)) CloudSync.syncNow()
         }
+    }
+
+    /** Свернули приложение во время просмотра — «картинка в картинке». */
+    override fun onUserLeaveHint() {
+        super.onUserLeaveHint()
+        if (PlayerSettings.autoPip && PipController.videoPlaying) PipController.enter?.invoke()
+    }
+
+    override fun onPictureInPictureModeChanged(isInPictureInPictureMode: Boolean, newConfig: Configuration) {
+        super.onPictureInPictureModeChanged(isInPictureInPictureMode, newConfig)
+        PipController.inPip = isInPictureInPictureMode
     }
 
     override fun onStop() {

@@ -70,19 +70,19 @@ import coil.compose.AsyncImage
 import com.animedroch.app.data.Account
 import com.animedroch.app.data.Catalog
 import com.animedroch.app.data.CloudSync
+import com.animedroch.app.data.Library
+import com.animedroch.app.data.ListStatus
 import com.animedroch.app.data.Settings
+import com.animedroch.app.data.WatchProgress
 import kotlinx.coroutines.launch
 import java.io.File
 
-/** Профиль: баннер, аватар, имя и настройки. Списки — на отдельном экране «Списки». */
+/** Профиль: баннер, аватар, никнейм, значок и статистика. Настройки — в «Меню» (кнопка по центру внизу). */
 @Composable
-fun ProfileScreen(settings: Settings, onEditTabs: () -> Unit, onAccount: () -> Unit) {
+fun ProfileScreen(settings: Settings, library: Library, progress: WatchProgress, onAccount: () -> Unit) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var editing by remember { mutableStateOf(false) }
-    var confirmLogout by remember { mutableStateOf(false) }
-    var confirmDelete by remember { mutableStateOf(false) }
-    var editNickname by remember { mutableStateOf(false) }
 
     val bannerPicker = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
         if (uri != null) scope.launch {
@@ -154,6 +154,11 @@ fun ProfileScreen(settings: Settings, onEditTabs: () -> Unit, onAccount: () -> U
             }
             Spacer(Modifier.height(12.dp))
             Text(settings.nickname, color = C.Text, fontSize = 24.sp, fontWeight = FontWeight.ExtraBold)
+            if (Account.user != null && Account.badge != null) {
+                Spacer(Modifier.height(6.dp))
+                AccountBadge(Account.badge)
+                Spacer(Modifier.height(4.dp))
+            }
             if (settings.bio.isNotBlank()) {
                 Text(settings.bio, color = C.TextDim, fontSize = 14.sp, textAlign = TextAlign.Center, modifier = Modifier.padding(horizontal = 32.dp))
             }
@@ -161,121 +166,26 @@ fun ProfileScreen(settings: Settings, onEditTabs: () -> Unit, onAccount: () -> U
             SecondaryButton("Редактировать профиль", Icons.Filled.Edit, onClick = { editing = true })
         }
 
-        Column(Modifier.offset(y = (-36).dp)) {
-            Group("Аккаунт") {
-                val user = Account.user
-                if (user == null) {
-                    MenuRow(Icons.AutoMirrored.Filled.Login, "Войти или создать аккаунт", null, onAccount)
-                    Text(
-                        "Списки и прогресс просмотра будут сохраняться в аккаунте и переноситься на другие телефоны",
-                        color = C.TextMuted, fontSize = 12.sp,
-                        modifier = Modifier.padding(start = 62.dp, end = 14.dp, bottom = 12.dp),
-                    )
-                } else {
-                    MenuRow(Icons.Filled.AccountCircle, user.email, null, onClick = {})
-                    Divider()
-                    MenuRow(Icons.Filled.Badge, "Никнейм", user.nickname ?: "Задать") { editNickname = true }
-                    Divider()
-                    val syncText = when {
-                        CloudSync.syncing -> "Синхронизация…"
-                        CloudSync.error != null -> "Ошибка"
-                        CloudSync.lastSync != null -> "Готово, " + java.text.SimpleDateFormat("HH:mm", java.util.Locale.getDefault()).format(java.util.Date(CloudSync.lastSync!!))
-                        else -> "Синхронизировать"
-                    }
-                    MenuRow(Icons.Filled.Sync, "Синхронизация", syncText) { CloudSync.syncNow() }
-                    CloudSync.error?.let {
-                        Text(it, color = Color(0xFFF87171), fontSize = 12.sp, modifier = Modifier.padding(start = 62.dp, end = 14.dp, bottom = 10.dp))
-                    }
-                    Divider()
-                    MenuRow(Icons.AutoMirrored.Filled.Logout, "Выйти из аккаунта", null) { confirmLogout = true }
-                    Divider()
-                    MenuRow(Icons.Filled.PersonRemove, "Удалить аккаунт", null) { confirmDelete = true }
-                }
-            }
-            Group("Оформление") {
-                MenuRow(Icons.Filled.SwapHoriz, "Порядок кнопок меню", null, onEditTabs)
-                Divider()
-                MenuRow(Icons.Filled.Wallpaper, "Баннер профиля", if (settings.bannerPath == null) "Загрузить" else "Сменить", pickBanner)
-                Divider()
-                MenuRow(Icons.Filled.PhotoCamera, "Аватар", if (settings.avatarPath == null) "Загрузить" else "Сменить", pickAvatar)
-                if (settings.avatarPath != null) {
-                    Divider()
-                    MenuRow(Icons.Filled.Delete, "Вернуть стандартный аватар", null) { settings.removeImage("avatar") }
-                }
-            }
-            Group("Уведомления") {
-                Row(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-                    MenuIcon(Icons.Filled.Notifications)
+        Column(Modifier.offset(y = (-36).dp).padding(horizontal = 16.dp)) {
+            ProfileStats(library, progress)
+            if (Account.user == null) {
+                Spacer(Modifier.height(12.dp))
+                Row(
+                    Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(C.Surface).clickable(onClick = onAccount).padding(14.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    MenuIcon(Icons.AutoMirrored.Filled.Login)
                     Spacer(Modifier.width(14.dp))
-                    Text("О новых сериях", color = C.Text, fontSize = 15.sp, modifier = Modifier.weight(1f))
-                    Switch(
-                        checked = settings.notifications,
-                        onCheckedChange = { settings.updateNotifications(it) },
-                        colors = SwitchDefaults.colors(
-                            checkedThumbColor = Color.White,
-                            checkedTrackColor = C.Accent,
-                            uncheckedThumbColor = C.TextMuted,
-                            uncheckedTrackColor = C.SurfaceHigh,
-                            uncheckedBorderColor = C.Stroke,
-                        ),
-                    )
+                    Column(Modifier.weight(1f)) {
+                        Text("Войти или создать аккаунт", color = C.Text, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+                        Text("Списки и прогресс сохранятся и перенесутся на другие телефоны", color = C.TextMuted, fontSize = 12.sp)
+                    }
+                    Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null, tint = C.TextMuted)
                 }
-            }
-            Group("О приложении") {
-                val version = remember {
-                    runCatching { context.packageManager.getPackageInfo(context.packageName, 0).versionName }.getOrNull() ?: "—"
-                }
-                MenuRow(Icons.Filled.Info, "Версия", version, onClick = {})
-                Divider()
-                MenuRow(Icons.Filled.VideoLibrary, "В каталоге", "${Catalog.all.size} тайтлов", onClick = {})
             }
             Spacer(Modifier.height(24.dp))
             Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) { AppLogo(emblem = 32.dp, textSize = 17.sp) }
         }
-    }
-
-    if (confirmLogout) {
-        AlertDialog(
-            onDismissRequest = { confirmLogout = false },
-            containerColor = C.Surface,
-            title = { Text("Выйти из аккаунта?", color = C.Text, fontWeight = FontWeight.Bold) },
-            text = { Text("Списки и прогресс останутся на телефоне и в аккаунте.", color = C.TextDim) },
-            confirmButton = {
-                TextButton(onClick = {
-                    confirmLogout = false
-                    scope.launch {
-                        CloudSync.reset()
-                        Account.signOut()
-                    }
-                }) { Text("Выйти", color = C.Accent, fontWeight = FontWeight.Bold) }
-            },
-            dismissButton = { TextButton(onClick = { confirmLogout = false }) { Text("Отмена", color = C.TextDim) } },
-        )
-    }
-
-    if (confirmDelete) {
-        AlertDialog(
-            onDismissRequest = { confirmDelete = false },
-            containerColor = C.Surface,
-            title = { Text("Удалить аккаунт?", color = C.Text, fontWeight = FontWeight.Bold) },
-            text = { Text("Аккаунт и сохранённые в нём данные будут удалены с сервера навсегда. На телефоне списки останутся.", color = C.TextDim) },
-            confirmButton = {
-                TextButton(onClick = {
-                    confirmDelete = false
-                    scope.launch {
-                        CloudSync.reset()
-                        runCatching { Account.deleteAccount() }
-                            .onSuccess { Toast.makeText(context, "Аккаунт удалён", Toast.LENGTH_SHORT).show() }
-                            .onFailure { Toast.makeText(context, it.message ?: "Не удалось удалить аккаунт", Toast.LENGTH_LONG).show() }
-                    }
-                }) { Text("Удалить", color = Color(0xFFF87171), fontWeight = FontWeight.Bold) }
-            },
-            dismissButton = { TextButton(onClick = { confirmDelete = false }) { Text("Отмена", color = C.TextDim) } },
-        )
-    }
-
-    if (editNickname) {
-        NicknameDialog(initial = Account.user?.nickname ?: "", required = false, onDismiss = { editNickname = false })
     }
 
     if (editing) {
@@ -289,7 +199,7 @@ fun ProfileScreen(settings: Settings, onEditTabs: () -> Unit, onAccount: () -> U
 }
 
 @Composable
-private fun Group(title: String, content: @Composable () -> Unit) {
+internal fun MenuGroup(title: String, content: @Composable () -> Unit) {
     Column(Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) {
         Text(title, color = C.TextMuted, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(start = 6.dp, bottom = 8.dp))
         Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(C.Surface)) { content() }
@@ -297,19 +207,19 @@ private fun Group(title: String, content: @Composable () -> Unit) {
 }
 
 @Composable
-private fun Divider() {
+internal fun MenuDivider() {
     Box(Modifier.padding(start = 62.dp).fillMaxWidth().height(1.dp).background(C.Stroke))
 }
 
 @Composable
-private fun MenuIcon(icon: ImageVector) {
+internal fun MenuIcon(icon: ImageVector) {
     Box(Modifier.size(34.dp).clip(RoundedCornerShape(10.dp)).background(C.SurfaceHigh), contentAlignment = Alignment.Center) {
         Icon(icon, null, tint = C.TextDim, modifier = Modifier.size(19.dp))
     }
 }
 
 @Composable
-private fun MenuRow(icon: ImageVector, title: String, value: String?, onClick: () -> Unit) {
+internal fun MenuRow(icon: ImageVector, title: String, value: String?, onClick: () -> Unit) {
     Row(
         Modifier.fillMaxWidth().clickable(onClick = onClick).padding(horizontal = 14.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -353,4 +263,32 @@ private fun EditProfileDialog(name: String, bio: String, nameEditable: Boolean, 
         confirmButton = { TextButton(onClick = { onSave(n, b) }) { Text("Сохранить", color = C.Accent, fontWeight = FontWeight.Bold) } },
         dismissButton = { TextButton(onClick = onDismiss) { Text("Отмена", color = C.TextDim) } },
     )
+}
+
+/** Статистика: списки, просмотренные серии и время просмотра. */
+@Composable
+private fun ProfileStats(library: Library, progress: WatchProgress) {
+    val watchedEpisodes = progress.items.values.count { it.watched }
+    val hours = progress.items.values.sumOf { it.positionSec.toLong() } / 3600.0
+    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(C.Surface).padding(vertical = 14.dp)) {
+        Row(Modifier.fillMaxWidth()) {
+            StatCell("${library.count(ListStatus.WATCHING)}", "Смотрю", Modifier.weight(1f))
+            StatCell("${library.count(ListStatus.COMPLETED)}", "Просмотрено", Modifier.weight(1f))
+            StatCell("${library.count(ListStatus.PLANNED)}", "В планах", Modifier.weight(1f))
+            StatCell("${library.favoriteCount()}", "Любимое", Modifier.weight(1f))
+        }
+        Box(Modifier.padding(horizontal = 16.dp, vertical = 12.dp).fillMaxWidth().height(1.dp).background(C.Stroke))
+        Row(Modifier.fillMaxWidth()) {
+            StatCell("$watchedEpisodes", "серий досмотрено", Modifier.weight(1f))
+            StatCell(if (hours < 10) "%.1f".format(hours) else "${hours.toInt()}", "часов за просмотром", Modifier.weight(1f))
+        }
+    }
+}
+
+@Composable
+private fun StatCell(value: String, label: String, modifier: Modifier = Modifier) {
+    Column(modifier, horizontalAlignment = Alignment.CenterHorizontally) {
+        Text(value, color = C.Text, fontSize = 20.sp, fontWeight = FontWeight.ExtraBold)
+        Text(label, color = C.TextMuted, fontSize = 11.sp, textAlign = TextAlign.Center, maxLines = 1)
+    }
 }

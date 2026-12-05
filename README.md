@@ -107,6 +107,14 @@ python make_video.py --help                     # все параметры
 - **Переключение озвучки.** Если у тайтла несколько источников, на странице тайтла и в плеере появляется ряд
   «Озвучка»: официальный канал, AniLibria, AnimeVost. Выбор запоминается для каждого тайтла, при переключении плеер
   открывает ту же серию. Ручная привязка релизов — в `episodes.json`: `"5114": {"anilibria": 9528, "animevost": 398}`.
+- **Плеер Animedroch** (`ui/VideoPlayer.kt`, ExoPlayer + свои элементы управления): двойной тап слева / справа —
+  перемотка (шаг 5–30 с), по центру — пауза; удержание — 2×; свайпы — перемотка, яркость (слева), громкость (справа);
+  скорость 0,5–2×, качество, масштаб (вписать / заполнить / растянуть), таймер сна, блокировка экрана,
+  пропуск опенинга (кнопкой или автоматически, опенинг отмечен на полосе), следующая серия с обратным отсчётом,
+  «картинка в картинке» (кнопкой или при сворачивании), пауза при уходе в фон и отключении наушников.
+  Видео с YouTube по-прежнему играет официальный плеер YouTube.
+- **Меню** — круглая кнопка по центру нижней панели: аккаунт, настройки плеера, оформление, уведомления,
+  о приложении. В Профиле — баннер, аватар, никнейм, значок и статистика просмотра.
 - **Только онлайн.** Без интернета приложение не загружается: поверх всех экранов показывается «Нет подключения
   к интернету», плеер встаёт на паузу. Как только сеть появляется (Android подтвердил выход в интернет), заглушка
   исчезает сама. Код — `data/NetworkMonitor.kt`, `ui/OfflineScreen.kt`.
@@ -163,7 +171,16 @@ python make_video.py --help                     # все параметры
      drop trigger if exists on_auth_user_created on auth.users;
      create trigger on_auth_user_created after insert on auth.users
        for each row execute function public.handle_new_user();
+
+     -- Значки аккаунтов (например, «Разработчик»): выдаются только из SQL Editor,
+     -- приложение может писать лишь свои данные, но не колонку badge
+     alter table public.user_data add column if not exists badge text;
+     revoke all on public.user_data from anon;
+     revoke insert, update on public.user_data from authenticated;
+     grant insert (user_id, nickname, bio, library, progress, updated_at) on public.user_data to authenticated;
+     grant update (user_id, nickname, bio, library, progress, updated_at) on public.user_data to authenticated;
      ```
+     Выдать значок: `update public.user_data set badge = 'developer' where user_id = '<uuid из Authentication → Users>';`
   3. **Project Settings → API**: скопируйте **Project URL** и ключ **anon public**.
   4. В GitHub: репозиторий → **Settings → Secrets and variables → Actions → New repository secret** —
      `SUPABASE_URL` (Project URL) и `SUPABASE_ANON_KEY` (anon public). Запустите **Build Animedroch APK** заново.

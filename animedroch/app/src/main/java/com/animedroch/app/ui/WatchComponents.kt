@@ -187,7 +187,7 @@ fun EpisodesBlock(anime: Anime, progress: WatchProgress, onPlay: (Episode) -> Un
 
 /** Подпись источника серий: официальный канал или сторонняя озвучка. */
 fun sourceLabel(source: EpisodeSource): String =
-    if (source.official) "Официально: ${source.source} · YouTube" else "Озвучка ${source.source} · неофициальный источник"
+    if (source.official) "Официально: ${source.source} · YouTube" else "Озвучка ${source.source}"
 
 /** Переключатель озвучки / источника серий. Показывается, если у тайтла больше одного источника. */
 @Composable
